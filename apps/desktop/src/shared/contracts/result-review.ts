@@ -109,6 +109,7 @@ export type ResultRevealReply = z.infer<typeof ResultRevealReplySchema>;
 
 export const RESULT_REVIEW_VERDICTS = [
   'matches_applied',
+  'applied_with_later_attempt',
   'changed_after_run',
   'unchanged_not_applied',
   'changed_since_attempt',
@@ -144,8 +145,15 @@ export function resultReviewVerdict(review: ResultReview): ResultReviewVerdict {
         review.current.sha256 === review.recorded.afterSha256;
       const matchesBefore =
         review.current.sha256 === review.recorded.beforeSha256;
-      if (review.recorded.state === 'applied')
+      if (review.recorded.state === 'applied') {
+        if (review.recorded.code !== null)
+          // The verified before/after survives a later failed attempt; matching
+          // it is not a clean success for the latest attempt.
+          return matchesAfter
+            ? 'applied_with_later_attempt'
+            : 'changed_after_run';
         return matchesAfter ? 'matches_applied' : 'changed_after_run';
+      }
       if (review.recorded.state === 'not_applied')
         return matchesBefore
           ? 'unchanged_not_applied'

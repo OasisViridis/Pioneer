@@ -4,7 +4,7 @@ import { structuredPatch } from 'diff';
 import type { Session } from '../../shared/contracts/session-workspace';
 import { useResultReview } from '../hooks/use-result-review';
 import { runViews } from '../state/run-view-instance';
-import { shortSha } from '../state/result-review';
+import { shortSha, writeCodeText } from '../state/result-review';
 import { ResultReviewStatus } from './ResultReviewStatus';
 import '../styles/agent-changes.css';
 import '../styles/result-review.css';
@@ -50,6 +50,25 @@ export function AgentChanges({
   const added = lines.filter((line) => line.startsWith('+')).length;
   const removed = lines.filter((line) => line.startsWith('-')).length;
   const recorded = reviewView.review?.recorded;
+  const laterAttempt = edit.state === 'applied' && edit.code !== null;
+  const stateText = laterAttempt
+    ? '此前写入已核对 · 后续写入未应用或未确认'
+    : edit.state === 'applied'
+      ? '已写入并核对'
+      : edit.state === 'not_applied'
+        ? '未写入 · 尝试的改动'
+        : showsVerifiedContent
+          ? '最新写入待核对 · 显示此前已确认的改动'
+          : '写入待核对 · 尝试的改动';
+  const versionLabel = laterAttempt
+    ? '此前已核对内容'
+    : edit.state === 'applied'
+      ? '运行后'
+      : edit.state === 'not_applied'
+        ? '尝试内容'
+        : edit.state === 'unverified'
+          ? '记录内容（未确认）'
+          : '待写入内容';
   return (
     <div className="module-content agent-changes">
       <header className="agent-changes__file">
@@ -58,21 +77,17 @@ export function AgentChanges({
           {`会话 · ${session.title} · 运行 ${view.identity.runId} · 修订 ${String(view.identity.revision)}`}
         </p>
         <p className="metadata" role="status">
-          本次运行 ·{' '}
-          {edit.state === 'applied'
-            ? '已写入并核对'
-            : edit.state === 'not_applied'
-              ? '未写入 · 尝试的改动'
-              : showsVerifiedContent
-                ? '最新写入待核对 · 显示此前已确认的改动'
-                : '写入待核对 · 尝试的改动'}
+          {`本次运行 · ${stateText}`}
         </p>
+        {edit.code === null ? null : (
+          <p className="form-error">
+            {`记录代码：${writeCodeText(edit.code)}（${edit.code}）`}
+          </p>
+        )}
         <p className="metadata">
           {recorded === undefined
             ? '内容版本待核对。'
-            : `内容版本 · 运行前 ${shortSha(recorded.beforeSha256)} · ${
-                edit.state === 'not_applied' ? '尝试内容' : '运行后'
-              } ${shortSha(recorded.afterSha256)}`}
+            : `内容版本 · 运行前 ${shortSha(recorded.beforeSha256)} · ${versionLabel} ${shortSha(recorded.afterSha256)}`}
         </p>
         {fromSnapshot ? (
           <p className="metadata">

@@ -2,7 +2,6 @@ import {
   resultReviewVerdict,
   type ResultReview,
   type ResultReviewCurrentStatus,
-  type ResultReviewRecordedState,
   type ResultReviewVerdict,
 } from '../../shared/contracts/result-review';
 import type { RunEdit } from '../../shared/contracts/agent-edit';
@@ -17,15 +16,16 @@ import type { RunViewState } from './run-view';
 
 const VERDICT_TEXT: Record<ResultReviewVerdict, string> = {
   matches_applied: '当前文件与本次运行已核对的写入一致。',
+  applied_with_later_attempt:
+    '此前写入已核对，后续写入未应用或未确认；当前文件仍与已核对内容一致。',
   changed_after_run:
     '当前文件在本次运行后已变化；下面的 Diff 和核对只描述当时的内容，不能证明当前文件。',
   unchanged_not_applied: '本次写入未应用；当前文件仍是运行前的内容。',
   changed_since_attempt:
     '本次写入未应用，但当前文件在尝试后已变化；旧记录不再对应当前文件。',
-  matches_unverified: '当前文件内容与未确认的写入尝试一致；写入结果仍未确认。',
-  unchanged_unverified: '当前文件仍是运行前的内容；写入结果未确认。',
-  changed_unverified:
-    '当前文件与运行前和尝试写入的内容都不同；写入结果未确认。',
+  matches_unverified: '当前内容与本次运行记录的内容一致；最新写入仍未确认。',
+  unchanged_unverified: '当前内容仍是运行前的内容；最新写入未确认。',
+  changed_unverified: '当前内容与运行前和记录的内容都不同；最新写入仍未确认。',
   pending: '写入仍在进行或等待核对；当前文件可能正在变化。',
   missing: '目标文件已不存在；记录中的内容和 Diff 无法与当前文件核对。',
   unsupported:
@@ -36,6 +36,7 @@ const VERDICT_TEXT: Record<ResultReviewVerdict, string> = {
 
 const VERDICT_TONE: Record<ResultReviewVerdict, 'ok' | 'warn' | 'alert'> = {
   matches_applied: 'ok',
+  applied_with_later_attempt: 'warn',
   changed_after_run: 'alert',
   unchanged_not_applied: 'warn',
   changed_since_attempt: 'alert',
@@ -49,11 +50,30 @@ const VERDICT_TONE: Record<ResultReviewVerdict, 'ok' | 'warn' | 'alert'> = {
   unreadable: 'alert',
 };
 
-const RECORDED_STATE_TEXT: Record<ResultReviewRecordedState, string> = {
-  pending: '写入待核对',
-  applied: '已写入并核对',
-  not_applied: '未写入 · 尝试的改动',
-  unverified: '写入未确认',
+const WRITE_CODE_TEXT: Record<string, string> = {
+  TARGET_CHANGED: '目标在写入前已变化，未覆盖',
+  TARGET_MISSING: '目标文件已不存在，未覆盖',
+  TARGET_REPLACED: '目标文件已被替换，未覆盖',
+  TARGET_IDENTITY_UNAVAILABLE: '无法确认目标身份，未覆盖',
+  TARGET_NOT_REGULAR_FILE: '目标不是普通文件',
+  TARGET_LINK_NOT_ALLOWED: '目标链接不允许',
+  TARGET_TOO_LARGE: '目标超过写入上限',
+  TARGET_UNREADABLE: '目标无法读取',
+  TARGET_UNSTABLE: '目标读取不稳定',
+  WRITE_FAILED: '写入失败',
+  VERIFY_FAILED: '写入后读回不匹配',
+  CANCELLED: '写入已取消',
+  RECOVERY_CONFLICT: '恢复冲突',
+  PERMISSION_DENIED: '权限被拒绝',
+  PERMISSION_READ_ONLY: '只读权限，未写入',
+  PERMISSION_OUT_OF_SCOPE: '超出写入范围',
+  PERMISSION_PROTECTED_PATH: '受保护路径，未写入',
+  UNKNOWN: '写入结果未知',
+  INVALID_REQUEST: '写入请求无效',
+  UNTRUSTED_SENDER: '来源不受信任',
+  BINDING_MISMATCH: '窗口或会话绑定已变化',
+  PROJECT_UNAVAILABLE: '项目不可用',
+  CONTENT_MISMATCH: '内容与批准时不一致',
 };
 
 export const verdictText = (verdict: ResultReviewVerdict): string =>
@@ -63,8 +83,37 @@ export const verdictTone = (
   verdict: ResultReviewVerdict,
 ): 'ok' | 'warn' | 'alert' => VERDICT_TONE[verdict];
 
-export const recordedStateText = (state: ResultReviewRecordedState): string =>
-  RECORDED_STATE_TEXT[state];
+/** Friendly write-result copy; the raw code stays visible beside it. */
+export const writeCodeText = (code: string): string =>
+  WRITE_CODE_TEXT[code] ?? code;
+
+/**
+ * The recorded state as a sentence. A later failed attempt is preserved beside
+ * the earlier verified content, so a non-null code on an `applied` record must
+ * not read as a clean success.
+ */
+export function recordedResultText(
+  recorded: Pick<ResultReview['recorded'], 'state' | 'code'>,
+): string {
+  if (recorded.state === 'applied')
+    return recorded.code === null
+      ? '已写入并核对'
+      : '此前写入已核对 · 后续写入未应用或未确认';
+  if (recorded.state === 'not_applied') return '未写入 · 尝试的改动';
+  if (recorded.state === 'unverified') return '写入未确认';
+  return '写入待核对';
+}
+
+/** The after-version label depends on whether the write was verified. */
+export function recordedVersionLabel(
+  recorded: Pick<ResultReview['recorded'], 'state' | 'code'>,
+): string {
+  if (recorded.state === 'applied')
+    return recorded.code === null ? '运行后版本' : '此前已核对版本';
+  if (recorded.state === 'not_applied') return '尝试内容版本';
+  if (recorded.state === 'unverified') return '记录内容版本（未确认）';
+  return '待写入内容版本';
+}
 
 export const reviewVerdict = (review: ResultReview): ResultReviewVerdict =>
   resultReviewVerdict(review);

@@ -365,6 +365,66 @@ test('a restart keeps the recorded result bound and detects a changed file', asy
   }
 });
 
+test('an empty result is shown as empty, not a fake preview', async ({}, info) => {
+  const fixtureHash = await captureFixtureHash(fixtures);
+  const copy = await prepareWorkspace(info);
+  const script = info.outputPath('script.json');
+  await writeFile(
+    script,
+    JSON.stringify({
+      steps: [
+        {
+          action: 'tool',
+          request: { tool: 'read_file', arguments: { path: 'README.md' } },
+        },
+        {
+          action: 'tool',
+          request: {
+            tool: 'edit_file',
+            arguments: {
+              path: 'README.md',
+              oldText: copy.before,
+              newText: '',
+            },
+          },
+        },
+        { action: 'complete' },
+      ],
+    }),
+  );
+  const app = await launchApplication(copy.workspace, copy.userData, script);
+  try {
+    const page = await app.firstWindow();
+    await resizeWorkbench(app, 1600, 1400);
+    await newSessionForProject(page, 'alpha-app', 'empty-result');
+    await startWriteRun(page);
+    await expect.poll(() => readFile(copy.target, 'utf8')).toBe('');
+
+    await openPanel(page, '产物');
+    const outputs = dockPanel(page, '产物');
+    await expect(outputs.locator('.run-outputs__badge')).toHaveText(
+      '已写入并核对',
+    );
+    await expect(
+      outputs.getByText('当前文件为空。', { exact: true }),
+    ).toBeVisible();
+    await expect(outputs.locator('.run-outputs__preview')).toHaveCount(0);
+
+    await outputs.getByRole('tab', { name: '文件清单' }).click();
+    await expect(
+      outputs.getByText('运行后版本', { exact: true }),
+    ).toBeVisible();
+    await expect(outputs.locator('.metadata-list')).toContainText('0 B');
+    await outputs.getByRole('tab', { name: '验收记录' }).click();
+    await expect(outputs.getByText('未运行', { exact: true })).toBeVisible();
+  } finally {
+    await app.close();
+    expect(await captureFixtureHashAfterClose(fixtures)).toBe(fixtureHash);
+    await writeFile(copy.target, copy.original);
+    expect(await captureFixtureHash(copy.workspace)).toBe(fixtureHash);
+  }
+});
+
 test('a failed run shows a real failure, not an empty success', async ({}, info) => {
   const fixtureHash = await captureFixtureHash(fixtures);
   const copy = await prepareWorkspace(info);

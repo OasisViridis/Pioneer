@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,6 +16,10 @@ import {
 } from '../../apps/desktop/src/shared/contracts/result-review';
 import type { SessionWorkspaceState } from '../../apps/desktop/src/shared/contracts/session-workspace';
 import { ResultReviewService } from '../../apps/desktop/src/main/result-review';
+import {
+  recordedResultText,
+  recordedVersionLabel,
+} from '../../apps/desktop/src/renderer/state/result-review';
 
 const identity: RunIdentity = {
   sessionId: 'session:alpha',
@@ -118,6 +123,29 @@ describe('result review verdict', () => {
         reviewWith({}, { ...current, sha256: 'c'.repeat(64) }),
       ),
     ).toBe('changed_after_run');
+  });
+
+  it('does not turn a verified record with a later failed attempt into a clean success', () => {
+    expect(
+      resultReviewVerdict(reviewWith({ code: 'TARGET_CHANGED' }, current)),
+    ).toBe('applied_with_later_attempt');
+    expect(
+      resultReviewVerdict(
+        reviewWith(
+          { code: 'TARGET_CHANGED' },
+          { ...current, sha256: 'c'.repeat(64) },
+        ),
+      ),
+    ).toBe('changed_after_run');
+    expect(recordedResultText({ state: 'applied', code: null })).toBe(
+      '已写入并核对',
+    );
+    expect(
+      recordedResultText({ state: 'applied', code: 'TARGET_CHANGED' }),
+    ).toContain('后续写入未应用或未确认');
+    expect(recordedVersionLabel({ state: 'unverified', code: null })).toContain(
+      '未确认',
+    );
   });
 
   it('distinguishes unchanged and changed attempts that were not applied', () => {
@@ -257,6 +285,28 @@ describe('result review main lookup', () => {
       owner,
     );
     expect(reply).toEqual({ ok: false, code: 'RESULT_NOT_FOUND' });
+  });
+
+  it('reports an empty result as empty instead of faking content', async () => {
+    const root = await projectWith('');
+    const live: RunContext = {
+      identity,
+      status: 'completed',
+      materials: [],
+      calls: [],
+      edit: edit({ after: '' }),
+    };
+    const reply = await service({ root, live }).get(identity, owner);
+    expect(reply.ok).toBe(true);
+    if (!reply.ok) return;
+    expect(reply.review.recorded.afterBytes).toBe(0);
+    expect(reply.review.current).toEqual({
+      status: 'available',
+      bytes: 0,
+      sha256: createHash('sha256').update('').digest('hex'),
+      text: '',
+    });
+    expect(resultReviewVerdict(reply.review)).toBe('matches_applied');
   });
 
   it('reports missing, binary, oversized and unreadable targets honestly', async () => {
