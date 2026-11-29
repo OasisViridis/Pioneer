@@ -92,6 +92,7 @@ export function registerRunIpc(dependencies: RunIpcDependencies): void {
         revision: parsed.data.expectedRevision,
         task: parsed.data.task,
         materials: parsed.data.materials,
+        editMode: parsed.data.editMode,
         ...binding(event),
       });
       return RunAuthorizeReplySchema.parse(
@@ -228,9 +229,8 @@ export function registerRunIpc(dependencies: RunIpcDependencies): void {
     const parsed = RunCursorRequestSchema.safeParse(args[0]);
     if (trusted.ok && parsed.success) {
       dependencies.manager.acknowledge({
-        runId: parsed.data.runId,
-        webContentsId: event.sender.id,
-        afterSeq: parsed.data.afterSeq,
+        ...parsed.data,
+        ...binding(event),
       });
     }
     return Promise.resolve();
@@ -243,8 +243,8 @@ export function registerRunIpc(dependencies: RunIpcDependencies): void {
       const parsed = RunUnsubscribeRequestSchema.safeParse(args[0]);
       if (trusted.ok && parsed.success) {
         dependencies.manager.unsubscribe({
-          runId: parsed.data.runId,
-          webContentsId: event.sender.id,
+          ...parsed.data,
+          ...binding(event),
         });
       }
       return Promise.resolve();

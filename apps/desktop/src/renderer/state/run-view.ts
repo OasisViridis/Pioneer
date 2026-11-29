@@ -5,14 +5,13 @@ import {
   type RunStatus,
 } from '../../shared/contracts/pioneer-run';
 import type {
-  RunAuthorizeReply,
+  RunDesktopApi,
   RunAuthorizationSummary,
   RunEventBatch,
   RunPage,
 } from '../../shared/contracts/run-ipc';
 import type {
   RunContext,
-  RunContextReply,
   RunSnapshot,
 } from '../../shared/contracts/run-context';
 import {
@@ -74,77 +73,8 @@ export interface RunViewState {
   ignoredPages: number;
 }
 
-export interface RunPort {
-  authorizeRun(request: {
-    sessionId: string;
-    projectId: string;
-    expectedRevision: number;
-    task: string;
-    materials: string[];
-  }): Promise<RunAuthorizeReply>;
-  listRunMaterials(request: {
-    projectId: string;
-  }): Promise<
-    | { ok: true; materials: EgressCandidate[] }
-    | { ok: false; code: 'INVALID_REQUEST' }
-  >;
-  startRun(request: {
-    sessionId: string;
-    projectId: string;
-    expectedRevision: number;
-    requestId: string;
-    grantId: string;
-  }): Promise<{ ok: true; runId: string } | { ok: false; code: string }>;
-  stopRun(request: {
-    sessionId: string;
-    projectId: string;
-    runId: string;
-    revision: number;
-    requestId: string;
-  }): Promise<{ ok: true; status: RunStatus } | { ok: false; code: string }>;
-  getRun(request: {
-    sessionId: string;
-    projectId: string;
-    runId: string;
-    revision: number;
-    afterSeq: number;
-  }): Promise<{
-    identity: {
-      sessionId: string;
-      projectId: string;
-      runId: string;
-      revision: number;
-    };
-    status: RunStatus;
-    lastSeq: number;
-    oldestSeq: number;
-    gap: boolean;
-    events: RunEvent[];
-    nextAfterSeq: number;
-    hasMore: boolean;
-  } | null>;
-  getRunContext(request: {
-    sessionId: string;
-    projectId: string;
-    runId: string;
-    revision: number;
-  }): Promise<RunContextReply>;
-  subscribeRun(request: {
-    sessionId: string;
-    projectId: string;
-    runId: string;
-    revision: number;
-    afterSeq: number;
-  }): Promise<boolean>;
-  acknowledgeRunPage(request: {
-    sessionId: string;
-    projectId: string;
-    runId: string;
-    revision: number;
-    afterSeq: number;
-  }): Promise<void>;
-  onRunEventBatch(callback: (batch: RunEventBatch) => void): () => void;
-}
+/** Use the shared preload contract for both the desktop bridge and test ports. */
+export type RunPort = RunDesktopApi;
 
 const failureCopy: Record<string, string> = {
   START_FAILED: '启动失败',
@@ -301,6 +231,11 @@ export class RunViewStore {
   private port: RunPort;
   private batchUnsubscribe: (() => void) | null = null;
   private readonly boundSessions = new Set<string>();
+  /** Main-side subscription that must be revoked when its run terminates. */
+  private readonly subscriptions = new Map<
+    string,
+    { projectId: string; runId: string; revision: number }
+  >();
   /** Serialized per-session context refreshes: the last queued read wins. */
   private readonly contextChains = new Map<string, Promise<void>>();
 
@@ -317,6 +252,16 @@ export class RunViewStore {
 
   get = (sessionId: string): RunViewState =>
     this.states.get(sessionId) ?? IDLE_STATE;
+
+  /** Revokes the main-side subscription once its run can produce no more events. */
+  private releaseSubscription(sessionId: string, runId: string): void {
+    const subscription = this.subscriptions.get(sessionId);
+    if (subscription?.runId !== runId) return;
+    this.subscriptions.delete(sessionId);
+    void this.port
+      .unsubscribeRun({ sessionId, ...subscription })
+      .catch(() => undefined);
+  }
 
   private update(
     sessionId: string,
@@ -489,13 +434,20 @@ export class RunViewStore {
       void this.refreshContext(sessionId);
     }
     this.advanceCursor(identity.runId, batch.page.nextAfterSeq);
-    await this.port.acknowledgeRunPage({
-      sessionId: identity.sessionId,
-      projectId: identity.projectId,
-      runId: identity.runId,
-      revision: identity.revision,
-      afterSeq: batch.page.nextAfterSeq,
-    });
+    try {
+      await this.port.acknowledgeRunPage({
+        sessionId: identity.sessionId,
+        projectId: identity.projectId,
+        runId: identity.runId,
+        revision: identity.revision,
+        afterSeq: batch.page.nextAfterSeq,
+      });
+    } finally {
+      // A terminal page can still have older events queued (hasMore); keep the
+      // subscription until the tail has been acknowledged.
+      if (terminal && !batch.page.hasMore)
+        this.releaseSubscription(sessionId, identity.runId);
+    }
   }
 
   /** Captures the durable task/result summary while wire events are fresh. */
@@ -595,6 +547,7 @@ export class RunViewStore {
       tools: state.authorization?.tools ?? [],
       materials: context.materials,
       calls: context.calls,
+      ...(context.edit ? { edit: context.edit } : {}),
       recordedAt: new Date().toISOString(),
     });
   }
@@ -705,6 +658,7 @@ export class RunViewStore {
     revision: number;
     task: string;
     materials: string[];
+    editMode?: 'read_only' | 'workspace_write';
     summaryText?: string;
     onTerminal?: (record: SessionRunRecord) => void;
     onSnapshot?: (snapshot: RunSnapshot) => void;
@@ -731,6 +685,7 @@ export class RunViewStore {
         expectedRevision: input.revision,
         task: input.task,
         materials: input.materials,
+        ...(input.editMode ? { editMode: input.editMode } : {}),
       });
       if (!authorization.ok) {
         this.update(input.sessionId, {
@@ -792,13 +747,20 @@ export class RunViewStore {
         contextState: 'loading',
         contextError: false,
       });
-      await this.port.subscribeRun({
+      const subscribed = await this.port.subscribeRun({
         sessionId: input.sessionId,
         projectId: input.projectId,
         runId: started.runId,
         revision: input.revision,
         afterSeq: 0,
       });
+      if (subscribed) {
+        this.subscriptions.set(input.sessionId, {
+          projectId: input.projectId,
+          runId: started.runId,
+          revision: input.revision,
+        });
+      }
       const page = await this.port.getRun({
         sessionId: input.sessionId,
         projectId: input.projectId,
@@ -831,6 +793,8 @@ export class RunViewStore {
             // first page still records the durable terminal summary.
             this.update(input.sessionId, { phase: 'terminal' });
             this.recordTerminal(input.sessionId, started.runId);
+            if (!page.hasMore)
+              this.releaseSubscription(input.sessionId, started.runId);
           }
         }
       }

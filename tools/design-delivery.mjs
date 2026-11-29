@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { format } from 'prettier';
+import { retryableState } from './design-remote.mjs';
+import { deliveryBranch } from './design-delivery-branch.mjs';
 
 const require = createRequire(
   new URL('../apps/desktop/package.json', import.meta.url),
@@ -355,16 +357,22 @@ export function validateOutput(root, pkg, raw) {
     );
   if (!result.files.length) fail('empty-output', 'No implementation diff');
   const seen = new Set();
+  const matches = (file, p) =>
+    p.endsWith('/') ? file.path.startsWith(p) : p === file.path;
   for (const file of result.files) {
     if (seen.has(file.path)) fail('invalid-input', 'Duplicate output path');
     seen.add(file.path);
+    const backend = (pkg.policy.backendPaths ?? []).some((p) =>
+      matches(file, p),
+    );
+    const allowed =
+      backend || pkg.policy.allowedPaths.some((p) => matches(file, p));
     if (
-      !pkg.policy.allowedPaths.some((p) =>
-        p.endsWith('/') ? file.path.startsWith(p) : p === file.path,
-      ) ||
-      /^(apps\/desktop\/src\/(main|preload|shared)\/|design\/deliveries\/|\.env|\.githooks\/)/.test(
+      !allowed ||
+      (/^(apps\/desktop\/src\/(main|preload|shared)\/|design\/deliveries\/|\.env|\.githooks\/)/.test(
         file.path,
-      )
+      ) &&
+        !backend)
     )
       fail('behavior-conflict', `Unapproved output path: ${file.path}`);
     const original = readOptional(root, result.baseSha, file.path);
@@ -456,14 +464,18 @@ export async function publish({ root, pkg, output, api, actor }) {
     featureId: pkg.request.featureId,
     issue: pkg.request.issue,
     packageHash: pkg.packageHash,
-    retryable: true,
+    retryable: false,
   };
   try {
     const reasons = await gate(pkg, api, actor);
-    if (reasons.length) return { ...receipt, state: 'materials-only', reasons };
+    if (reasons.length)
+      return { ...receipt, state: 'materials-only', retryable: false, reasons };
     const result = validateOutput(root, pkg, output);
     const outputHash = hash(canonical(result.files));
-    const branch = `codex/design-${pkg.request.featureId}`;
+    const branch = deliveryBranch(
+      pkg.request.featureId,
+      pkg.request.design.version,
+    );
     const packagePath = `design/deliveries/${pkg.request.featureId}/package.json`;
     // Stable branch + Issue registry is the unique delivery slot, not a second task DB.
     const prs = await api(
@@ -630,15 +642,18 @@ export async function publish({ root, pkg, output, api, actor }) {
     return {
       ...receipt,
       state: 'validation-pending',
+      retryable: true,
       pr: pr.html_url,
       prNumber: pr.number,
       headSha,
       elapsedMs: Date.now() - started,
     };
   } catch (error) {
+    const state = classify(error);
     return {
       ...receipt,
-      state: classify(error),
+      state,
+      retryable: retryableState(state),
       detail: error.message,
       elapsedMs: Date.now() - started,
     };

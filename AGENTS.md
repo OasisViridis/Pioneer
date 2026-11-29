@@ -21,8 +21,9 @@
   - **Contract Tests**：`pnpm test:contract`，验证共享契约、路径、扫描器、IPC、安全边界、设置存储、Tabs reducer 与 renderer 状态投影。
   - **Prototype Tests**：`pnpm test:prototype`，冻结 M1 Prototype Tests 为 210/210；这是模拟器和探针证据，不是 Electron proof。
   - **Real E2E**：`pnpm test:e2e`，由 Playwright 启动真实 Electron，跨越 main → preload → renderer，并校验 fixture 不变性。
+  - **Visual Regression**：`pnpm test:visual`，在独立 Windows job 用真实 Electron 截图与经审阅的 1440/900/640 基线比较；失败上传 expected/actual/diff 和 trace。它不在 `pnpm check` 内，不替代行为、授权、停止或隔离验证。
   - **Packaged Acceptance**：`pnpm acceptance:packaged`，重新打包后启动 `@pioneer-desktop.exe`，经 `PIONEER_ACCEPTANCE=1` 双重开关跑通一次只读运行并留下启动报告、journal、截图与日志。它不并入 `pnpm check`（打包耗时），证据层级与 Real E2E 分开记录。
-  - `pnpm check` 依次执行 design:check、格式、lint、类型检查、Contract / Prototype / Real E2E 三层测试与最终 package smoke；Packaged Acceptance 单独运行。M2 已完成，M3 继续以该门禁作为主线质量基线。
+  - `pnpm check` 依次执行 design:check、格式、lint、类型检查、Contract / Prototype / Real E2E 三层测试与最终 package smoke；Visual Regression 在 `quality.yml` 的独立 Windows job 运行；Packaged Acceptance 单独运行。M2 已完成，M3 继续以该门禁作为主线质量基线。
 - **工作流规范**：
   - 采用 TheMasterplan 单一交付责任人机制，子代理可协助编码与调研，但主交付责任人统管最终 Diff 审阅、VCS 提交与人类交接；
   - 已有 `.jj` 的工作副本优先使用 `jj`；当前 Git-only 副本使用 Git，保留继承的未跟踪候选，不切分支覆盖或整包提交；
@@ -32,15 +33,23 @@
 
 1. 系统安全、隐私、本地数据保护要求（数据不出本机、零意外删除）
 2. 受保护分支与发布限制
-3. 根部 `AGENTS.md` 与 `themasterplan/THEMASTERPLAN.md` 架构总纲
-4. 当前 Issue / 用户明确指令
+3. 当前用户明确指令与已接受的 Issue 决定（授权范围内，不越过上述边界）
+4. 根部 `AGENTS.md` 与 `themasterplan/THEMASTERPLAN.md` 架构总纲
 5. 项目架构、设计规范（`docs/design/`）与测试清单（`tests/`）
 6. README 与辅助说明文档
 
+## Context Router 与开工检查
+
+- 日常开发、规范与计划修改：先读 [交付工作流](docs/agents/delivery.md)，首次写入前记录任务来源、工作区/基线、范围和验证入口。缺项先核实，不覆盖已有 worktree 或在途 PR。
+- Issue 认领、依赖和进度：[Issue tracker](docs/agents/issue-tracker.md)；标签含义见 [triage](docs/agents/triage-labels.md)。原生依赖解除后仍要核对上游实际产物，closed 不等于已合并/可消费。
+- 产品范围与里程碑：[开发计划入口](docs/plans/2026-10-10-pioneer-wayfinder-development-plan.md)、[ROADMAP](themasterplan/ROADMAP.md)；具体实现只读所需规格与共享契约。
+- 验证与 PR：[TEST_INFRA](TEST_INFRA.md)、[PR 模板](.github/pull_request_template.md)。push 前完整门禁与最终 Diff 审阅；独立技术审阅绑定候选，Agent 审阅不代替人类批准。
+- 单一交付责任人按交付单元计算，不把整个仓库强制串行。独立任务可并行，涉及同一接口先明确写入者。日常已授权的安全工作不逐步确认；合并/发布/破坏性操作仍需明确授权。
+
 ## 测试真相与里程碑边界
 
-- [`TEST_INFRA.md`](TEST_INFRA.md) 是 Contract Tests、Prototype Tests、Real E2E 与 Packaged Acceptance 的验证分类和命令边界。
-- `pnpm test:contract`、`pnpm test:prototype`、`pnpm test:e2e` 与 `pnpm acceptance:packaged` 都是可执行的真实命令，证据层级不可混用。
+- [`TEST_INFRA.md`](TEST_INFRA.md) 是 Contract Tests、Prototype Tests、Real E2E、Visual Regression 与 Packaged Acceptance 的验证分类和命令边界。
+- `pnpm test:contract`、`pnpm test:prototype`、`pnpm test:e2e`、`pnpm test:visual` 与 `pnpm acceptance:packaged` 都是可执行的真实命令，证据层级不可混用。
 - 文档格式与词汇边界由 `pnpm verify:repository` 机械校验（严禁绝对路径链接，210 声明必须限定为 Prototype Tests）。修改文档后应优先运行此项验证。
 - 原生目录选择器不在确定性 E2E fixture seam 内；没有穿越 Electron main → preload → renderer 的真实流程，不能宣称 Real E2E。
 - 原生目录选择器不属于确定性 E2E seam；M2 的人工验收证据已完成并保存在 `docs/testing/m2-native-picker-smoke.md`，后续 fixture seam 仍不得冒充该类人工证据。
@@ -51,7 +60,7 @@
 
 当前工作副本为 Git-only，使用标准 Git 配合 TheMasterplan 门禁流程。若工作副本具备 `.jj`，请参阅 [Jujutsu 工作流](docs/workflow/jujutsu.md)。
 
-用户于 2026-10-03 验收 v8 展示视频并恢复应用开发；P0 底座、P1 可恢复会话与 P2 真实只读 Harness（PR #16，2026-10-26 合并）均已完成。P3 三票已完成：面板接真实数据（#17，PR #57）、移除意图卡（#41）、修正运行提示（#42）；后续队列见[Wayfinder 端到端开发计划](docs/plans/2026-10-10-pioneer-wayfinder-development-plan.md)与 [GitHub Issues #9 主地图](https://github.com/OasisViridis/Pioneer/issues/9)。
+当前执行队列与在途 PR 只维护在 [GitHub Issues #9 主地图](https://github.com/OasisViridis/Pioneer/issues/9)。[Wayfinder 开发计划](docs/plans/2026-10-10-pioneer-wayfinder-development-plan.md)说明阶段与推进方式；正式里程碑状态由 ROADMAP 维护，历史验证不自动认证当前改动。
 
 ```powershell
 # 1. 检查当前工作副本状态与变更
