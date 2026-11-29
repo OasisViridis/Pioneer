@@ -16,7 +16,7 @@
 | 层级 | 结果 |
 | --- | --- |
 | Repository Normalization | `pnpm verify:repository` 6/6 通过。 |
-| Contract Tests | `pnpm test:contract` 48 个文件、598 项通过；新增 14 项覆盖版本判定、后续失败尝试不被算作干净成功、live/重启摘要绑定、身份不符、遍历路径拒绝、缺失/二进制/超限/空文件、项目不可用和显示动作边界。 |
+| Contract Tests | `pnpm test:contract` 48 个文件、599 项通过；新增 15 项覆盖版本判定、后续失败尝试不被算作干净成功、保留的已核对内容、live/重启摘要绑定、身份不符、遍历路径拒绝、缺失/二进制/超限/空文件、项目不可用和显示动作边界。 |
 | Prototype Tests | 冻结的 M1 Prototype Tests 210/210 通过；不构成 Electron 或本次结果审阅证据。 |
 | Real Electron E2E | `pnpm test:e2e` 46 项通过。新增 4 项：产物面板的来源与当前版本、重启后的记录绑定与外部修改后的过期标记、空结果不显示伪预览、失败运行不显示空成功；扩展 P3 面板用例在运行中关闭并重新打开改动/产物，保持草稿与焦点且不停止运行。测试前后固定 fixture 哈希相同，写入只发生在隔离临时副本。 |
 | 完整门禁 | `pnpm check` 通过（design、格式、lint、类型、Contract、Prototype、Real E2E、package smoke）。 |

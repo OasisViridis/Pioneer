@@ -93,12 +93,16 @@ export const writeCodeText = (code: string): string =>
  * not read as a clean success.
  */
 export function recordedResultText(
-  recorded: Pick<ResultReview['recorded'], 'state' | 'code'>,
+  recorded: Pick<ResultReview['recorded'], 'state' | 'code' | 'preserved'>,
 ): string {
   if (recorded.state === 'applied')
     return recorded.code === null
       ? '已写入并核对'
       : '此前写入已核对 · 后续写入未应用或未确认';
+  if (recorded.preserved)
+    return recorded.state === 'pending'
+      ? '此前写入已核对 · 最新写入待核对'
+      : '此前写入已核对 · 最新写入未确认';
   if (recorded.state === 'not_applied') return '未写入 · 尝试的改动';
   if (recorded.state === 'unverified') return '写入未确认';
   return '写入待核对';
@@ -106,10 +110,11 @@ export function recordedResultText(
 
 /** The after-version label depends on whether the write was verified. */
 export function recordedVersionLabel(
-  recorded: Pick<ResultReview['recorded'], 'state' | 'code'>,
+  recorded: Pick<ResultReview['recorded'], 'state' | 'code' | 'preserved'>,
 ): string {
   if (recorded.state === 'applied')
     return recorded.code === null ? '运行后版本' : '此前已核对版本';
+  if (recorded.preserved) return '此前已核对版本';
   if (recorded.state === 'not_applied') return '尝试内容版本';
   if (recorded.state === 'unverified') return '记录内容版本（未确认）';
   return '待写入内容版本';

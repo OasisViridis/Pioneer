@@ -51,6 +51,7 @@ export function AgentChanges({
   const removed = lines.filter((line) => line.startsWith('-')).length;
   const recorded = reviewView.review?.recorded;
   const laterAttempt = edit.state === 'applied' && edit.code !== null;
+  const preservedAttempt = showsVerifiedContent && edit.state !== 'applied';
   const stateText = laterAttempt
     ? '此前写入已核对 · 后续写入未应用或未确认'
     : edit.state === 'applied'
@@ -64,11 +65,13 @@ export function AgentChanges({
     ? '此前已核对内容'
     : edit.state === 'applied'
       ? '运行后'
-      : edit.state === 'not_applied'
-        ? '尝试内容'
-        : edit.state === 'unverified'
-          ? '记录内容（未确认）'
-          : '待写入内容';
+      : preservedAttempt
+        ? '此前已核对内容'
+        : edit.state === 'not_applied'
+          ? '尝试内容'
+          : edit.state === 'unverified'
+            ? '记录内容（未确认）'
+            : '待写入内容';
   return (
     <div className="module-content agent-changes">
       <header className="agent-changes__file">

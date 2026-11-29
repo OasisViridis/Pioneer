@@ -157,6 +157,7 @@ export function RunOutputs({
             reviewView={reviewView}
             edit={edit}
             runState={runState}
+            failed={failed}
           />
         ) : (
           <OutputVerification
@@ -164,6 +165,7 @@ export function RunOutputs({
             reviewView={reviewView}
             edit={edit}
             runState={runState}
+            failed={failed}
           />
         )}
       </div>
@@ -239,12 +241,14 @@ function OutputFiles({
   reviewView,
   edit,
   runState,
+  failed,
 }: {
   session: Session;
   review: ResultReview | null;
   reviewView: ReturnType<typeof useResultReview>;
   edit: ReturnType<typeof recordedEditOf>;
   runState: OutputRunState;
+  failed: boolean;
 }): React.JSX.Element {
   if (review === null)
     return edit !== null ? (
@@ -254,7 +258,7 @@ function OutputFiles({
         what="文件版本"
       />
     ) : (
-      <EmptyFileList runState={runState} />
+      <EmptyFileList runState={runState} failed={failed} />
     );
   return (
     <section aria-label="文件清单">
@@ -311,11 +315,13 @@ function OutputVerification({
   reviewView,
   edit,
   runState,
+  failed,
 }: {
   review: ResultReview | null;
   reviewView: ReturnType<typeof useResultReview>;
   edit: ReturnType<typeof recordedEditOf>;
   runState: OutputRunState;
+  failed: boolean;
 }): React.JSX.Element {
   const empty = (title: string, copy: string): React.JSX.Element => (
     <div className="module-empty">
@@ -348,11 +354,17 @@ function OutputVerification({
       return empty('正在读取运行结果…', '读取完成前不判定通过。');
     if (runState === 'unavailable')
       return empty('运行结果不可用，无法验收', '没有补造结果或通过记录。');
-    if (edit === null)
+    if (edit === null) {
+      if (failed)
+        return empty(
+          '本次运行失败，没有可验收的文件结果',
+          '失败不会标记通过；没有伪造验收记录。',
+        );
       return empty(
         '本次运行没有可验收的文件结果',
         '没有执行测试或人工验收；空结果不标记通过。',
       );
+    }
     return (
       <ReviewPending
         reviewView={reviewView}
@@ -470,8 +482,10 @@ function ReviewPending({
 
 function EmptyFileList({
   runState,
+  failed,
 }: {
   runState: OutputRunState;
+  failed: boolean;
 }): React.JSX.Element {
   if (runState === 'idle')
     return (
@@ -510,6 +524,13 @@ function EmptyFileList({
       <OutputEmpty
         title="运行结果不可用"
         copy="没有可列出的文件；不显示伪造记录。"
+      />
+    );
+  if (failed)
+    return (
+      <OutputEmpty
+        title="本次运行失败，没有可审阅的文件结果"
+        copy="失败不会显示成空成功；没有伪造文件记录。"
       />
     );
   return (

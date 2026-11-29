@@ -33,6 +33,8 @@ export const ResultReviewRecordedSchema = z
     afterBytes: recordedBytesSchema,
     beforeSha256: sha256Schema,
     afterSha256: sha256Schema,
+    /** The after version is the earlier verified content, not this attempt. */
+    preserved: z.boolean(),
   })
   .strict();
 

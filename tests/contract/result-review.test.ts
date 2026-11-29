@@ -64,6 +64,7 @@ function reviewWith(
       afterBytes: 11,
       beforeSha256: 'a'.repeat(64),
       afterSha256: 'b'.repeat(64),
+      preserved: false,
       ...recorded,
     },
     current,
@@ -137,15 +138,33 @@ describe('result review verdict', () => {
         ),
       ),
     ).toBe('changed_after_run');
-    expect(recordedResultText({ state: 'applied', code: null })).toBe(
-      '已写入并核对',
-    );
     expect(
-      recordedResultText({ state: 'applied', code: 'TARGET_CHANGED' }),
+      recordedResultText({ state: 'applied', code: null, preserved: false }),
+    ).toBe('已写入并核对');
+    expect(
+      recordedResultText({
+        state: 'applied',
+        code: 'TARGET_CHANGED',
+        preserved: false,
+      }),
     ).toContain('后续写入未应用或未确认');
-    expect(recordedVersionLabel({ state: 'unverified', code: null })).toContain(
-      '未确认',
-    );
+    expect(
+      recordedVersionLabel({
+        state: 'unverified',
+        code: null,
+        preserved: false,
+      }),
+    ).toContain('未确认');
+    expect(
+      recordedVersionLabel({
+        state: 'unverified',
+        code: null,
+        preserved: true,
+      }),
+    ).toBe('此前已核对版本');
+    expect(
+      recordedResultText({ state: 'pending', code: null, preserved: true }),
+    ).toContain('最新写入待核对');
   });
 
   it('distinguishes unchanged and changed attempts that were not applied', () => {
@@ -285,6 +304,33 @@ describe('result review main lookup', () => {
       owner,
     );
     expect(reply).toEqual({ ok: false, code: 'RESULT_NOT_FOUND' });
+  });
+
+  it('marks a preserved verified version after a later pending attempt', async () => {
+    const root = await projectWith('new content');
+    const live: RunContext = {
+      identity,
+      status: 'running',
+      materials: [],
+      calls: [
+        {
+          callId: 'call:1',
+          tool: 'edit_file',
+          target: 'README.md',
+          state: 'succeeded',
+          code: null,
+          at: '2026-11-28T10:00:00.000Z',
+        },
+      ],
+      edit: edit({ state: 'pending' }),
+    };
+    const reply = await service({ root, live }).get(identity, owner);
+    expect(reply.ok).toBe(true);
+    if (!reply.ok) return;
+    expect(reply.review.recorded.preserved).toBe(true);
+    expect(reply.review.recorded.afterSha256).toBe(
+      createHash('sha256').update('new content').digest('hex'),
+    );
   });
 
   it('reports an empty result as empty instead of faking content', async () => {

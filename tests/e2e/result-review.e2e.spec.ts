@@ -461,6 +461,19 @@ test('a failed run shows a real failure, not an empty success', async ({}, info)
     await expect(outputs.locator('.run-outputs__preview')).toHaveCount(0);
     await expect(outputs.getByText('已写入并核对')).toHaveCount(0);
 
+    await outputs.getByRole('tab', { name: '文件清单' }).click();
+    await expect(
+      outputs.getByRole('heading', {
+        name: '本次运行失败，没有可审阅的文件结果',
+      }),
+    ).toBeVisible();
+    await outputs.getByRole('tab', { name: '验收记录' }).click();
+    await expect(
+      outputs.getByRole('heading', {
+        name: '本次运行失败，没有可验收的文件结果',
+      }),
+    ).toBeVisible();
+
     await openPanel(page, '改动');
     const diff = dockPanel(page, '改动');
     await expect(

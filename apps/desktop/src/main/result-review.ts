@@ -48,12 +48,16 @@ export type ResultReviewLookup =
 
 interface RecordedSource {
   edit: RunEdit;
+  calls: RunContext['calls'];
   recordedAt: string | null;
 }
 
 const bytesOf = (value: string): Buffer => Buffer.from(value, 'utf8');
 
-function recordedOf(edit: RunEdit): ResultReviewRecorded {
+function recordedOf(
+  edit: RunEdit,
+  calls: RunContext['calls'],
+): ResultReviewRecorded {
   const before = bytesOf(edit.before);
   const after = bytesOf(edit.after);
   return {
@@ -63,6 +67,13 @@ function recordedOf(edit: RunEdit): ResultReviewRecorded {
     afterBytes: after.byteLength,
     beforeSha256: sha256OfBytes(before),
     afterSha256: sha256OfBytes(after),
+    // A pending/unverified receipt after an earlier verified edit preserves
+    // that earlier content in `after`; the after hash is not this attempt.
+    preserved:
+      edit.state !== 'applied' &&
+      calls.some(
+        (call) => call.tool === 'edit_file' && call.state === 'succeeded',
+      ),
   };
 }
 
@@ -110,7 +121,11 @@ export class ResultReviewService {
     )
       return null;
     if (snapshot.edit === undefined) return null;
-    return { edit: snapshot.edit, recordedAt: snapshot.recordedAt };
+    return {
+      edit: snapshot.edit,
+      calls: snapshot.calls,
+      recordedAt: snapshot.recordedAt,
+    };
   }
 
   /** Resolves the recorded result the identity points at, or null. */
@@ -121,7 +136,7 @@ export class ResultReviewService {
     const context = this.dependencies.liveContext(identity, owner);
     if (context !== null) {
       if (context.edit === undefined) return null;
-      return { edit: context.edit, recordedAt: null };
+      return { edit: context.edit, calls: context.calls, recordedAt: null };
     }
     return this.persistedSource(identity);
   }
@@ -182,7 +197,7 @@ export class ResultReviewService {
         path: path.data,
         recordedAt: source.recordedAt,
         observedAt: this.now().toISOString(),
-        recorded: recordedOf(source.edit),
+        recorded: recordedOf(source.edit, source.calls),
         current: await this.observe(project.root, identity, owner, path.data),
       },
     };
