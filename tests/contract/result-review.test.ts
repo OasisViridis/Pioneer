@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -74,7 +74,10 @@ function reviewWith(
 const temporaryDirectories: string[] = [];
 
 async function projectWith(content: string | Uint8Array): Promise<string> {
-  const root = await mkdtemp(path.join(tmpdir(), 'pioneer-result-review-'));
+  const created = await mkdtemp(path.join(tmpdir(), 'pioneer-result-review-'));
+  // Windows CI can expose the temp directory through an 8.3/junction path;
+  // the write path resolver requires the root to be its own canonical path.
+  const root = await realpath(created);
   temporaryDirectories.push(root);
   await writeFile(path.join(root, 'README.md'), content);
   return root;
