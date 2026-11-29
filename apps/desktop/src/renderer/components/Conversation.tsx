@@ -89,6 +89,13 @@ export function Conversation({
                       panel: 'diff',
                     });
                   }}
+                  onOpenOutputs={() => {
+                    dispatch({
+                      type: 'SHOW_PANEL',
+                      id: session.id,
+                      panel: 'outputs',
+                    });
+                  }}
                   onOpenLog={() => {
                     dispatch({
                       type: 'SHOW_PANEL',

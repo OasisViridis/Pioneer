@@ -6,6 +6,10 @@ import {
 } from '../shared/contracts/pioneer-run';
 import { RunContextReplySchema } from '../shared/contracts/run-context';
 import {
+  ResultRevealReplySchema,
+  ResultReviewReplySchema,
+} from '../shared/contracts/result-review';
+import {
   ListRunMaterialsReplySchema,
   ListRunMaterialsRequestSchema,
 } from '../shared/contracts/egress';
@@ -20,6 +24,7 @@ import {
   type RunStopReply,
 } from '../shared/contracts/run-ipc';
 import type { RunManager } from './harness/run-manager';
+import type { ResultReviewService } from './result-review';
 import {
   isTrustedSender,
   type IpcInvokeEventLike,
@@ -31,6 +36,7 @@ export interface RunIpcDependencies {
   mainWindow: { webContents: { id: number } };
   expectedRendererUrl: string;
   manager: RunManager;
+  resultReview: ResultReviewService;
   /** Bounded candidate list for the explicit egress material picker. */
   listMaterials: (
     projectId: string,
@@ -206,6 +212,64 @@ export function registerRunIpc(dependencies: RunIpcDependencies): void {
       ),
     );
   });
+
+  dependencies.ipcMain.handle(
+    RUN_IPC_CHANNELS.resultReview,
+    async (event, ...args) => {
+      const trusted = guard(event);
+      const parsed = RunIdentitySchema.safeParse(args[0]);
+      if (!trusted.ok)
+        return ResultReviewReplySchema.parse({
+          ok: false,
+          code:
+            trusted.reply === 'UNTRUSTED_SENDER'
+              ? 'UNTRUSTED_SENDER'
+              : 'INVALID_REQUEST',
+        });
+      if (!parsed.success)
+        return ResultReviewReplySchema.parse({
+          ok: false,
+          code: 'INVALID_REQUEST',
+        });
+      const reply = await dependencies.resultReview.get(
+        parsed.data,
+        binding(event),
+      );
+      return ResultReviewReplySchema.parse(
+        reply.ok
+          ? { ok: true, review: reply.review }
+          : { ok: false, code: reply.code },
+      );
+    },
+  );
+
+  dependencies.ipcMain.handle(
+    RUN_IPC_CHANNELS.revealResult,
+    async (event, ...args) => {
+      const trusted = guard(event);
+      const parsed = RunIdentitySchema.safeParse(args[0]);
+      if (!trusted.ok)
+        return ResultRevealReplySchema.parse({
+          ok: false,
+          code:
+            trusted.reply === 'UNTRUSTED_SENDER'
+              ? 'UNTRUSTED_SENDER'
+              : 'INVALID_REQUEST',
+        });
+      if (!parsed.success)
+        return ResultRevealReplySchema.parse({
+          ok: false,
+          code: 'INVALID_REQUEST',
+        });
+      const reply = await dependencies.resultReview.reveal(
+        parsed.data,
+        binding(event),
+      );
+      return ResultRevealReplySchema.parse(
+        reply.ok ? { ok: true } : { ok: false, code: reply.code },
+      );
+    },
+  );
 
   dependencies.ipcMain.handle(
     RUN_IPC_CHANNELS.subscribe,

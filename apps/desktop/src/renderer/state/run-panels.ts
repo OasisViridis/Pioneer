@@ -9,6 +9,7 @@ import type {
 } from '../../shared/contracts/run-context';
 import type { RunAuthorizationSummary } from '../../shared/contracts/run-ipc';
 import type { HarnessToolRequest } from '../../shared/contracts/agent-edit';
+import type { SessionRunRecord } from '../../shared/contracts/session-run-history';
 import type { RunViewState } from './run-view';
 
 type HarnessToolName = HarnessToolRequest['tool'];
@@ -203,6 +204,10 @@ export function snapshotOutOfDate(session: {
 export function runSummaryMissing(session: {
   runRevision: number;
   lastRunView: RunSnapshot | null;
+  runHistory?: readonly SessionRunRecord[];
 }): boolean {
-  return session.runRevision > 0 && session.lastRunView === null;
+  return (
+    (session.runRevision > 0 || (session.runHistory?.length ?? 0) > 0) &&
+    session.lastRunView === null
+  );
 }

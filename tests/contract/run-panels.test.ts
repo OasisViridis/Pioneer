@@ -243,6 +243,26 @@ describe('run panel projections (#17)', () => {
     expect(runSummaryMissing({ runRevision: 2, lastRunView: snapshot })).toBe(
       false,
     );
+    // A migrated v6 record can keep history without a revision or summary.
+    expect(
+      runSummaryMissing({
+        runRevision: 0,
+        lastRunView: null,
+        runHistory: [
+          {
+            runId: 'run:legacy',
+            task: '旧运行',
+            status: 'completed',
+            failureCode: null,
+            startedAt: '2026-10-27T10:00:00.000Z',
+            endedAt: '2026-10-27T10:00:03.000Z',
+            stopRequestedAt: null,
+            resultText: '旧结果',
+            truncated: false,
+          },
+        ],
+      }),
+    ).toBe(true);
   });
 
   it('projects event calls without targets and formats shared copy', () => {

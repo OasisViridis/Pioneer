@@ -1,0 +1,108 @@
+.result-review-status {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 8px 10px;
+  border: 1px solid var(--hazel-line);
+  border-radius: 8px;
+  background: var(--hazel-surface);
+}
+
+.result-review-status p {
+  margin: 0;
+}
+
+.result-review-status--ok {
+  border-color: var(--hazel-line);
+  background: color-mix(in srgb, var(--hazel-jade) 55%, transparent);
+}
+
+.result-review-status--warn {
+  border-color: var(--hazel-line);
+  background: color-mix(in srgb, var(--hazel-gold-ink) 8%, transparent);
+}
+
+.result-review-status--alert {
+  border-color: color-mix(in srgb, var(--hazel-danger-ink) 35%, transparent);
+  background: color-mix(in srgb, var(--hazel-danger-ink) 7%, transparent);
+}
+
+.run-outputs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.run-outputs__tab {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-height: 0;
+}
+
+.run-outputs__source {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--hazel-line);
+}
+
+.run-outputs__identity,
+.run-outputs__pending,
+.run-outputs__verification {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.run-outputs__file-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.run-outputs__file-head h3 {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.run-outputs__badge {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--hazel-line);
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.run-outputs__current {
+  display: grid;
+  gap: 6px;
+}
+
+.run-outputs__current h4 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.run-outputs__preview {
+  max-height: 320px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--hazel-line);
+  border-radius: 8px;
+  background: var(--hazel-tool-surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.run-outputs__reveal {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.change-review__summary {
+  padding: 6px 10px;
+}

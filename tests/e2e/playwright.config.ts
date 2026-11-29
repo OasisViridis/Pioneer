@@ -16,6 +16,7 @@ export default defineConfig({
     'p2-run.e2e.spec.ts',
     'p3-panels.e2e.spec.ts',
     'agent-edit.e2e.spec.ts',
+    'result-review.e2e.spec.ts',
   ],
   outputDir: 'test-output/artifacts',
   fullyParallel: false,
