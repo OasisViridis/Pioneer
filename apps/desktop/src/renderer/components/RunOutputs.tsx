@@ -592,18 +592,18 @@ function NoResult({
         copy="不显示伪造的空结果或预览。"
       />
     );
-  if (!writeAuthorized)
-    return (
-      <OutputEmpty
-        title="本次运行没有生成或修改文件"
-        copy="只读运行只返回对话与运行日志；这里不填入演示数据。"
-      />
-    );
   if (failed)
     return (
       <OutputEmpty
         title="本次运行失败，没有可审阅的文件结果"
         copy="失败不会显示成空成功；没有伪造预览。"
+      />
+    );
+  if (!writeAuthorized)
+    return (
+      <OutputEmpty
+        title="本次运行没有生成或修改文件"
+        copy="只读运行只返回对话与运行日志；这里不填入演示数据。"
       />
     );
   return (
