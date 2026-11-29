@@ -1,4 +1,4 @@
-import { app, dialog, ipcMain } from 'electron';
+import { app, dialog, ipcMain, shell } from 'electron';
 import { join } from 'node:path';
 
 import { CatalogService } from './catalog/catalog-service';
@@ -34,6 +34,7 @@ import { RUN_LIMITS } from '../shared/contracts/pioneer-run';
 import { assembleRunHost, type AssembledRunHost } from './run-host';
 import { listProjectMaterials } from './harness/egress-materials';
 import { registerRunIpc } from './run-ipc';
+import { ResultReviewService } from './result-review';
 import { probePiRuntime } from './harness/pi-adapter';
 import {
   createPendingSaveTracker,
@@ -328,6 +329,22 @@ const openMainWindow = (service: CatalogService): void => {
     },
   });
   if (runHost !== null) {
+    const host = runHost;
+    const resultReview = new ResultReviewService({
+      liveContext: (identity, owner) =>
+        host.manager.getContext({ ...identity, ...owner }),
+      loadSessionState: () => store.load(),
+      resolveProject: async (projectId) => {
+        const catalog = await service.getCatalog();
+        const project = catalog.projects.find(
+          (candidate) => candidate.id === projectId,
+        );
+        return project === undefined ? null : { root: project.absolutePath };
+      },
+      reveal: (absolutePath) => {
+        shell.showItemInFolder(absolutePath);
+      },
+    });
     registerRunIpc({
       ipcMain: {
         handle: (channel, handler) => {
@@ -339,6 +356,7 @@ const openMainWindow = (service: CatalogService): void => {
       mainWindow: { webContents: trustedWindow.webContents },
       expectedRendererUrl,
       manager: runHost.manager,
+      resultReview,
       listMaterials: async (projectId) => {
         const service = catalogService;
         if (service === null) return null;

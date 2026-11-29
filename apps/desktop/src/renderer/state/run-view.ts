@@ -20,6 +20,10 @@ import {
   type SessionRunStatus,
 } from '../../shared/contracts/session-run-history';
 import type { EgressCandidate } from '../../shared/contracts/egress';
+import type {
+  ResultRevealReply,
+  ResultReviewReply,
+} from '../../shared/contracts/result-review';
 
 /**
  * Per-session run view state for the workbench. The five user-visible
@@ -589,6 +593,16 @@ export class RunViewStore {
   async materials(projectId: string): Promise<EgressCandidate[]> {
     const reply = await this.port.listRunMaterials({ projectId });
     return reply.ok ? reply.materials : [];
+  }
+
+  /** Read-only current observation for a run's recorded file result. */
+  resultReview(identity: RunIdentity): Promise<ResultReviewReply> {
+    return this.port.getRunResultReview(identity);
+  }
+
+  /** Reveals the recorded result in the OS file manager; never opens it. */
+  revealResult(identity: RunIdentity): Promise<ResultRevealReply> {
+    return this.port.revealRunResult(identity);
   }
 
   /**

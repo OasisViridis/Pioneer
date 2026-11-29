@@ -10,6 +10,10 @@ import {
 } from '../shared/contracts/egress';
 import { RunContextReplySchema } from '../shared/contracts/run-context';
 import {
+  ResultRevealReplySchema,
+  ResultReviewReplySchema,
+} from '../shared/contracts/result-review';
+import {
   RUN_IPC_CHANNELS,
   RunAckRequestSchema,
   RunAuthorizeReplySchema,
@@ -79,6 +83,20 @@ export function createRunApi(ipc: RunIpcRendererPort): RunDesktopApi {
       RunContextReplySchema.parse(
         await ipc.invoke(
           RUN_IPC_CHANNELS.context,
+          RunIdentitySchema.parse(request),
+        ),
+      ),
+    getRunResultReview: async (request) =>
+      ResultReviewReplySchema.parse(
+        await ipc.invoke(
+          RUN_IPC_CHANNELS.resultReview,
+          RunIdentitySchema.parse(request),
+        ),
+      ),
+    revealRunResult: async (request) =>
+      ResultRevealReplySchema.parse(
+        await ipc.invoke(
+          RUN_IPC_CHANNELS.revealResult,
           RunIdentitySchema.parse(request),
         ),
       ),

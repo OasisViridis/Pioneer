@@ -25,6 +25,7 @@ export function RunPanel({
   onRunStarted,
   onOpenLog,
   onOpenChanges,
+  onOpenOutputs,
 }: {
   session: Session;
   project: ProjectSummary;
@@ -33,6 +34,7 @@ export function RunPanel({
   onRunStarted: (revision: number) => void;
   onOpenLog: () => void;
   onOpenChanges: () => void;
+  onOpenOutputs: () => void;
 }): React.JSX.Element {
   const state = useSyncExternalStore(runViews.subscribe, () =>
     runViews.get(session.id),
@@ -213,6 +215,11 @@ export function RunPanel({
       <button type="button" className="quiet-button" onClick={onOpenChanges}>
         查看改动
       </button>
+      {edit ? (
+        <button type="button" className="quiet-button" onClick={onOpenOutputs}>
+          查看产物
+        </button>
+      ) : null}
       {session.runHistory.length > 0 ? (
         <section className="run-history" aria-label="历史运行">
           <h4>历史运行</h4>

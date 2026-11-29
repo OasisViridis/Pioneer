@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { registerRunIpc } from '../../apps/desktop/src/main/run-ipc';
 import type { RunManager } from '../../apps/desktop/src/main/harness/run-manager';
+import type { ResultReviewService } from '../../apps/desktop/src/main/result-review';
 import type { IpcInvokeEventLike } from '../../apps/desktop/src/main/ipc';
 import { RUN_IPC_CHANNELS } from '../../apps/desktop/src/shared/contracts/run-ipc';
 
@@ -30,6 +31,10 @@ function setup(manager: Partial<RunManager>): Map<string, Handler> {
     mainWindow: { webContents },
     expectedRendererUrl: 'http://localhost:3001',
     manager: manager as RunManager,
+    resultReview: {
+      get: () => Promise.resolve({ ok: false, code: 'RESULT_NOT_FOUND' }),
+      reveal: () => Promise.resolve({ ok: false, code: 'RESULT_NOT_FOUND' }),
+    } as unknown as ResultReviewService,
     listMaterials: () => Promise.resolve([]),
     windowEpoch: () => 3,
   });

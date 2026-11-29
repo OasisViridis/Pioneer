@@ -80,12 +80,14 @@ const resizeWorkbench = async (
   );
 };
 
-type PanelLabel = '上下文' | '能力' | '运行日志';
+type PanelLabel = '上下文' | '能力' | '运行日志' | '改动' | '产物';
 
 const panelIdByLabel: Record<PanelLabel, string> = {
   能力: 'capabilities',
   上下文: 'context',
   运行日志: 'runlog',
+  改动: 'diff',
+  产物: 'outputs',
 };
 
 const dockPanel = (page: Page, label: PanelLabel): Locator =>
@@ -414,7 +416,7 @@ test('opening panels keeps the draft and does not steal focus', async ({}, testI
   const application = await launchApplication(userDataDir, scriptPath);
   try {
     const page = await application.firstWindow();
-    await resizeWorkbench(application, 1600, 1200);
+    await resizeWorkbench(application, 1600, 1600);
     await newSessionForProject(page, 'alpha-app', 'draft-run');
     const composer = page.getByRole('textbox', { name: '给 Agent 的消息' });
     const draft = '这是一段不能被面板抢走的草稿。';
@@ -423,12 +425,14 @@ test('opening panels keeps the draft and does not steal focus', async ({}, testI
     await openPanel(page, '上下文');
     await openPanel(page, '能力');
     await openPanel(page, '运行日志');
+    await openPanel(page, '改动');
+    await openPanel(page, '产物');
 
     await expect(composer).toHaveValue(draft);
     const placement = await activeElementPlacement(page);
     expect(
       placement.inOptionalPanel,
-      `activeElement is <${placement.tag}> inside a context/capabilities/runlog panel`,
+      `activeElement is <${placement.tag}> inside an optional dock panel`,
     ).toBe(false);
     expect(
       placement.inAnyPanel,
@@ -446,7 +450,7 @@ test('opening panels keeps the draft and does not steal focus', async ({}, testI
     const afterRun = await activeElementPlacement(page);
     expect(
       afterRun.inOptionalPanel,
-      `run completion moved focus into <${afterRun.tag}> inside a context/capabilities/runlog panel`,
+      `run completion moved focus into <${afterRun.tag}> inside an optional dock panel`,
     ).toBe(false);
   } finally {
     try {

@@ -135,6 +135,10 @@ function createFakeRunPort(options: {
             calls: [],
           } satisfies RunContext,
         })),
+    getRunResultReview: () =>
+      Promise.resolve({ ok: false, code: 'RESULT_NOT_FOUND' }),
+    revealRunResult: () =>
+      Promise.resolve({ ok: false, code: 'RESULT_NOT_FOUND' }),
     subscribeRun: () => Promise.resolve(true),
     acknowledgeRunPage: (request) => {
       if (options.acknowledge !== undefined)

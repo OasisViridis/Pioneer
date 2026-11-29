@@ -8,6 +8,7 @@ import {
   type ListRunMaterialsReply,
 } from './egress';
 import type { RunContextReply } from './run-context';
+import type { ResultRevealReply, ResultReviewReply } from './result-review';
 import {
   RunCursorRequestSchema,
   RunEventSchema,
@@ -30,6 +31,8 @@ export const RUN_IPC_CHANNELS = {
   events: 'run:events',
   materials: 'run:materials',
   context: 'run:context',
+  resultReview: 'run:result-review',
+  revealResult: 'run:reveal-result',
 } as const;
 
 export const RUN_ADMISSION_CODES = [
@@ -165,6 +168,14 @@ export interface RunDesktopApi {
   getRunContext(
     request: z.infer<typeof RunIdentitySchema>,
   ): Promise<RunContextReply>;
+  /** Read-only review of the file result recorded by a run (Issue #21). */
+  getRunResultReview(
+    request: z.infer<typeof RunIdentitySchema>,
+  ): Promise<ResultReviewReply>;
+  /** Reveals the recorded target in the OS file manager; never opens it. */
+  revealRunResult(
+    request: z.infer<typeof RunIdentitySchema>,
+  ): Promise<ResultRevealReply>;
   subscribeRun(request: RunCursorRequest): Promise<boolean>;
   acknowledgeRunPage(request: RunCursorRequest): Promise<void>;
   unsubscribeRun(
