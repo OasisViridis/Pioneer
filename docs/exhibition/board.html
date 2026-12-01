@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pioneer · 个人展板 A1</title>
+    <style>
+      @page { size: 594mm 841mm; margin: 0; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; background: #f6f5f1; }
+      body { font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; color: #2c3547; }
+      .board {
+        width: 594mm; height: 841mm; padding: 28mm 30mm; display: flex; flex-direction: column;
+        background: radial-gradient(circle at 80% 0%, #ffffff 0, #f6f5f1 42%, #eeedea 100%);
+      }
+      .eyebrow { font-size: 13pt; letter-spacing: .24em; color: #c6af94; font-weight: 700; text-transform: uppercase; }
+      h1 { font-family: "Noto Serif SC", "Microsoft YaHei", serif; font-size: 74pt; line-height: 1.02; margin: 10mm 0 6mm; letter-spacing: -.02em; }
+      .tagline { font-size: 24pt; line-height: 1.5; color: #64696f; max-width: 480mm; }
+      .meta { margin-top: 8mm; display: flex; gap: 8mm; font-size: 12pt; color: #64696f; }
+      .meta span { border: 1px solid #d9d7d2; border-radius: 999px; padding: 3mm 6mm; background: #fdfcfa; }
+      .hero { margin-top: 12mm; border: 1px solid #d9d7d2; border-radius: 12px; overflow: hidden; background: #fdfcfa; box-shadow: 0 8mm 20mm rgba(51,60,80,.10); }
+      .hero img { width: 100%; display: block; }
+      .grid { margin-top: 8mm; display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+      .shot { border: 1px solid #d9d7d2; border-radius: 10px; overflow: hidden; background: #fdfcfa; }
+      .shot img { width: 100%; display: block; }
+      .shot p { margin: 0; padding: 4mm 5mm; font-size: 11pt; color: #64696f; }
+      .row { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; padding-top: 10mm; border-top: 1px solid #d9d7d2; }
+      h2 { font-size: 15pt; margin: 0 0 4mm; }
+      ul { margin: 0; padding-left: 5mm; font-size: 12pt; line-height: 1.65; color: #2c3547; }
+      .boundary li::marker { color: #944b59; }
+      footer { margin-top: 7mm; display: flex; justify-content: space-between; font-size: 10.5pt; color: #64696f; }
+      .mark { color: #2f5e45; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <main class="board">
+      <p class="eyebrow">Pioneer · 2026-12-09 毕业设计展览</p>
+      <h1>Pioneer</h1>
+      <p class="tagline">安静、可恢复的模块化智能体工作台。<br />工作区首页负责找项目，会话标签承载任务，其他内容按需成为面板。</p>
+      <div class="meta">
+        <span>Electron + React + TypeScript</span>
+        <span>真实只读 Harness</span>
+        <span>工作区 · 会话 · 按需面板</span>
+      </div>
+      <figure class="hero"><img src="assets/01-library.png" alt="Pioneer v5 工作区首页" /></figure>
+      <div class="grid">
+        <figure class="shot"><img src="assets/03-controlled-run.png" alt="离线受控只读运行与结果" /><p>离线受控只读 Run · 不调用真实模型</p></figure>
+        <figure class="shot"><img src="assets/02-workbench.png" alt="会话工作台" /><p>会话主轴 · 运行控制 · 结果审阅与 Diff</p></figure>
+      </div>
+      <div class="row">
+        <section>
+          <h2>真实能力</h2>
+          <ul>
+            <li>Electron 外壳、工作区首页、会话标签</li>
+            <li>受控只读 Run、停止、结果审阅、Diff</li>
+            <li>单次 Grant、外发材料清单、运行日志</li>
+            <li>设置偏好真实持久化；坏档先备份</li>
+          </ul>
+        </section>
+        <section>
+          <h2>边界与下一步</h2>
+          <ul class="boundary">
+            <li><span class="mark">离线受控</span>：展览适配器由构建注入，不联网、不调用真实模型。</li>
+            <li><span class="mark">设计预览</span>：命令面板、收件箱、8 模块 PNode、终端/验收/交付尚未实现，不冒充产品能力。</li>
+            <li>下一步：#98 对话/Composer、#99 面板 v2、#23 命令许可、#27 Windows 人工矩阵。</li>
+          </ul>
+        </section>
+      </div>
+      <footer>
+        <span>设计基线：Pioneer v5（2026-11-29）</span>
+        <span>设计目标 ≠ 已实现 · 预览已标注</span>
+      </footer>
+    </main>
+  </body>
+</html>
