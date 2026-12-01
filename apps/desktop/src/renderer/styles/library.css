@@ -24,7 +24,7 @@
 }
 
 .library-masthead h1 {
-  font-family: var(--pioneer-font-display, 'Noto Serif SC', serif);
+  font-family: var(--pioneer-font-serif, 'Noto Serif SC', serif);
   font-size: clamp(1.5rem, 2.6vw, 1.9rem);
   font-weight: 500;
   margin: 0;
@@ -213,7 +213,7 @@
 .project-poster__initial {
   bottom: 8px;
   color: rgb(44 53 71 / 78%);
-  font-family: var(--pioneer-font-display, 'Noto Serif SC', serif);
+  font-family: var(--pioneer-font-serif, 'Noto Serif SC', serif);
   font-size: 28px;
   left: 12px;
   line-height: 1;
@@ -448,7 +448,7 @@
 }
 
 .library-first-use h1 {
-  font-family: var(--pioneer-font-display, 'Noto Serif SC', serif);
+  font-family: var(--pioneer-font-serif, 'Noto Serif SC', serif);
   font-size: 2rem;
   font-weight: 500;
   margin: 0;

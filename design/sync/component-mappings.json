@@ -13,7 +13,12 @@
         "Cover": {
           "type": "VARIANT",
           "defaultValue": "Code",
-          "variantOptions": ["Code", "Map", "Doc", "Unavailable"]
+          "variantOptions": [
+            "Code",
+            "Map",
+            "Doc",
+            "Unavailable"
+          ]
         }
       },
       "designVersion": "S0 snapshot-only; three component-set screenshots re-read on 2026-10-26; no official Code Connect publication",
@@ -22,19 +27,36 @@
         "exportName": "ProjectPoster",
         "path": "apps/desktop/src/renderer/components/ProjectPoster.tsx",
         "commit": null,
-        "blob": "2c34b00da414d9d1f967832a52f6a9c586cde8b0",
+        "blob": "d258b76debd489a66c78ce609a10754d5c2d68ae",
         "inAcceptedMain": false,
         "mainBlob": "5d906b384f7f1297182986844cd8882d148dccc9",
         "props": {
           "project": "ProjectSummary",
-          "onOpen": "(project: ProjectSummary) => void",
+          "sessions": "Session[]",
+          "selected": "boolean",
+          "pinned": "boolean",
+          "readOnly": "boolean",
+          "runningCount": "number | undefined",
+          "onSelect": "(project: ProjectSummary) => void",
+          "onOpenRecent": "(project: ProjectSummary) => void",
+          "onTogglePin": "(project: ProjectSummary, pinned: boolean) => void",
           "unavailableReason": "string | undefined"
         },
         "proposedInThisPR": true,
         "baseCommit": "d11dedefbd732f97c5cf549b103f405f3741a3af"
       },
-      "usedProps": ["project", "onOpen", "unavailableReason"],
-      "example": "<ProjectPoster project={project} onOpen={onOpen} unavailableReason={unavailableReason} />",
+      "usedProps": [
+        "project",
+        "sessions",
+        "selected",
+        "pinned",
+        "readOnly",
+        "onSelect",
+        "onOpenRecent",
+        "onTogglePin",
+        "unavailableReason"
+      ],
+      "example": "<ProjectPoster project={project} sessions={sessions} selected={selected} pinned={pinned} readOnly={readOnly} onSelect={onSelect} onOpenRecent={onOpenRecent} onTogglePin={onTogglePin} unavailableReason={unavailableReason} />",
       "variants": [
         {
           "nodeId": "921:675",
@@ -122,7 +144,10 @@
         "State": {
           "type": "VARIANT",
           "defaultValue": "Active",
-          "variantOptions": ["Active", "Inactive"]
+          "variantOptions": [
+            "Active",
+            "Inactive"
+          ]
         }
       },
       "designVersion": "S0 snapshot-only; three component-set screenshots re-read on 2026-10-26; no official Code Connect publication",
@@ -140,7 +165,11 @@
           "renderPanel": "(panel: DockPanelId) => ReactNode"
         }
       },
-      "usedProps": ["session", "dispatch", "renderPanel"],
+      "usedProps": [
+        "session",
+        "dispatch",
+        "renderPanel"
+      ],
       "example": "<DockSurface session={session} dispatch={dispatch} renderPanel={renderPanel} />",
       "variants": [
         {
@@ -203,7 +232,10 @@
         "State": {
           "type": "VARIANT",
           "defaultValue": "Active",
-          "variantOptions": ["Active", "Inactive"]
+          "variantOptions": [
+            "Active",
+            "Inactive"
+          ]
         }
       },
       "designVersion": "S0 snapshot-only; three component-set screenshots re-read on 2026-10-26; no official Code Connect publication",
@@ -212,7 +244,7 @@
         "exportName": "SessionTabStrip",
         "path": "apps/desktop/src/renderer/components/SessionTabStrip.tsx",
         "commit": null,
-        "blob": "2aa8779f57064ffecb949243ff79dc13f5466a64",
+        "blob": "4a57c1ce3a193207c6b760e4efa9d3fd857b4668",
         "inAcceptedMain": false,
         "mainBlob": "01ce7abe75914f3b6b5a7696b7c1de7428e1780d",
         "props": {
@@ -222,7 +254,10 @@
         "proposedInThisPR": true,
         "baseCommit": "7ab2c9c1fa2a1d4e3a2f1778575119fd8d9dcc4a"
       },
-      "usedProps": ["state", "dispatch"],
+      "usedProps": [
+        "state",
+        "dispatch"
+      ],
       "example": "<SessionTabStrip state={state} dispatch={dispatch} />",
       "variants": [
         {
@@ -305,7 +340,12 @@
         "State": {
           "type": "VARIANT",
           "defaultValue": "Awaiting",
-          "variantOptions": ["Awaiting", "Denied", "Expired", "Approved"]
+          "variantOptions": [
+            "Awaiting",
+            "Denied",
+            "Expired",
+            "Approved"
+          ]
         }
       },
       "designVersion": "Issue 37 real named version 2417598685933588034; node 830:1593; no Code Connect publication",
@@ -448,12 +488,12 @@
     "tests/e2e/design-decoration.e2e.spec.ts"
   ],
   "evidenceFiles": {
-    "apps/desktop/design/component-examples.tsx": "3fcbb93835473143bfac1819855e9cd01ee7bc6a",
-    "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "2d39cd9aeeeb35137a6813016a4cf1e8dce9fcf1",
+    "apps/desktop/design/component-examples.tsx": "bb364dae7c005c484b3dd1690d2983a76e3c9699",
+    "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "e882fe23efeb31d739a705defbc4704d9a2e29a9",
     "apps/desktop/src/renderer/components/Conversation.tsx": "fce32932f3c0ad2c0f5a175f9b3145776f8a7b94",
     "apps/desktop/src/renderer/styles/app.css": "cfce7cf1c923f3e0b4febc85b49a3d1e96b15658",
     "apps/desktop/src/renderer/styles/session-workbench.css": "0ecc14401585e7938f6ef140329a4789055aeed4",
-    "tests/e2e/design-mappings.e2e.spec.ts": "b5610f0c8cce8c76c1f3f0ace0ff02bfd7212ce2",
+    "tests/e2e/design-mappings.e2e.spec.ts": "2f64eadf311312995e3ffa96701b9452188d5558",
     "tests/e2e/p2-run.e2e.spec.ts": "08363406bd9129bc9891b472a6a95fd3ea952393",
     "tests/e2e/design-decoration.e2e.spec.ts": "ee00c34bc7c5699d7c52bbbd1553b73e3b03da58"
   }
