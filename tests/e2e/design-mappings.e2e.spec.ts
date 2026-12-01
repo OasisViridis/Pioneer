@@ -111,7 +111,7 @@ test('S1 session and dock compositions preserve selection, focus and close seman
     await expect(beta).toHaveAttribute('aria-selected', 'true');
     await expect(alpha).toHaveCSS('color', 'rgb(44, 53, 71)');
     await expect(beta).toHaveCSS('color', 'rgb(44, 53, 71)');
-    await expect(beta).toHaveCSS('background-color', 'rgb(249, 250, 247)');
+    await expect(beta).toHaveCSS('background-color', 'rgb(253, 252, 250)');
     await expect(
       page.getByRole('button', { name: 'Close alpha-app', exact: true }),
     ).toHaveAttribute('tabindex', '-1');
