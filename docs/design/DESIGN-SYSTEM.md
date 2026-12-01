@@ -8,7 +8,7 @@
 ## 1. 权威与边界
 
 1. **本文件是前端视觉与组件规范。** v5 基线的截图、组件与 token 参考值决定目标外观；功能行为以 [PIONEER-V5-PRODUCT-SPEC.md](PIONEER-V5-PRODUCT-SPEC.md) 为准。
-2. **设计参考不等于生产 token。** 生产唯一输入仍是 [`design/tokens/pioneer.tokens.json`](../../design/tokens/pioneer.tokens.json)，运行时 [`tokens.css`](../../apps/desktop/src/renderer/styles/tokens.css) 由 `pnpm tokens:build` 生成。v5 的 18 色、字体族与圆角尚未进入生产链路；迁移需单独提案、对比度检查与视觉基线更新。
+2. **设计参考不等于生产 token。** 生产唯一输入仍是 [`design/tokens/pioneer.tokens.json`](../../design/tokens/pioneer.tokens.json)，运行时 [`tokens.css`](../../apps/desktop/src/renderer/styles/tokens.css) 由 `pnpm tokens:build` 生成。v5 的基础色板、离线字体栈与圆角尺度已按 D-07 / #100 迁入生产链路（见 §12）；12 主题资产策略与 6 个 SVG 哈希仍是未完成项。
 3. **与 v3.2/F9 冲突时以 v5 为准**，但 Hazel 的身份（暖纸面、银灰、藏蓝、薄荷、果冻标记）与装饰克制原则保留。v3.2 的布局、组件尺寸与“应用开发暂停”时态只作历史。
 4. **不伪造真实能力。** 设计稿中的模拟执行器、模拟 Git、模拟终端、模拟验收/交付、模拟桌面与托盘不得写成已实现；实现必须使用真实数据或明确空态/禁用态。
 
@@ -62,7 +62,7 @@ v5 的 `@theme` 色板（设计参考值）：
 | Display Serif | `Pioneer Serif`, `Noto Serif SC:Medium`, `SimSun`, serif | 欢迎/工作区/设置大标题；不用于按钮、权限、日志、长对话 |
 | Mono | `Pioneer Mono`, `JetBrains Mono:Regular`, `Consolas`, monospace | 代码、命令、日志、路径 |
 
-- v5 原型从 Figma 远程加载字体；**生产 Electron 必须离线打包**，不能依赖运行时下载。当前生产只打包 Noto Sans/Serif，Inter 依赖系统；迁移时需补 JetBrains Mono 或明确回退。
+- v5 原型从 Figma 远程加载字体；**生产 Electron 必须离线打包**，不能依赖运行时下载。生产已按 D-07 将 `Noto Sans SC` / `Noto Serif SC` 放在栈首，等宽使用 Consolas/system mono 回退；未引入 JetBrains Mono，也不添加远程字体。
 - 主要层级：10–10.5 徽标/键帽；11–12.5 元信息；12–13.5 面板/控件；13–14.5 正文；14.5–15 对话/composer；15–16 对话框标题；17 项目详情标题；24–28 空态标题（serif）。
 - 阅读：agent 文本 15/26；composer 14.5/22；代码 11.5–12.5 mono；对话阅读列上限 720px，消息最大 62ch。
 - 长路径换行，不挤走操作；不用 12px 辅助信息独自承载审批范围、风险或错误原因。
@@ -182,29 +182,35 @@ v5 的 `@theme` 色板（设计参考值）：
 
 | 项 | v5 设计 | 当前生产 | 迁移状态 |
 | --- | --- | --- | --- |
-| canvas | `#F6F5F1` | `#F1F2EE` | 未迁移；需决定 |
-| surface/paper | `#FDFCFA` | `#F9FAF7` | 未迁移 |
-| line/silver | `#D9D7D2` | `#D3D3D3` | 未迁移 |
-| mint | `#DCE9DF` | `#D7E3DA` | 未迁移 |
-| mint-ink | `#2F5E45` | `#35644B` | 未迁移 |
-| focus | navy `#333C50` | Apple blue `#0071E3` | 未迁移；影响全局焦点 |
-| navy-deep | `#252C3B` | 无 | 未迁移 |
-| silver-2/mint-2/gold-soft/desk | v5 值 | 无 | 未迁移 |
-| 字体 | Noto 优先 + JetBrains Mono | Inter 优先 + Noto Sans/Serif | 未迁移；需离线字体 |
-| 圆角 | 4/6/8/9/12/16 | 8/12/16 | 未迁移；需收敛 |
+| canvas | `#F6F5F1` | `#F6F5F1` | 已迁移；替换原 `#F1F2EE` |
+| surface/paper | `#FDFCFA` | `#FDFCFA` | 已迁移；替换原 `#F9FAF7` |
+| line/silver | `#D9D7D2` | `#D9D7D2` | 已迁移；替换原 `#D3D3D3` |
+| mint | `#DCE9DF` | `#DCE9DF` | 已迁移；替换原 `#D7E3DA` |
+| mint-ink | `#2F5E45` | `#2F5E45`（`success-ink`） | 已迁移；替换原 `#35644B` |
+| focus | navy `#333C50` | navy `#333C50` | 已迁移；原 Apple blue `#0071E3` 已替换，`--pioneer-focus` 指向 `--hazel-navy` |
+| navy-deep | `#252C3B` | `--hazel-navy-deep` | 已迁移为 primitive |
+| silver-2/mint-2/gold-soft/desk | v5 值 | 同名 primitives | 已迁移为 primitive |
+| 字体 | Noto 优先 + JetBrains Mono | Noto Sans/Serif 离线优先 + Consolas mono | 部分迁移：Inter 已移除；JetBrains Mono 按 D-07 不引入 |
+| 圆角 | 4/6/8/9/12/16 | `--pioneer-radius` 保持 0.75rem；新增 4/6/8/9/12/16 尺度 | 部分迁移：token 尺度已加入，组件尚未采用新尺度 |
+
+补充：v5 的 `berry #944B59`、`rose #EBDADA`、`danger #B25352`、`control #858D92`、`gold-soft #F1E9DE`、`navy-deep #252C3B`、`silver-2 #E7E5E0`、`mint-2 #C6DCCB` 与 `desk #C9CBC8` 已进入生产 primitive 集；`danger` 语义仍保留既有 `danger-ink`，未用 `berry` 直接替换。
+
+对比度断言（`tests/design-sync/tokens.test.mjs`）：ink/paper 11.996:1、ink2/paper 5.401:1、paper/navy 10.763:1、mintInk/mint 5.970:1、berry/rose 4.567:1、control/paper 3.292:1（control 只用于图标/边界）。
+
+**资产后续（不属于本次 token 迁移）**：生产仍是 11 个会话主题 + `organizing` dormant，未改成 v5 的 12 平铺池；`cherry-pair`、`compass-seal`、`jelly-mark`、`jelly-outline`、`ribbon-outline`、`silver-paper-fold` 与 Hazel v3.2 的 SVG 哈希差异只登记，不覆盖生产资产。
 
 **规则：**
 
 - `design/tokens/pioneer.tokens.json` 仍是唯一生产输入；不得手改 `tokens.css`。
-- 迁移必须同时更新 token diff、对比度断言、视觉基线与消费者检查；未完成前，生产仍按当前 token 渲染。
-- 本文件的 v5 色值是设计参考，不是生产事实；代码注释与文档不得写成“已应用”。
+- token 输入、生成 CSS、对比度断言与消费者检查必须同批更新；视觉基线由集成负责人用同一候选更新，未更新前视觉回归可能失败。
+- 本文件的 v5 色值是设计参考；只有 `tokens.css` 与本表“已迁移”状态才是生产事实。
 
 ## 13. 交付与证据
 
 | 层级 | 交付 | 边界 |
 | --- | --- | --- |
 | 设计基线 | v5 ZIP、manifest、屏幕地图、功能规格、组件/ token 参考 | 不是运行证据 |
-| 生产 token | `design/tokens/pioneer.tokens.json` + 生成 `tokens.css` | 仍为 F9/S1 值；v5 迁移未开始 |
+| 生产 token | `design/tokens/pioneer.tokens.json` + 生成 `tokens.css` | 已迁移 v5 基础色板、字体栈与圆角尺度；资产策略仍为 11 + dormant，6 个 SVG 哈希待登记 |
 | 组件映射 | `design/sync/component-mappings.json`（F9 三组件 + PermissionCard） | 不代表 v5 组件已映射 |
 | 视觉回归 | 真实 Electron 1440/900/640 基线 | 不代表 v5 全屏状态已覆盖 |
 | 真实门禁 | `pnpm check` / `pnpm test:visual` / `pnpm acceptance:packaged` | 各层证据不可混用 |

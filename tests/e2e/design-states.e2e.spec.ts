@@ -36,7 +36,7 @@ test('current Hazel conversation supports narrow windows, long text, keyboard fo
     );
     await expect(draft).toHaveCSS('outline-style', 'solid');
     await expect(draft).toHaveCSS('outline-width', '2px');
-    await expect(draft).toHaveCSS('outline-color', 'rgb(0, 113, 227)');
+    await expect(draft).toHaveCSS('outline-color', 'rgb(51, 60, 80)');
     expect(
       await page.evaluate(
         () => matchMedia('(prefers-reduced-motion: reduce)').matches,
