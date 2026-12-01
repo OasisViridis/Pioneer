@@ -75,6 +75,11 @@ export type RunHostAdapterSelection =
   | { readonly kind: 'controlled'; readonly scriptPath: string | null }
   | { readonly kind: 'pi' };
 
+export interface RunHostAdapterOverride {
+  readonly factory: HarnessAdapterFactory;
+  readonly label: string;
+}
+
 export interface RunHostLaunchGate {
   isPackaged: boolean;
   /** Resolved by the packaged acceptance seam; null in every other launch. */
@@ -114,11 +119,25 @@ export function selectRunHostAdapter(
 }
 
 /**
+ * The launch profile is the only source that may override adapter selection
+ * outside the E2E and packaged acceptance seams. An environment variable can
+ * never produce this override, so the product launch stays on Pi.
+ */
+export function planRunHostAdapter(
+  environment: RunHostEnvironment,
+  gate: RunHostLaunchGate,
+  override: RunHostAdapterOverride | undefined,
+): RunHostAdapterSelection {
+  if (override !== undefined) return { kind: 'controlled', scriptPath: null };
+  return selectRunHostAdapter(environment, gate);
+}
+
+/**
  * Assembles the run host. The controlled adapter is injected only through the
- * development/E2E launch guard or the packaged acceptance seam (never a
- * renderer request); production uses the Pi adapter, which without an
- * authorized provider config refuses admission and is recorded as NOT_RUN
- * instead of replaying anything.
+ * development/E2E launch guard, the packaged acceptance seam, or an in-process
+ * exhibition launch profile (never a renderer request); production uses the Pi
+ * adapter, which without an authorized provider config refuses admission and
+ * is recorded as NOT_RUN instead of replaying anything.
  */
 export async function assembleRunHost(dependencies: {
   userDataPath: string;
@@ -128,19 +147,29 @@ export async function assembleRunHost(dependencies: {
   sender: RunSenderPort;
   /** Says whether this launch is a packaged build and, if so, the acceptance script. */
   launchGate: RunHostLaunchGate;
+  /** Exhibition builds inject their own in-process factory; product leaves it unset. */
+  adapterOverride?: RunHostAdapterOverride;
 }): Promise<AssembledRunHost> {
   const environment = dependencies.environment ?? process.env;
   const journalStore = createFileJournalStore(dependencies.userDataPath);
   const { journal } = await RunJournal.open(journalStore);
 
-  const selection = selectRunHostAdapter(environment, dependencies.launchGate);
+  const selection = planRunHostAdapter(
+    environment,
+    dependencies.launchGate,
+    dependencies.adapterOverride,
+  );
 
   const adapterKind = selection.kind;
   let adapterFactory: HarnessAdapterFactory;
   let adapterAvailable: boolean;
   let modelName: string | null = null;
 
-  if (selection.kind === 'controlled') {
+  if (dependencies.adapterOverride !== undefined) {
+    adapterAvailable = true;
+    adapterFactory = dependencies.adapterOverride.factory;
+    modelName = dependencies.adapterOverride.label;
+  } else if (selection.kind === 'controlled') {
     adapterAvailable = true;
     adapterFactory =
       selection.scriptPath !== null

@@ -10,6 +10,10 @@
   "scripts": {
     "build:desktop": "pnpm --filter @pioneer/desktop build",
     "dev": "pnpm --filter @pioneer/desktop start",
+    "exhibition:start": "pnpm --filter @pioneer/desktop start:exhibition",
+    "exhibition:package": "pnpm --filter @pioneer/desktop package:exhibition",
+    "exhibition:verify": "node tools/exhibition/verify-build-isolation.mjs",
+    "exhibition:reset": "node tools/exhibition/reset-data.mjs",
     "format": "prettier --write apps/desktop tests/contract tests/e2e tests/helpers package.json pnpm-workspace.yaml eslint.config.mjs vitest.config.ts design tools/design-*.mjs tests/design-sync tools/experiments tests/experiments",
     "format:check": "prettier --check apps/desktop tests/contract tests/e2e tests/helpers package.json pnpm-workspace.yaml eslint.config.mjs vitest.config.ts design tools/design-*.mjs tests/design-sync tools/experiments tests/experiments",
     "lint": "eslint apps/desktop/src apps/desktop/design tests/contract tests/e2e tools/experiments tests/experiments *.config.*",
