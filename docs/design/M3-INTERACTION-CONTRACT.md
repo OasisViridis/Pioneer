@@ -1,5 +1,7 @@
 # M3 Interaction Contract · Input → Intent Review → READY
 
+> **历史（2026-11-29）：** 本文是**已退役的 M3 切片合同**；`Input → Intent Review → READY` 不在当前主线，#41 已移除意图。现行设计与功能见 [Pioneer v5 基线](pioneer-v5/README.md) 与 [v5 功能设计规格](PIONEER-V5-PRODUCT-SPEC.md)。正文保留为历史工程记录，不代表当前实现或产品方向。
+
 > Status: approved engineering handoff for the first M3 vertical slice  
 > Figma file: `Pioneer`  
 > Authoritative page: `Pioneer · DEMO Lab` — node `132:2`  

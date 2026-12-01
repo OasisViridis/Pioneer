@@ -1,4 +1,5 @@
 # Pioneer Agent · 前端与界面设计系统规范 (Design System Specification)
+> **历史（2026-11-29）：** 这是 Wonderwall-Pi v2 旧规范，已归档；当前规范是 [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) 与 [Pioneer v5 基线](pioneer-v5/README.md)。下文只作历史，不作为实现依据。
 > **版本**：v2.0 (2026-09) · **基调**：Apple HIG 极简 × Premiere Pro 模块化工作区 × Jellyfin 影视库海报墙 × “一切皆 UI”
 
 ---

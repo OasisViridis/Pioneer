@@ -47,10 +47,34 @@
 
 | Milestone | Status | 状态边界 |
 |---|---|---|
-| M1 | **COMPLETE** | M1 设计原型与开题材料已完成设计基线收敛；后续产品方向以 F9 会话内模块化面板与当前开发计划为准，旧场景语义保留为历史，原型测试保持 100% PASS。 |
+| M1 | **COMPLETE** | M1 设计原型与开题材料已完成设计基线收敛；当前产品方向以 2026-11-29 起的 v5 设计基线（[Pioneer v5](../docs/design/pioneer-v5/README.md)）与当前开发计划为准，F9/`925:3` 只保留为历史，原型测试保持 100% PASS。 |
 | M1.5 | **COMPLETE** | 仓库规范化、三层测试真相与 `pnpm check:m15` 门禁已完成。 |
 | M2 | **COMPLETE** | Electron + React + TypeScript 只读桌面基础切片已完成；Contract Tests、Real Electron E2E、Windows Native Picker 人工验收、Package Smoke 与最终 Windows Quality Gate 均已通过。M2 不包含文件写入、工作区重组或快照；其只读安全边界继续作为 M3 基线。 |
-| M3 | **IN PROGRESS** | P0/P1、只读 Harness 与运行面板已有阶段交付；仍需按接受范围完成连续编辑、结果审阅和限定命令的整体验收。2026-11-08 用户接受 #20 范围调整：快照、自动回滚与跨重启文件恢复暂缓，延期不算完成。执行进度、在途 PR 与可消费产物只见 [#9](https://github.com/OasisViridis/Pioneer/issues/9)，本表不复制当前实现状态。 |
+| M3 | **IN PROGRESS** | P0/P1、P2 真实只读 Harness、P3 运行面板与结果审阅、P4 单文件编辑/Diff/会话分支已有阶段交付；仍需按接受范围完成整体验收与一项受限命令。2026-11-08 用户接受 #20 范围调整：快照、自动回滚与跨重启文件恢复暂缓，延期不算完成。当前前沿 #23→#24；#26/#27 可并行；#30 需真实采集授权；#33 长期设计入口仍 Open；#37 已关闭。执行进度、在途 PR 与可消费产物只见 [#9](https://github.com/OasisViridis/Pioneer/issues/9)，本表不复制当前实现状态。 |
+
+---
+
+### 2026-11-29 设计基线切换（设计记录；不改变里程碑状态）
+
+2026-11-29 起，[Pioneer v5 设计基线](../docs/design/pioneer-v5/README.md) 成为绝对设计基线（`pioneer-v5-2026-11-29`，Figma Make ZIP）。功能设计规格见 [PIONEER-V5-PRODUCT-SPEC.md](../docs/design/PIONEER-V5-PRODUCT-SPEC.md)，视觉与组件规范见 [DESIGN-SYSTEM.md](../docs/design/DESIGN-SYSTEM.md)，屏幕清单见 [SCREEN-MAP.md](../docs/design/pioneer-v5/SCREEN-MAP.md)。F9 回填页 `925:3`、Hazel v3.2 的布局/组件条款与 Wonderwall 旧规范只保留为历史，不再决定新界面。
+
+设计稿是目标，不是实现证明。当前 Electron 实现仍是 Library + 会话 Tabs + 单个 Dock 的五个运行面板（上下文、能力、运行日志、改动、产物空态）；v5 的工作区首页「此刻」/置顶/快速任务、命令面板、收件箱、8 模块与标签组、命名布局、验收与交付、终端、桌宠宿主、托盘与自定义窗口外观尚未实现。完整差距以[功能规格 §18](../docs/design/PIONEER-V5-PRODUCT-SPEC.md) 与[实现矩阵](../docs/design/pioneer-v5/IMPLEMENTATION-MATRIX.md) 为准。
+
+当前 `origin/main` 为 `9849378`（2026-11-29 核对）；本地文档工作副本 HEAD `b8fc61d` 落后 15 个提交。P2/P3/P4 的真实能力与当前前沿以 [#9](https://github.com/OasisViridis/Pioneer/issues/9) 为准：当前前沿 #23→#24，#26/#27 可并行，#30 需真实采集授权，#33 长期设计入口仍 Open，#37 已关闭；#17/#18/#19/#20/#21/#25/#41/#42/#91 等已关闭。
+
+本记录不改变 M1–M6 的里程碑状态，也不自动关闭 #33。生产 token 仍是 `design/tokens/pioneer.tokens.json`（F9/S1 值），v5 的 18 色、字体与圆角尚未迁移；模拟执行器、Git、终端、验收、桌面与托盘不得写成已实现。
+
+---
+
+### 2026-11-03 M5-A 方案冻结与受控先导（M5 仍未完成）
+
+Issue #29 的对比方案冻结为 v1：两个变体（`pioneer-readonly-tools` / `fixed-prefix-no-tools`）、12 条任务分 4 类、三层分母、任务级统计，以及 `tools/experiments` 的记录与分析工具。冻结清单 `docs/experiments/m5a/v1/freeze-manifest.json` 覆盖 4 份 v1 JSON 与 9 个工具源码。
+
+受控先导（`evidenceKind=controlled`）跑通 build → analyze → freeze 全链路：18 条登记尝试、16 条执行、2 条 `not_run`；缺 usage 保持 null，`MODEL_FAILED`、`RUN_DEADLINE`、用户停止与 `host_restarted` 墓碑各按枚举分类；`answers.ndjson` 复算 12/12 一致。这组数据只证明记录与分析流程正确，不是模型结果，不进入论文结果章节。
+
+真实 Provider 先导为 **NOT_RUN**：没有点名 Provider、模型与外发材料授权，且产品侧还缺「把 journal 与事件流导出成采集包」的入口。因此「先导结果」与「样本量、成本已由真实先导验证」两项保持待办，M5 不因本票据关闭而完成。
+
+`pnpm check` 退出码 0（含 Real Electron E2E 39/39 与 package smoke）；`pnpm test:experiments` 37/37。协议、披露与限制见[冻结方案](../docs/experiments/2026-11-03-m5a-comparison-protocol.md)。
 
 ---
 
@@ -86,7 +110,9 @@ M3 仍为 **IN PROGRESS**：#17 已随 PR #57 合并（2026-10-29），#41、#42
 
 应用开发仍暂停。唯一施工队列见[冻结原型开发计划](../docs/plans/2026-10-01-pioneer-frozen-prototype-development-plan.md)，从 P0 整合底座、P1 可恢复会话到 P2 真实只读 Harness；Pi 接入不必等完整面板库或桌宠。
 
-当前 `main` 的 renderer 使用 `ProjectWorkspace`。停靠、持久化与窗口扩展文件仍在本地，未接入此入口。10/1 WC1 完整门禁所绑定的 136 项输入已有 26 项变化，不能当作当前整合树通过；Windows 人工门仍待验。[本轮只读核对](../docs/testing/workspace-closeout-2026-10-02.json)保留差异，不改变 M2/M3 里程碑等级。
+当时 `main` 的 renderer 使用 `ProjectWorkspace`。停靠、持久化与窗口扩展文件仍在本地，未接入此入口。10/1 WC1 完整门禁所绑定的 136 项输入已有 26 项变化，不能当作当前整合树通过；Windows 人工门仍待验。[本轮只读核对](../docs/testing/workspace-closeout-2026-10-02.json)保留差异，不改变 M2/M3 里程碑等级。
+
+该核对是 2026-10-02 的历史快照：当前 renderer 已使用 Library + 会话 Tabs + Dock 运行面板，`ProjectWorkspace` 不再是入口；2026-11-29 起设计目标已切换到 v5 基线。
 
 ## 二、交付与版本控制
 

@@ -1,5 +1,7 @@
 # Hazel Workbench · 本体实现记录
 
+> **历史（2026-11-29）：** Hazel Workbench 时期的实现记录，已过时；当前设计与功能基线见 [Pioneer v5](pioneer-v5/README.md) 与 [v5 功能设计规格](PIONEER-V5-PRODUCT-SPEC.md)。以下证据保留，不删除、不覆盖。
+
 > **历史实现与分层证据记录。** 当前 v2 设计入口和施工顺序见[统一开发计划](../plans/2026-09-30-pioneer-unified-development-plan.md)。2026-09-30 复读旧日志发现最终 package / 聚合退出结果未留存；下文当时的“完整门禁通过”表述不能替代现可证明的分层 PASS 或当前修订的新鲜门禁，见[工程证据账本](../testing/pioneer-evidence-ledger.md)。原记录保留，不抹掉已取得的测试证据。
 
 依据：`workbench-design-delivery.md` 与 Figma workbench / S01（469:1941）。用户于 2026-09-15 明确要求实现本体。2026-09-16 重新读取 S01、W01、W02 的设计上下文，以下是整个目标的进度，而不是以第一切片替代最终交付。

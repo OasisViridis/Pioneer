@@ -1,5 +1,7 @@
 # Wonderwall-Pi Figma Bridge 插件与使用指南
 
+> **历史/弃用（2026-11-29）：** 本插件是 **Wonderwall-Pi 时期的旧桥接**，不再代表当前设计同步。当前设计基线是 [Pioneer v5](../docs/design/pioneer-v5/README.md)；生产 token/组件管线见 [design/README.md](../design/README.md)。不要对 v5 文件运行旧 `PAGE_PLAN`。以下安装与功能说明仅作历史记录。
+
 > **定位**：Wonderwall-Pi Agent 与 Figma Desktop 的本地双向桥接插件。
 > **功能**：一键生成设计规范 Variables、AutoLayout 意图卡、书架卡片、模型轻提示与桌面画板，支持 AI 终端指令实时操控画布。
 

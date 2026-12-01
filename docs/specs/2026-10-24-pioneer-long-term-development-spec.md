@@ -2,8 +2,10 @@
 
 本文件保存产品行为与验收要求；当前队列、在途 PR 与开工条件只维护在 [#9](https://github.com/OasisViridis/Pioneer/issues/9)。正式里程碑以 ROADMAP 为准，原 Spec #14 已归并。
 
-> 更新日期：2026-11-08（Asia/Shanghai）；初版：2026-10-24。正式课题：《基于TypeScript的模块化智能体交互系统设计与实现》。
+> 更新日期：2026-11-29（Asia/Shanghai）；初版：2026-10-24。正式课题：《基于TypeScript的模块化智能体交互系统设计与实现》。
 > 测试边界已于 2026-10-24 经用户确认：真实 Electron 主流程、main 受控适配器、既有 Contract Tests，以及独立的真实 Provider / Windows 人工验证。规格已并入总计划 #9；当前任务状态以 #9 顶部导航和原生依赖为准。
+>
+> **2026-11-29 设计基线对齐**：Pioneer v5 成为当前设计目标，功能/屏幕/模块/状态机见 [功能设计规格](../design/PIONEER-V5-PRODUCT-SPEC.md)，视觉见 [DESIGN-SYSTEM](../design/DESIGN-SYSTEM.md)，实现差距见[矩阵](../design/pioneer-v5/IMPLEMENTATION-MATRIX.md)。#41 已移除意图摘要/核对；写入权限按 #18 会话级四档，命令许可以 #22 单次 Run 规则为准。设计稿是目标，不是实现证明；模拟 Git/终端/验收/交付/托盘不得写成已实现。
 
 2026-11-08 范围决定：用户接受 [#20](https://github.com/OasisViridis/Pioneer/issues/20) 优先模型连续编辑与纠错，暂缓通用快照、自动回滚及跨重启文件恢复。本次调整不改变会话恢复、权限校验、并发保护与准确报告结果的要求；历史报告保留原验收范围。
 
@@ -35,7 +37,7 @@
 
 ## Solution
 
-沿用媒体库海报墙、会话 Tabs 和按需打开的停靠面板，以一条真实任务纵向链逐步扩展产品：可恢复会话 → 只读 Harness → 可观察的内容面板 → 受控修改与模型纠错 → 有限扩展和 Windows 成品 → 实验与论文 → 答辩、封版和归档。
+沿用工作区首页、会话标签、对话主轴和按需模块面板（v5 目标为 8 个模块与 `PNode` 分栏树；当前实现为两列停靠 + 5 个运行面板），以一条真实任务纵向链逐步扩展产品：可恢复会话 → 只读 Harness → 可观察的内容面板 → 受控修改与模型纠错 → 有限扩展和 Windows 成品 → 实验与论文 → 答辩、封版和归档。
 
 具体接口和验收由执行票与共享契约定义；本规格不替代已接受的权限决定。只消费已经合并且所需行为已验收的上游结果，历史闭票本身不证明可用。
 
@@ -47,7 +49,7 @@
 2. As a local project user, I want to create multiple sessions for one project, so that unrelated tasks remain separate.
 3. As a returning user, I want drafts, messages and panel layouts restored after restart, so that I can continue without reconstructing my work.
 4. As a user, I want closing a tab to preserve its session, so that navigation does not accidentally delete work.
-5. As a user, I want optional intent clarification inside the conversation, so that I can refine an unclear task without a mandatory workflow for every request.
+5. As a user, I want to type a task directly and start it without a mandatory intent card, so that the common path stays short while unclear tasks can still be discussed in the conversation.
 6. As a user, I want model, tool and data permissions shown separately, so that confirming a goal does not silently authorize execution.
 7. As a user, I want to select the provider, model and permitted outbound material, so that I control what a real model call can access.
 8. As a user, I want a read-only task to use approved project material, so that I can obtain useful analysis without changing project files.
@@ -64,7 +66,7 @@
 19. As a reviewer, I want changes and generated artifacts associated with their run and source version, so that I can inspect the correct result.
 20. As a reviewer, I want unsupported or missing artifacts identified clearly, so that a placeholder is never mistaken for a working preview.
 21. As a user, I want to authorize the target scope and inspect actual changes on demand, so that editing stays under my control without mandatory Diff review.
-22. As a user, I want permissions bound to the current task revision and target state, so that an old approval cannot authorize a different operation.
+22. As a user, I want write permission scoped to the session/project and command permission scoped to one declared run, so that an old approval cannot authorize a different target or a different command.
 23. As a user, I want command execution constrained by an explicit permission scope, so that read-only access cannot silently become shell access.
 24. As a user, I want partial changes and failed operations reported accurately, so that I can decide how to recover.
 25. As a user, I want the agent to inspect tool feedback and correct its edits while preserving my concurrent work, so that a recoverable editing mistake does not end the task.
@@ -93,7 +95,7 @@
 ### 2. 保留的架构与产品约定
 
 - 保持 Electron Forge/Webpack、React、TypeScript、Zod 与现有会话内停靠实现的技术路径；先复用现有会话、停靠、IPC 与持久化模块，不重建应用外壳。
-- 对话是默认主轴；上下文、能力、RunLog、Changes 与 Artifacts 按用户显式操作打开。结果到达不自动换布局、抢焦点、改草稿或强制滚动。
+- 对话是默认主轴；v5 目标模块为 chat/context/changes/deliver/preview/log/caps/term，按用户显式操作打开。当前实现为上下文、能力、RunLog、Changes 与 Artifacts 五个运行面板；差距由 #97–#101 跟踪。结果到达不自动换布局、抢焦点、改草稿或强制滚动。
 - Session、Run、任务修订、布局与模型上下文分别建模。关闭面板或会话标签不等于停止任务、删除记录或回滚文件。
 - 直接输入任务；#41 已移除意图摘要/核对。执行、外发、写入和发布许可各自表达，历史数据兼容不恢复旧产品交互。
 - main 持有项目目录册、运行注册表、授权与执行资源；preload 只暴露固定动作和可撤销订阅；renderer 消费经校验、脱敏的数据，不获得 SDK、密钥或通用文件系统入口。
@@ -130,10 +132,10 @@
 - P3 逐类接真实内容，先上下文、能力与 RunLog，再接 P4 产生的 Diff 和 Artifacts。支持格式、空态和不可读状态均有明确 UI；不为截图补假统计、假任务或假预览。
 - P4 按 #18 已确认规则校验会话权限、操作范围、预览目标和当前文件状态。写入授权、实际写盘、自动检查、人工验收与交付分别记录，Diff 仅按需打开；内容改变后原有验证结果失效。
 - 模型通过现有 Pi 工具循环读取、修改、检查并修正；main 保留权限、路径、版本检查与停止语义。遇到用户并发修改时报告冲突并保留现场。快照、自动回滚与跨重启文件恢复按用户 2026-11-08 决定暂缓，待真实需求后比较成熟方案，不作为本片前置。命令执行沿用 #22 已接受的策略，核对威胁模型、允许命令与参数、工作目录、环境继承、可写范围、停止与部分副作用后，再实施明确场景；不接受模型任意拼接 shell 字符串。可先交付受控文件写入切片，命令实现及验收未完成时保持待办，不顺带开放能力。
-- M4 先实现一条分支/历史查看路径和少量内建能力组合。会话回退与文件回滚是不同动作；新分支不能重放旧权限或自动重新执行。完整扩展发现、第三方插件加载与复杂调度保持后续独立决策。
+- 会话分支已实现（从消息创建新会话并记录来源）；v5 的“排除源消息并回填草稿”语义仍待决策（D-04）。历史回退与文件回滚是不同动作，均未实现；新分支不能重放旧权限或自动重新执行。M4 的剩余范围是有限内建能力组合；完整扩展发现、第三方插件加载与复杂调度保持后续独立决策。
 - P5 优先成品启动、会话恢复、输入法、字体、键盘与原生窗口操作。桌宠复用已有合法资源，只订阅明确批准的显示状态；可隐藏，不遮挡内容，也不获得执行权限。
 - 数据 schema 的迁移、坏档保护和未知版本处理继续沿用会话持久化经验；更改事件或能力合同先检查旧数据兼容性，再升级版本。
-- UI 延续当前 Hazel 设计规范和现有组件，先核对可复用实现、令牌与交互。设计稿完成、素材存在与应用集成分别记账；插画与桌宠不承担运行状态或授权提示，不让装饰占用核心任务空间。
+- UI 以 2026-11-29 的 Pioneer v5 为设计基线；当前实现仍使用 F9/S1 token 与两列 Dock，迁移由 #97–#101 跟踪。先核对可复用实现、令牌与交互；设计稿完成、素材存在与应用集成分别记账。插画与桌宠不承担运行状态或授权提示，不让装饰占用核心任务空间。
 
 ### 6. 工作包与依赖
 

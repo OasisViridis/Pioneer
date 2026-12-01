@@ -1,5 +1,7 @@
 # M3 Runtime Lifecycle Contract · Session INITIALIZED → Start Requested
 
+> **历史（2026-11-29）：** 本文是**已退役的 M3 切片合同**；`RuntimeLifecycle` 与本地事件骨架不在当前主线，#41 已移除意图。现行设计与功能见 [Pioneer v5 基线](pioneer-v5/README.md) 与 [v5 功能设计规格](PIONEER-V5-PRODUCT-SPEC.md)。正文保留为历史工程记录，不代表当前实现或产品方向。
+
 > Status: approved engineering boundary for the third M3 vertical slice  
 > Precondition: `READY → Runtime Session bootstrap` is on `main`  
 > This contract defines a local lifecycle and append-only event skeleton only.

@@ -1,5 +1,7 @@
 # Hazel × Claude · Pioneer v3.2
 
+> **状态（2026-11-29）：** v3.2 是**历史设计包与资产证据**；当前设计基线是 [Pioneer v5](../pioneer-v5/README.md)，功能规格见 [PIONEER-V5-PRODUCT-SPEC.md](../PIONEER-V5-PRODUCT-SPEC.md)。v5 使用 12 个平铺主题，其中 6 个 SVG 与 v3.2 哈希不同；生产策略仍是 11 主题 + 1 dormant，桌宠参考图的分发状态未变。下文素材、来源、验收与维护记录保留；不要修改 tokens/asset JSON，也不要把 v3.2 当作当前界面依据。
+
 安静的工作台。制服藏蓝、银灰与薄荷果冻，融入暖纸面与阅读秩序。这是应用设计，不是角色宣传页。
 
 ## 入口

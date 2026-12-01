@@ -1,6 +1,8 @@
 # WC1 · Windows宿主的macOS式窗口合同
 
 > 2026-10-01。来自用户明确要求；[运行时接线候选](../testing/wc1-runtime-2026-10-01.md)已过新鲜完整门和聚焦独立审阅，**Windows人工验收尚未完成，WC1仍IN PROGRESS**。[预接线记录](../testing/wc1-prewiring-2026-10-01.md)保留历史事实。编排见[统一计划WC1](../plans/2026-09-30-pioneer-unified-development-plan.md)。不改变[Hazel × Claude v3.2](../design/DESIGN-SYSTEM.md)与[产品合同](../design/workbench-product-spec.md)的业务、配色、字体、密度或装饰规范，不单独关闭ROADMAP里程碑。
+>
+> **2026-11-29 对齐注**：v5 设计目标是“关闭窗口留在托盘 + macOS 式三点外观”；当前应用仍使用原生标题栏，关闭最后窗口会退出，`WindowChrome`/窗口 IPC 未接线。本合同的 Windows 人工验收仍未完成；设计目标见 [Pioneer v5](../design/pioneer-v5/README.md)，实现状态见[矩阵](../design/pioneer-v5/IMPLEMENTATION-MATRIX.md)。
 
 ## 1. 范围与决定
 

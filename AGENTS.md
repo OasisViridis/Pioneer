@@ -8,6 +8,7 @@
 - **项目名**：Pioneer（模块化智能体交互系统）
 - **正式毕业设计题目**：`基于TypeScript的模块化智能体交互系统设计与实现`（用户于 2026-10-08 按导师意见确认）。后续新材料按 [选题收敛说明](选题收敛说明.md) 与 [填表基准](docs/academic/2026-10-08-topic-and-form-baseline.md) 起稿；旧表/旧演示名称不覆盖新题，个人资料只读本地私密档案，不外传。
 - **项目目标**：实现模块化智能体交互系统，践行「一切皆 UI」哲学，由两条主线构成——① 交互系统：Tabs 多标签页、媒体库海报墙、模块化工作区（会话 + 按需打开的可停靠面板）；② Harness 工程：轻量上下文、能力模块化、统一接入，复用 Pi Agent Harness 运行底座。
+- **当前设计基线**：[Pioneer v5](docs/design/pioneer-v5/README.md)（2026-11-29 起为绝对设计基线）。功能规格见 [PIONEER-V5-PRODUCT-SPEC.md](docs/design/PIONEER-V5-PRODUCT-SPEC.md)，视觉与组件规范见 [DESIGN-SYSTEM.md](docs/design/DESIGN-SYSTEM.md)，屏幕清单见 [SCREEN-MAP.md](docs/design/pioneer-v5/SCREEN-MAP.md)。设计稿与 Make 原型是目标，不是实现证据；模拟执行器、Git、终端、验收/交付、桌面与托盘不得写成已实现；生产 token 仍以 `design/tokens/pioneer.tokens.json` 为准。
 - **默认分支 / 书签**：`main`
 - **版本控制基线**：
   - 当前 checkout 为 Git-only（2026-10-02 核对），无 `.jj`，本机未找到 `jj`；Git 为 `2.55.0.windows.2`。
@@ -41,6 +42,7 @@
 ## Context Router 与开工检查
 
 - 日常开发、规范与计划修改：先读 [交付工作流](docs/agents/delivery.md)，首次写入前记录任务来源、工作区/基线、范围和验证入口。缺项先核实，不覆盖已有 worktree 或在途 PR。
+- 设计基线：当前设计基线为 [docs/design/pioneer-v5/README.md](docs/design/pioneer-v5/README.md)，功能规格为 [docs/design/PIONEER-V5-PRODUCT-SPEC.md](docs/design/PIONEER-V5-PRODUCT-SPEC.md)，视觉规范为 [docs/design/DESIGN-SYSTEM.md](docs/design/DESIGN-SYSTEM.md)。设计稿、Make 原型与截图不构成运行证据；实现状态以 `apps/desktop`、[TEST_INFRA](TEST_INFRA.md) 与 [ROADMAP](themasterplan/ROADMAP.md) 为准。
 - Issue 认领、依赖和进度：[Issue tracker](docs/agents/issue-tracker.md)；标签含义见 [triage](docs/agents/triage-labels.md)。原生依赖解除后仍要核对上游实际产物，closed 不等于已合并/可消费。
 - 产品范围与里程碑：[开发计划入口](docs/plans/2026-10-10-pioneer-wayfinder-development-plan.md)、[ROADMAP](themasterplan/ROADMAP.md)；具体实现只读所需规格与共享契约。
 - 验证与 PR：[TEST_INFRA](TEST_INFRA.md)、[PR 模板](.github/pull_request_template.md)。push 前完整门禁与最终 Diff 审阅；独立技术审阅绑定候选，Agent 审阅不代替人类批准。
