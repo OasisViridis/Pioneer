@@ -1,0 +1,113 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "baselineId": "pioneer-v5-2026-11-29",
+  "status": "design-reference",
+  "notes": [
+    "Extracted from the supplied prototype's src/index.css and component classes.",
+    "This is the v5 design baseline, not the production DTCG input. Production tokens remain design/tokens/pioneer.tokens.json until an explicit token migration is accepted.",
+    "Values marked off-scale are deliberate component choices in the prototype; they are not automatically production tokens."
+  ],
+  "font": {
+    "sans": {
+      "value": "'Pioneer Sans', 'Noto Sans SC:Regular', 'Microsoft YaHei UI', system-ui, sans-serif",
+      "fallback": "Noto Sans SC / Microsoft YaHei UI / system-ui"
+    },
+    "serif": {
+      "value": "'Pioneer Serif', 'Noto Serif SC:Medium', 'SimSun', serif",
+      "fallback": "Noto Serif SC / SimSun / serif"
+    },
+    "mono": {
+      "value": "'Pioneer Mono', 'JetBrains Mono:Regular', 'Consolas', monospace",
+      "fallback": "JetBrains Mono / Consolas / monospace"
+    }
+  },
+  "color": {
+    "canvas": "#f6f5f1",
+    "paper": "#fdfcfa",
+    "muted": "#eeedea",
+    "ink": "#2c3547",
+    "ink2": "#64696f",
+    "navy": "#333c50",
+    "navyDeep": "#252c3b",
+    "silver": "#d9d7d2",
+    "silver2": "#e7e5e0",
+    "control": "#858d92",
+    "mint": "#dce9df",
+    "mint2": "#c6dccb",
+    "mintInk": "#2f5e45",
+    "gold": "#c6af94",
+    "goldSoft": "#f1e9de",
+    "berry": "#944b59",
+    "rose": "#ebdada",
+    "desk": "#c9cbc8",
+    "focus": "#333c50",
+    "dangerInk": "#934342",
+    "danger": "#b25352",
+    "warm": "#ede4d6"
+  },
+  "geometry": {
+    "radius": {
+      "kbd": 4,
+      "buttonSmall": 6,
+      "button": 8,
+      "panelGroup": 9,
+      "card": 12,
+      "window": 12,
+      "poster": 16,
+      "modal": 16,
+      "composer": 16
+    },
+    "controlHeight": {
+      "status": 24,
+      "buttonSmall": 28,
+      "tabSmall": 32,
+      "tab": 36,
+      "button": 36,
+      "composer": 48
+    },
+    "spacing": [0, 4, 8, 12, 16, 24, 32, 48, 64],
+    "offScaleSpacingExamples": [2, 6, 14, 20, 28],
+    "readingWidth": {
+      "conversation": 720,
+      "readingText": "62ch"
+    },
+    "window": {
+      "wide": "1320x820",
+      "narrow": "720x800",
+      "short": "1120x540",
+      "designCanvas": ["1280x720", "1440x720"]
+    },
+    "responsive": {
+      "narrow": 900,
+      "short": 620,
+      "workbenchCompact": 860,
+      "compactFullSheet": 520,
+      "minSidePaneRow": 200,
+      "minSidePaneColumn": 110
+    }
+  },
+  "typography": {
+    "body": "13-14.5px / 1.5",
+    "agentMessage": "15px / 26px",
+    "composer": "14.5px / 22px",
+    "meta": "11-12.5px",
+    "control": "12-14px",
+    "dialogTitle": "15-16px",
+    "emptyStateDisplay": "24-28px serif",
+    "code": "11.5-12.5px mono"
+  },
+  "motion": {
+    "pulse": "1.6s ease-in-out infinite",
+    "rise": "0.28s cubic-bezier(.2,.7,.2,1)",
+    "squish": "0.5s ease",
+    "bob": "3.2s ease-in-out infinite",
+    "reveal": "1s ease",
+    "sheet": "0.18s ease-out",
+    "shimmer": "1.4s ease-out 1",
+    "windowResize": "300ms",
+    "reducedMotion": "all decorative animation disabled; app-level 'reduce' is independent of OS setting"
+  },
+  "focus": {
+    "ring": "0 0 0 2px #fdfcfa, 0 0 0 4px #333c50"
+  }
+}

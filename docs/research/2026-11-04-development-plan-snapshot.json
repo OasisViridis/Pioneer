@@ -1,0 +1,241 @@
+{
+  "asOfDate": "2026-11-04",
+  "timezone": "Asia/Shanghai",
+  "repository": "OasisViridis/Pioneer",
+  "mainSha": "c8521f20f58a855895916a186e63169ea7f3832c",
+  "checkoutSha": "c246bf816a8921eb93a45589c20de06db9c2565e",
+  "sources": [
+    "GET /repos/OasisViridis/Pioneer/issues?state=all",
+    "GET /repos/OasisViridis/Pioneer/issues/{number}/dependencies/blocked_by",
+    "GET /repos/OasisViridis/Pioneer/commits/main",
+    "gh pr list --state open"
+  ],
+  "queue17To32": {
+    "total": 16,
+    "open": 11,
+    "blockedOpen": 10,
+    "allEdges": 24.0,
+    "openEdges": 14.0,
+    "unblockedOpen": [
+      19
+    ]
+  },
+  "issues": [
+    {
+      "number": 13,
+      "state": "closed",
+      "blockedBy": [
+        12
+      ],
+      "openBlockers": []
+    },
+    {
+      "number": 17,
+      "state": "closed",
+      "blockedBy": [
+        13
+      ],
+      "openBlockers": []
+    },
+    {
+      "number": 18,
+      "state": "closed",
+      "blockedBy": [
+        13
+      ],
+      "openBlockers": []
+    },
+    {
+      "number": 19,
+      "state": "open",
+      "blockedBy": [
+        17,
+        18
+      ],
+      "openBlockers": []
+    },
+    {
+      "number": 20,
+      "state": "open",
+      "blockedBy": [
+        19
+      ],
+      "openBlockers": [
+        19
+      ]
+    },
+    {
+      "number": 21,
+      "state": "open",
+      "blockedBy": [
+        20
+      ],
+      "openBlockers": [
+        20
+      ]
+    },
+    {
+      "number": 22,
+      "state": "closed",
+      "blockedBy": [
+        18
+      ],
+      "openBlockers": []
+    },
+    {
+      "number": 23,
+      "state": "open",
+      "blockedBy": [
+        22,
+        20
+      ],
+      "openBlockers": [
+        20
+      ]
+    },
+    {
+      "number": 24,
+      "state": "open",
+      "blockedBy": [
+        21,
+        23
+      ],
+      "openBlockers": [
+        21,
+        23
+      ]
+    },
+    {
+      "number": 25,
+      "state": "closed",
+      "blockedBy": [
+        13
+      ],
+      "openBlockers": []
+    },
+    {
+      "number": 26,
+      "state": "open",
+      "blockedBy": [
+        20
+      ],
+      "openBlockers": [
+        20
+      ]
+    },
+    {
+      "number": 27,
+      "state": "open",
+      "blockedBy": [
+        24,
+        25,
+        26
+      ],
+      "openBlockers": [
+        24,
+        26
+      ]
+    },
+    {
+      "number": 28,
+      "state": "open",
+      "blockedBy": [
+        27
+      ],
+      "openBlockers": [
+        27
+      ]
+    },
+    {
+      "number": 29,
+      "state": "closed",
+      "blockedBy": [
+        13
+      ],
+      "openBlockers": []
+    },
+    {
+      "number": 30,
+      "state": "open",
+      "blockedBy": [
+        29,
+        24,
+        26
+      ],
+      "openBlockers": [
+        24,
+        26
+      ]
+    },
+    {
+      "number": 31,
+      "state": "open",
+      "blockedBy": [
+        27,
+        30
+      ],
+      "openBlockers": [
+        27,
+        30
+      ]
+    },
+    {
+      "number": 32,
+      "state": "open",
+      "blockedBy": [
+        31
+      ],
+      "openBlockers": [
+        31
+      ]
+    },
+    {
+      "number": 34,
+      "state": "closed",
+      "blockedBy": [
+        null
+      ],
+      "openBlockers": []
+    },
+    {
+      "number": 35,
+      "state": "closed",
+      "blockedBy": [
+        34
+      ],
+      "openBlockers": []
+    },
+    {
+      "number": 36,
+      "state": "closed",
+      "blockedBy": [
+        35
+      ],
+      "openBlockers": []
+    },
+    {
+      "number": 37,
+      "state": "open",
+      "blockedBy": [
+        36
+      ],
+      "openBlockers": []
+    }
+  ],
+  "openPullRequests": [
+    {
+      "headRefOid": "051fd30a521638e62082a6ba523b307ccf1a17e2",
+      "number": 83,
+      "state": "OPEN",
+      "title": "P4-A 收口：结果溯源、取消与失效探针（#19）",
+      "url": "https://github.com/OasisViridis/Pioneer/pull/83"
+    },
+    {
+      "headRefOid": "426b8ac5a01550b0237d9e5e92e9e5e524c026fc",
+      "number": 67,
+      "state": "OPEN",
+      "title": "feat(m5a): freeze the harness comparison protocol and record the controlled pilot (#29)",
+      "url": "https://github.com/OasisViridis/Pioneer/pull/67"
+    }
+  ]
+}
