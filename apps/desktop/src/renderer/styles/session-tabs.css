@@ -1,0 +1,122 @@
+/* Session tab identity and overflow, layered on the existing tab strip. */
+.tab-strip.session-tab-strip .tab-strip__tab {
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+}
+
+.session-tab-identity {
+  align-items: center;
+  background: var(--workspace-color, var(--hazel-slate));
+  border-radius: 5px;
+  color: var(--workspace-ink, var(--hazel-navy));
+  display: inline-grid;
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 650;
+  height: 18px;
+  place-items: center;
+  width: 18px;
+}
+
+.session-tab-status {
+  border-radius: 50%;
+  display: inline-block;
+  flex: 0 0 auto;
+  height: 7px;
+  width: 7px;
+}
+
+.session-tab-status[data-tone='run'] {
+  background: var(--hazel-navy);
+  animation: session-tab-pulse 1.6s ease-in-out infinite;
+}
+
+.session-tab-status[data-tone='ok'] {
+  background: var(--hazel-success-ink);
+}
+
+.session-tab-status[data-tone='warn'] {
+  background: var(--hazel-gold-ink);
+}
+
+.session-tab-status[data-tone='bad'] {
+  background: var(--hazel-danger-ink);
+}
+
+.session-tab-status[data-tone='local'] {
+  background: var(--pioneer-focus);
+}
+
+.session-tab-status[data-tone='neutral'] {
+  background: var(--pioneer-border);
+}
+
+.session-tab-rename {
+  background: var(--pioneer-surface);
+  border: 1px solid var(--pioneer-focus);
+  border-radius: 4px;
+  font: inherit;
+  max-width: 140px;
+  padding: 2px 4px;
+}
+
+.session-tabs-overflow {
+  margin-left: auto;
+  position: relative;
+}
+
+.session-tabs-overflow > button {
+  color: var(--hazel-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.session-tabs-menu {
+  background: var(--hazel-surface);
+  border: 1px solid var(--hazel-line);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(44 53 71 / 18%);
+  max-height: 320px;
+  min-width: 220px;
+  overflow: auto;
+  padding: 6px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+}
+
+.session-tabs-menu p {
+  color: var(--hazel-secondary);
+  font-size: 11px;
+  margin: 6px 8px 4px;
+}
+
+.session-tabs-menu button {
+  border: 0;
+  border-radius: 6px;
+  display: block;
+  overflow: hidden;
+  padding: 6px 8px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
+}
+
+@keyframes session-tab-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-tab-status[data-tone='run'] {
+    animation: none;
+  }
+}

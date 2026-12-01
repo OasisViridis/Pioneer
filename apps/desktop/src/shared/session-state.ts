@@ -151,9 +151,31 @@ const SessionSchema = V7SessionSchema.extend({
     // panels report the missing summary.
     return { ...session, lastRunView: null };
   });
+const ProjectIdListSchema = z
+  .array(z.string().min(1).max(256))
+  .max(10_000)
+  .refine(
+    (ids) => new Set(ids).size === ids.length,
+    'No duplicate project ids.',
+  );
+
+/**
+ * v5 workspace-home preferences are additive to the v8 record. They stay
+ * optional so every earlier v8 record keeps loading with empty defaults.
+ */
 export const SessionStateSchema: z.ZodType<SessionWorkspaceState> =
   LegacyStateObjectSchema.extend({
     sessions: z.array(SessionSchema).max(10_000),
+    pinnedProjectIds: ProjectIdListSchema.optional(),
+    readOnlyProjectIds: ProjectIdListSchema.optional(),
+    closedSessionIds: z
+      .array(LegacySessionSchema.shape.id)
+      .max(5)
+      .refine(
+        (ids) => new Set(ids).size === ids.length,
+        'No duplicate closed session ids.',
+      )
+      .optional(),
   }).superRefine(validateWorkspaceState);
 export const SessionStateRecordSchema = z
   .object({
