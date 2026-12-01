@@ -42,9 +42,11 @@ import {
   createCloseCoordinator,
 } from './window-lifecycle';
 import { createAppWindowCoordinator } from './app-window-lifecycle';
+import { getLaunchProfile } from './launch-profile';
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
+declare const PIONEER_EXHIBITION_BUILD: boolean;
 
 let mainWindow: ReturnType<typeof createMainWindow> | null = null;
 let catalogService: CatalogService | null = null;
@@ -82,12 +84,31 @@ async function writeAcceptanceReport(dependencies: {
 }
 
 // This must run before app readiness can construct Chromium session state.
-const launchRuntimeConfig = applyLaunchRuntimeConfig(app);
+const launchProfile = getLaunchProfile();
+if (PIONEER_EXHIBITION_BUILD !== (launchProfile !== null)) {
+  throw new Error(
+    'The injected launch profile and the compiled build do not agree.',
+  );
+}
+const launchRuntimeConfig =
+  launchProfile === null ? applyLaunchRuntimeConfig(app) : null;
 // Packaged acceptance is a separate, doubly-gated seam: packaged build plus the
 // exact PIONEER_ACCEPTANCE=1 switch. It is null in every development launch.
-const acceptanceConfig = applyPackagedAcceptanceConfig(app);
+const acceptanceConfig =
+  launchProfile === null ? applyPackagedAcceptanceConfig(app) : null;
 const ownsProfile = app.requestSingleInstanceLock();
 if (!ownsProfile) app.exit(0);
+if (launchProfile !== null) {
+  try {
+    launchProfile.prepareData();
+  } catch (error) {
+    dialog.showErrorBox(
+      'Pioneer 展览数据初始化失败',
+      error instanceof Error ? error.message : '无法写入展览种子数据。',
+    );
+    app.exit(1);
+  }
+}
 
 const appLifecycle = createAppWindowCoordinator({
   hasWindow: () => mainWindow !== null && !mainWindow.isDestroyed(),
@@ -152,6 +173,7 @@ const openMainWindow = (service: CatalogService): void => {
   mainWindow = createMainWindow({
     entryUrl: MAIN_WINDOW_WEBPACK_ENTRY,
     preloadPath: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
+    window: launchProfile?.window,
   });
 
   const trustedWindow = mainWindow;
@@ -458,6 +480,13 @@ void app.whenReady().then(async () => {
       isPackaged: app.isPackaged,
       acceptanceRunScriptPath: acceptanceConfig?.runScriptPath ?? null,
     },
+    adapterOverride:
+      launchProfile === null
+        ? undefined
+        : {
+            factory: launchProfile.adapterFactory,
+            label: launchProfile.adapterLabel,
+          },
     resolveProject: async (projectId) => {
       const service = catalogService;
       if (service === null) return null;

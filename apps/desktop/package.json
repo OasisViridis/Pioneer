@@ -5,6 +5,8 @@
   "main": ".webpack/main",
   "scripts": {
     "start": "electron-forge start",
+    "start:exhibition": "node scripts/exhibition-forge.cjs start",
+    "package:exhibition": "node scripts/exhibition-forge.cjs package",
     "build": "electron-forge package && node scripts/prepare-source-launch.cjs",
     "typecheck": "tsc --noEmit"
   },

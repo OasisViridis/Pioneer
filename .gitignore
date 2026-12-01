@@ -49,6 +49,7 @@ desktop.ini
 *.local
 !.env.example
 out/
+out-exhibition/
 .webpack/
 .pnpm-store/
 
