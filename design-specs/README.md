@@ -9,4 +9,4 @@
 | [03-restraint-and-pathology.html](03-restraint-and-pathology.html) | 克制原则与模型异常提示 | 历史样例 |
 
 - 这些文件中的 `#0071E3` 蓝点、浅灰表面与 Wonderwall-Pi 命名只保留为过程记录。
-- 不要从这些 HTML 反推当前 token、组件尺寸或交互；生产 token 仍是 F9/S1 状态。
+- 不要从这些 HTML 反推当前 token、组件尺寸或交互；生产 token 已迁移 v5 基础色板/字体/圆角，资产池与组件 adoption 仍待后续。

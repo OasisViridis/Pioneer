@@ -23,12 +23,14 @@ const panels: PanelId[] = [
 export function SessionWorkbench({
   session,
   sourceSession,
+  workspaceReadOnly,
   onBranch,
   dispatch,
   saveStatus,
 }: {
   session: Session;
   sourceSession: Session | undefined;
+  workspaceReadOnly: boolean;
   onBranch: (sourceId: SessionId, messageIndex: number) => boolean;
   dispatch: Dispatch<SessionWorkspaceAction>;
   saveStatus: SessionSaveStatus;
@@ -163,6 +165,7 @@ export function SessionWorkbench({
             <Conversation
               session={session}
               dispatch={dispatch}
+              workspaceReadOnly={workspaceReadOnly}
               onBranch={onBranch}
               allowDecoration={saveStatus.status !== 'error'}
             />

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { ProjectSummary } from '../shared/contracts/catalog';
 import { ProjectLibrary } from './components/ProjectLibrary';
 import { SettingsView } from './components/SettingsView';
@@ -6,10 +7,24 @@ import { SessionWorkbench } from './components/SessionWorkbench';
 import { Modal } from './components/Modal';
 import { useCatalog } from './hooks/use-catalog';
 import { useSessionState } from './hooks/use-session-state';
+import './styles/motion.css';
 
 export const App = (): React.JSX.Element => {
   const catalog = useCatalog();
   const sessions = useSessionState(window.pioneer);
+  useEffect(() => {
+    let current = true;
+    void window.pioneer.settings
+      .loadSettings()
+      .then((snapshot) => {
+        if (current)
+          document.documentElement.dataset.motion = snapshot.preferences.motion;
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, []);
   const { state, dispatch } = sessions;
   const active = state.sessions.find(
     (session) => session.id === state.activeTabId,
@@ -95,6 +110,10 @@ export const App = (): React.JSX.Element => {
                   sourceSession={state.sessions.find(
                     (session) => session.id === active.branchOrigin?.sessionId,
                   )}
+                  workspaceReadOnly={
+                    state.readOnlyProjectIds?.includes(active.project.id) ??
+                    false
+                  }
                   onBranch={(sourceId, messageIndex) =>
                     dispatch({
                       type: 'BRANCH_FROM_MESSAGE',

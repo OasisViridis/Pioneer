@@ -67,7 +67,7 @@
 
 以下不是本轮文档对齐能自动决定的事项，按对应 Issue 推进：
 
-1. **生产 token**：v5 的 18 色与 v3.2/F9 的生产 DTCG 有差异（canvas/surface/silver/mint/focus/字体）。本基线是设计参考，`design/tokens/pioneer.tokens.json` 仍是唯一生产输入，迁移需单独提案、对比度与视觉基线更新。
+1. **生产 token**：v5 的基础色板、离线 Noto 字体与圆角已迁移到 `design/tokens/pioneer.tokens.json`（#100）；12 主题资产池、6 个 SVG 哈希与组件 adoption 仍需后续提案与视觉基线更新。
 2. **资产策略**：v5 使用 12 个平铺主题与 2 个设计专用 SVG；当前生产策略仍是 11 会话主题 + 1 个 dormant 引导。6 个 SVG 与 Hazel v3.2 哈希不同；桌宠参考图的分发状态未变。
 3. **窗口与托盘**：v5 设计“关闭窗口留在托盘”；当前应用关闭最后窗口会退出，`WindowChrome` 未接线。以 #27 的 Windows 交付决定为准。
 4. **权限模型**：v5 设计发送栏三档 + 就地授权四决定；当前实现是运行级只读/工作区内修改 + 单次 Grant。完整会话级权限需 #18 后续决策，不得先用 UI 扩大权限。

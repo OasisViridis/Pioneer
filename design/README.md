@@ -6,8 +6,8 @@
 
 本目录是**生产 token 与组件映射管线**，不是当前界面规范。自 2026-11-29 起，设计基线是 [docs/design/pioneer-v5](../docs/design/pioneer-v5/README.md)，功能规格见 [PIONEER-V5-PRODUCT-SPEC.md](../docs/design/PIONEER-V5-PRODUCT-SPEC.md)，视觉规范见 [DESIGN-SYSTEM.md](../docs/design/DESIGN-SYSTEM.md)。
 
-- 生产 token/组件映射仍是 **F9 / S1 状态**：`pioneer.tokens.json` 与 `sync/*.json` 没有迁移到 v5。
-- v5 的 18 色、字体族与 12 主题是设计参考；迁移由 [#100](https://github.com/OasisViridis/Pioneer/issues/100) 跟踪，需对比度/视觉基线更新与人类审批，不能在文档对齐中顺手改生产值。
+- 生产 token 已迁移 v5 基础色板、字体与圆角（#100）；组件映射与 12 主题资产池仍待后续。
+- v5 的 18 色、字体族与 12 主题是设计参考；基础迁移已由 [#100](https://github.com/OasisViridis/Pioneer/issues/100) 完成，资产池与组件 adoption 仍需视觉基线审阅。
 - 不要因为 v5 截图而手改本目录的 token、映射或校验规则；管线规则保持原样。
 
 **待决策（onboarding / asset-policy 冲突）**：v5 基线把引导槽位纳入 12 个平铺主题；当前 [asset-policy.json](sync/asset-policy.json) 仍是 **11 个会话主题 + 1 个 dormant 引导**（`greendou-organizing.png` 保留但 App 无 onboarding 位置）。两者描述的不是同一状态，迁移前需 [#100](https://github.com/OasisViridis/Pioneer/issues/100) 决定是否恢复 onboarding 槽位、如何更新装饰预算与 `pnpm design:assets` 校验；在此之前不要改 asset-policy 或据此修改运行时。

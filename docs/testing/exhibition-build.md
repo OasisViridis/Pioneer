@@ -14,7 +14,7 @@
 - 展览入口：`apps/desktop/src/main/exhibition-index.ts`，先加载 `exhibition/activate` 注入启动配置，再加载共享的 `index`，`PIONEER_EXHIBITION_BUILD=true`。
 - `index.ts` 在启动时强制校验「编译常量」与「注入配置」一致：产品构建没有注入配置，展览构建必须有；不一致直接拒绝启动。
 - 展览种子、演示脚本、窗口标题与演示适配器只存在于展览入口的依赖图中。产品构建不导入它们，因而不存在可被环境变量打开的运行时产品后门。
-- 展览构建不复用 `PIONEER_E2E` 或 `PIONEER_ACCEPTANCE` 开关；这两个现有 seam 保持原样，只在产品/E2E/验收启动中工作。
+- 打包展览构建不复用 `PIONEER_E2E` 或 `PIONEER_ACCEPTANCE` 开关；开发启动仍共享非打包的透明 E2E 窗口行为，打包展览不受影响。
 
 **理由**：
 
@@ -40,7 +40,7 @@ pnpm exhibition:verify
 
 1. 用产品与展览两个 webpack 主进程配置分别构建到 `tmp/exhibition-isolation/`；
 2. 扫描两个 bundle 中的展览 marker、种子名称与种子会话标题；
-3. 若 `apps/desktop/out` 或 `apps/desktop/out-exhibition` 已打包，再扫描两个 `app.asar`；
+3. 若 `apps/desktop/out` 或 `apps/desktop/out-exhibition` 已打包，再扫描两个 `app.asar`；打包扫描是补充证据，未绑定 commit/哈希，fresh bundle 扫描才是主证明；
 4. 把结果写到 `tmp/exhibition-isolation/report.json`，产品命中或展览缺失都会以非零退出。
 
 本机结果（2026-12-02，Windows x64）：

@@ -94,7 +94,7 @@ Harness 的边界都放在主进程里：
 | Pi Agent（`pi-ai` / `pi-agent-core`） | 1.4.0            |
 | Electron Forge / Webpack              | 7.11.2 / 5.110.3 |
 
-界面令牌有三层来源：设计基线是 [v5](docs/design/pioneer-v5/README.md) 的参考色板与字体；生产唯一输入是 `design/tokens/pioneer.tokens.json`，运行时 `tokens.css` 由 `pnpm tokens:build` 生成；Hazel v3.2 与 F9 是历史。v5 的 18 色、字体与圆角尚未迁移到生产 token（例如 canvas 设计值是 `#F6F5F1`，生产仍是 `#F1F2EE`），两套尚未合流。
+界面令牌有三层来源：设计基线是 [v5](docs/design/pioneer-v5/README.md) 的参考色板与字体；生产唯一输入是 `design/tokens/pioneer.tokens.json`，运行时 `tokens.css` 由 `pnpm tokens:build` 生成；Hazel v3.2 与 F9 是历史。v5 的基础色板、离线 Noto 字体与 4/6/8/9/12/16 圆角尺度已迁移到生产 token（canvas `#F6F5F1`、surface `#FDFCFA`、focus navy）；12 主题资产池、6 个 SVG 哈希与组件 adoption 仍待后续。
 
 ## 快速开始
 

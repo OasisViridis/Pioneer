@@ -354,7 +354,7 @@ function SettingsCategories({
           tabIndex={0}
         >
           <SettingsRow
-            description="关闭后，下次启动只恢复 Library；会话本身不受影响，仍可从“全部会话”打开。"
+            description="关闭后，下次启动只恢复 Library；会话本身不受影响，仍可从工作区首页与最近会话打开。"
             title="启动时恢复标签"
           >
             <SettingsSwitch
@@ -428,8 +428,7 @@ function SettingsCategories({
           tabIndex={0}
         >
           <p className="settings-callout">
-            Pioneer
-            没有演示模式或演示数据。下面列出的都是真实本地文件；设置页不会把示例数据冒充成你的数据。
+            产品构建不包含演示模式或演示数据；展览构建的种子数据只存在于独立的展览数据目录，不进入产品。下面列出的都是真实本地文件。
           </p>
           <dl className="settings-facts">
             <div>
@@ -481,14 +480,15 @@ function SettingsCategories({
           <div className="settings-reset">
             <h3>重置本地偏好</h3>
             <p>
-              重置只会把本页偏好恢复为默认值，并先备份当前设置文件；会话记录与
+              重置只会把本页偏好恢复为默认值，并先备份当前设置文件；已有的
+              <code>.corrupt-*</code> 坏档备份不会被删除；会话记录与
               <code>pioneer-session-state.json</code> 不会被删除。
             </p>
             {resetStatus === 'done' ? (
               <p className="settings-reset__result" role="status">
                 已备份并重置。
                 {resetBackupPath === null
-                  ? '此前没有设置文件，已写入默认偏好。'
+                  ? '重置前没有可备份的设置文件；已有 .corrupt-* 坏档备份不会被删除。'
                   : `备份：${resetBackupPath}`}
               </p>
             ) : null}
@@ -584,8 +584,9 @@ function SettingsCategories({
             </div>
           </dl>
           <p className="settings-callout">
-            快捷键：浏览器预览使用 Alt 组合；本机 Electron 应用使用 Ctrl
-            组合。设置页不提供演示模式或设计说明入口。
+            快捷键：标签使用 Alt 组合（如 Alt+W 关闭）；编辑器使用
+            Ctrl/Cmd+Enter
+            或设置中的发送键。设置页不提供演示模式或设计说明入口。
           </p>
         </section>
       </div>
