@@ -1,0 +1,220 @@
+import {
+  _electron as electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Page,
+} from '@playwright/test';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+
+const repositoryRoot = process.cwd();
+const desktopDir = path.join(repositoryRoot, 'apps', 'desktop');
+const fixtureRoot = path.join(
+  repositoryRoot,
+  'tests',
+  'fixtures',
+  'workspaces',
+  'library',
+);
+const settingsFileName = 'pioneer-settings.json';
+const electronExecutablePath = createRequire(
+  path.join(desktopDir, 'package.json'),
+)('electron') as string;
+
+interface TestInfoLike {
+  outputPath(path: string): string;
+}
+
+function launch(userDataDir: string): Promise<ElectronApplication> {
+  return electron.launch({
+    executablePath: electronExecutablePath,
+    args: [desktopDir],
+    env: {
+      ...process.env,
+      PIONEER_E2E: '1',
+      PIONEER_E2E_ROOT: fixtureRoot,
+      PIONEER_E2E_USER_DATA: userDataDir,
+    },
+  });
+}
+
+async function createUserDataDir(testInfo: TestInfoLike): Promise<string> {
+  const userDataDir = testInfo.outputPath('user-data');
+  await mkdir(userDataDir, { recursive: true });
+  return userDataDir;
+}
+
+async function openSettings(page: Page): Promise<void> {
+  await page.getByRole('tab', { name: 'Settings', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: '设置', exact: true }),
+  ).toBeVisible();
+}
+
+async function closeApplication(
+  application: ElectronApplication | null,
+): Promise<void> {
+  if (application === null) return;
+  try {
+    await application.close();
+  } catch {
+    application.process().kill();
+  }
+}
+
+test('persists real preferences across an Electron restart', async ({}, testInfo) => {
+  const userDataDir = await createUserDataDir(testInfo);
+  let application: ElectronApplication | null = await launch(userDataDir);
+
+  try {
+    const page = await application.firstWindow();
+    await page
+      .getByRole('button', { name: 'Open project alpha-app', exact: true })
+      .click();
+    await page.getByRole('button', { name: '新建会话', exact: true }).click();
+    await expect(
+      page.getByRole('tab', { name: '新会话', exact: true }),
+    ).toBeVisible();
+    await openSettings(page);
+
+    await page.getByRole('radio', { name: '减少', exact: true }).check();
+    await page.getByRole('radio', { name: 'Enter', exact: true }).check();
+    await expect(page.locator('.settings-save-status')).toHaveText(
+      '设置已保存到本机',
+    );
+
+    await page.getByRole('tab', { name: '会话与布局', exact: true }).click();
+    const restoreTabs = page.getByRole('switch', {
+      name: '启动时恢复标签',
+      exact: true,
+    });
+    await restoreTabs.click();
+    await expect(restoreTabs).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator('.settings-save-status')).toHaveText(
+      '设置已保存到本机',
+    );
+
+    const record = JSON.parse(
+      await readFile(path.join(userDataDir, settingsFileName), 'utf8'),
+    ) as { preferences: Record<string, unknown> };
+    expect(record.preferences).toMatchObject({
+      motion: 'reduce',
+      sendShortcut: 'enter',
+      companionVisible: false,
+      restoreTabs: false,
+    });
+
+    await application.close();
+    application = await launch(userDataDir);
+    const restarted = await application.firstWindow();
+    await expect(
+      restarted.getByRole('tab', { name: 'Library', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      restarted.getByRole('tab', { name: '新会话', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      restarted.getByRole('button', {
+        name: '打开会话 新会话',
+        exact: true,
+      }),
+    ).toBeVisible();
+    await openSettings(restarted);
+
+    await expect(
+      restarted.getByRole('radio', { name: '减少', exact: true }),
+    ).toBeChecked();
+    await expect(
+      restarted.getByRole('radio', { name: 'Enter', exact: true }),
+    ).toBeChecked();
+    await restarted
+      .getByRole('tab', { name: '会话与布局', exact: true })
+      .click();
+    await expect(
+      restarted.getByRole('switch', {
+        name: '启动时恢复标签',
+        exact: true,
+      }),
+    ).toHaveAttribute('aria-checked', 'false');
+  } finally {
+    await closeApplication(application);
+  }
+});
+
+test('backs up a corrupt record, reports it, and resets with confirmation', async ({}, testInfo) => {
+  const userDataDir = await createUserDataDir(testInfo);
+  const corruptContents = '{ deliberately invalid pioneer settings';
+  await writeFile(
+    path.join(userDataDir, settingsFileName),
+    corruptContents,
+    'utf8',
+  );
+  let application: ElectronApplication | null = await launch(userDataDir);
+
+  try {
+    const page = await application.firstWindow();
+    await openSettings(page);
+
+    const warning = page
+      .getByRole('alert')
+      .filter({ hasText: '设置文件需要恢复' });
+    await expect(warning).toBeVisible();
+    await expect(warning).toContainText('pioneer-settings.json.corrupt-');
+
+    const corruptBackups = (await readdir(userDataDir)).filter((name) =>
+      name.startsWith(`${settingsFileName}.corrupt-`),
+    );
+    const corruptBackup = corruptBackups[0];
+    if (corruptBackup === undefined)
+      throw new Error('Expected a timestamped corrupt settings backup');
+    await expect(
+      readFile(path.join(userDataDir, corruptBackup), 'utf8'),
+    ).resolves.toBe(corruptContents);
+
+    await page.getByRole('radio', { name: '减少', exact: true }).check();
+    await expect(page.locator('.settings-save-status')).toHaveText(
+      '设置已保存到本机',
+    );
+
+    await page
+      .getByRole('tab', { name: '演示数据与本地数据', exact: true })
+      .click();
+    await expect(page.getByText(userDataDir, { exact: true })).toBeVisible();
+    await page
+      .getByRole('button', { name: '重置本地偏好…', exact: true })
+      .click();
+    const dialog = page.getByRole('alertdialog', {
+      name: '确认重置本地偏好？',
+      exact: true,
+    });
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByRole('button', { name: '备份并重置', exact: true })
+      .click();
+    await expect(page.locator('.settings-reset__result')).toContainText(
+      '已备份并重置。',
+    );
+
+    const resetBackups = (await readdir(userDataDir)).filter((name) =>
+      name.startsWith(`${settingsFileName}.backup-`),
+    );
+    expect(resetBackups.length).toBeGreaterThan(0);
+    const reset = JSON.parse(
+      await readFile(path.join(userDataDir, settingsFileName), 'utf8'),
+    ) as { preferences: Record<string, unknown> };
+    expect(reset.preferences).toMatchObject({
+      motion: 'system',
+      sendShortcut: 'ctrl-enter',
+      companionVisible: false,
+      restoreTabs: true,
+    });
+    await page.getByRole('tab', { name: '外观与动效', exact: true }).click();
+    await expect(
+      page.getByRole('radio', { name: '跟随系统', exact: true }),
+    ).toBeChecked();
+  } finally {
+    await closeApplication(application);
+  }
+});

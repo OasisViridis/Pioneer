@@ -1,6 +1,7 @@
 import type { CatalogResult } from './catalog';
 import type { SessionDesktopApi } from './session-ipc';
 import type { RunDesktopApi } from './run-ipc';
+import type { SettingsDesktopApi } from './settings';
 import type { WriteDesktopApi } from './write-execution';
 
 export const IPC_CHANNELS = {
@@ -23,6 +24,7 @@ export type EmptyIpcRequest = readonly [];
 
 export interface PioneerDesktopApi
   extends SessionDesktopApi, RunDesktopApi, WriteDesktopApi {
+  settings: SettingsDesktopApi;
   selectRoot(): Promise<CatalogResult | null>;
   getCatalog(): Promise<CatalogResult>;
   rescan(): Promise<CatalogResult>;
