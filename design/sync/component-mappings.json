@@ -13,12 +13,7 @@
         "Cover": {
           "type": "VARIANT",
           "defaultValue": "Code",
-          "variantOptions": [
-            "Code",
-            "Map",
-            "Doc",
-            "Unavailable"
-          ]
+          "variantOptions": ["Code", "Map", "Doc", "Unavailable"]
         }
       },
       "designVersion": "S0 snapshot-only; three component-set screenshots re-read on 2026-10-26; no official Code Connect publication",
@@ -144,10 +139,7 @@
         "State": {
           "type": "VARIANT",
           "defaultValue": "Active",
-          "variantOptions": [
-            "Active",
-            "Inactive"
-          ]
+          "variantOptions": ["Active", "Inactive"]
         }
       },
       "designVersion": "S0 snapshot-only; three component-set screenshots re-read on 2026-10-26; no official Code Connect publication",
@@ -165,11 +157,7 @@
           "renderPanel": "(panel: DockPanelId) => ReactNode"
         }
       },
-      "usedProps": [
-        "session",
-        "dispatch",
-        "renderPanel"
-      ],
+      "usedProps": ["session", "dispatch", "renderPanel"],
       "example": "<DockSurface session={session} dispatch={dispatch} renderPanel={renderPanel} />",
       "variants": [
         {
@@ -232,10 +220,7 @@
         "State": {
           "type": "VARIANT",
           "defaultValue": "Active",
-          "variantOptions": [
-            "Active",
-            "Inactive"
-          ]
+          "variantOptions": ["Active", "Inactive"]
         }
       },
       "designVersion": "S0 snapshot-only; three component-set screenshots re-read on 2026-10-26; no official Code Connect publication",
@@ -254,10 +239,7 @@
         "proposedInThisPR": true,
         "baseCommit": "7ab2c9c1fa2a1d4e3a2f1778575119fd8d9dcc4a"
       },
-      "usedProps": [
-        "state",
-        "dispatch"
-      ],
+      "usedProps": ["state", "dispatch"],
       "example": "<SessionTabStrip state={state} dispatch={dispatch} />",
       "variants": [
         {
@@ -340,12 +322,7 @@
         "State": {
           "type": "VARIANT",
           "defaultValue": "Awaiting",
-          "variantOptions": [
-            "Awaiting",
-            "Denied",
-            "Expired",
-            "Approved"
-          ]
+          "variantOptions": ["Awaiting", "Denied", "Expired", "Approved"]
         }
       },
       "designVersion": "Issue 37 real named version 2417598685933588034; node 830:1593; no Code Connect publication",
