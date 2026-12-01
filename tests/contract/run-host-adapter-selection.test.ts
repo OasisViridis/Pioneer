@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  planRunHostAdapter,
   selectRunHostAdapter,
+  type RunHostAdapterOverride,
   type RunHostEnvironment,
 } from '../../apps/desktop/src/main/run-host';
 
@@ -76,5 +78,42 @@ describe('run host adapter selection', () => {
       kind: 'controlled',
       scriptPath: 'C:\\evidence\\run-script.json',
     });
+  });
+
+  it('uses an injected exhibition override without any environment switch', () => {
+    const override: RunHostAdapterOverride = {
+      factory: () => {
+        throw new Error('unused');
+      },
+      label: '离线受控演示',
+    };
+
+    expect(planRunHostAdapter({}, developmentGate, undefined)).toEqual({
+      kind: 'pi',
+    });
+    expect(
+      planRunHostAdapter(
+        {
+          PIONEER_E2E: '1',
+          PIONEER_E2E_RUN_ADAPTER: 'controlled',
+        },
+        developmentGate,
+        undefined,
+      ),
+    ).toEqual({ kind: 'controlled', scriptPath: null });
+    expect(
+      planRunHostAdapter(
+        { PIONEER_E2E: '1', PIONEER_E2E_RUN_ADAPTER: 'controlled' },
+        developmentGate,
+        override,
+      ),
+    ).toEqual({ kind: 'controlled', scriptPath: null });
+    expect(
+      planRunHostAdapter(
+        {},
+        { isPackaged: true, acceptanceRunScriptPath: null },
+        override,
+      ),
+    ).toEqual({ kind: 'controlled', scriptPath: null });
   });
 });
