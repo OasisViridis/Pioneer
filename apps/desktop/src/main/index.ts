@@ -3,8 +3,16 @@ import { join } from 'node:path';
 
 import { CatalogService } from './catalog/catalog-service';
 import { scanWorkspace } from './catalog/scanner';
-import { registerCatalogIpc, registerWriteExecutionIpc } from './ipc';
+import {
+  registerCatalogIpc,
+  registerSettingsIpc,
+  registerWriteExecutionIpc,
+} from './ipc';
 import { IPC_CHANNELS, WRITE_IPC_CHANNELS } from '../shared/contracts/ipc';
+import {
+  SETTINGS_IPC_CHANNELS,
+  type SettingsExecutorInfo,
+} from '../shared/contracts/settings';
 import { WriteExecutionService } from './write-execution';
 import { applyLaunchRuntimeConfig } from './runtime-config';
 import {
@@ -15,7 +23,7 @@ import {
   buildPackagedAcceptanceReport,
   writePackagedAcceptanceReport,
 } from './acceptance-report';
-import { createSettingsStore } from './settings-store';
+import { createSettingsStore, type SettingsStore } from './settings-store';
 import { createMainWindow } from './window';
 import {
   createSessionStateStore,
@@ -48,12 +56,36 @@ declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
 
 let mainWindow: ReturnType<typeof createMainWindow> | null = null;
 let catalogService: CatalogService | null = null;
+let settingsStore: SettingsStore | null = null;
 let sessionStore: SessionStateStore | null = null;
 let runHost: AssembledRunHost | null = null;
 let windowEpochCounter = 0;
 let activeWindowBinding: { webContentsId: number; epoch: number } | null = null;
 const acceptedSaves = createPendingSaveTracker();
 const launchStartedAt = new Date().toISOString();
+
+/** Reports only what the assembled host can actually do in this launch. */
+function resolveExecutorInfo(): SettingsExecutorInfo {
+  const host = runHost;
+  if (host === null) {
+    return {
+      kind: 'pi',
+      available: false,
+      modelName: null,
+      reason: '本机执行器尚未装配。',
+    };
+  }
+  return {
+    kind: host.adapterKind,
+    available: host.adapterAvailable,
+    modelName: host.modelName,
+    reason: host.adapterAvailable
+      ? null
+      : host.adapterKind === 'pi'
+        ? '缺少 Pi 运行时配置或 API 凭据环境变量；Pioneer 不会假装已连接。'
+        : '受控执行器脚本尚未就绪；仅用于开发与 E2E。',
+  };
+}
 
 /**
  * Writes the packaged acceptance startup report after the workspace is
@@ -182,6 +214,11 @@ const openMainWindow = (service: CatalogService): void => {
     throw new Error(
       'Session store must be initialized before opening the workspace.',
     );
+  const settings = settingsStore;
+  if (settings === null)
+    throw new Error(
+      'Settings store must be initialized before opening the workspace.',
+    );
   const closeBarrier = createWindowCloseBarrier({
     settle: () => acceptedSaves.settle(),
     close: () => {
@@ -253,6 +290,7 @@ const openMainWindow = (service: CatalogService): void => {
     ...Object.values(WRITE_IPC_CHANNELS),
     ...Object.values(SESSION_IPC_CHANNELS),
     ...Object.values(RUN_IPC_CHANNELS),
+    ...Object.values(SETTINGS_IPC_CHANNELS),
   ]) {
     ipcMain.removeHandler(channel);
   }
@@ -317,6 +355,7 @@ const openMainWindow = (service: CatalogService): void => {
       load: () => store.load(),
       save: (state) => acceptedSaves.track(store.save(state)),
     },
+    restoreTabs: async () => (await settings.load()).preferences.restoreTabs,
     lifecycle: {
       connect: () => {
         closeCoordinator.connect();
@@ -327,6 +366,27 @@ const openMainWindow = (service: CatalogService): void => {
         closeCoordinator.finish(decision);
       },
     },
+  });
+  registerSettingsIpc({
+    expectedRendererUrl,
+    ipcMain: {
+      handle: (channel, handler) => {
+        ipcMain.handle(channel, (event, ...args: unknown[]) =>
+          handler(event, ...args),
+        );
+      },
+    },
+    mainWindow: { webContents: trustedWindow.webContents },
+    store: settings,
+    runtime: () => ({
+      app: {
+        version: app.getVersion(),
+        buildMode: app.isPackaged ? 'production' : 'development',
+        isPackaged: app.isPackaged,
+      },
+      dataDirectory: app.getPath('userData'),
+      executor: resolveExecutorInfo(),
+    }),
   });
   if (runHost !== null) {
     const host = runHost;
@@ -412,7 +472,7 @@ void app.whenReady().then(async () => {
   const baseSettings = createSettingsStore(app.getPath('userData'));
   let rejectedSave = false;
   let rejectSaveArmed = false;
-  const settings =
+  const settings: SettingsStore =
     launchRuntimeConfig !== null &&
     process.env.PIONEER_E2E_REJECT_SAVE_ONCE === '1'
       ? {
@@ -424,8 +484,13 @@ void app.whenReady().then(async () => {
             }
             return baseSettings.saveRoot(rootPath);
           },
+          load: () => baseSettings.load(),
+          savePreferences: (preferences) =>
+            baseSettings.savePreferences(preferences),
+          reset: () => baseSettings.reset(),
         }
       : baseSettings;
+  settingsStore = settings;
   let rejectedRescan = false;
   const beforeRescan =
     launchRuntimeConfig !== null &&

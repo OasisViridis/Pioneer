@@ -7,7 +7,7 @@ import {
 } from '../../apps/desktop/src/renderer/state/session-workspace-reducer';
 import type { IpcInvokeEventLike } from '../../apps/desktop/src/main/ipc';
 
-function harness() {
+function harness(options: { restoreTabs?: () => Promise<boolean> } = {}) {
   const handlers = new Map<
     string,
     (event: IpcInvokeEventLike, ...args: unknown[]) => Promise<unknown>
@@ -29,6 +29,7 @@ function harness() {
     expectedRendererUrl: frame.url,
     store,
     lifecycle,
+    ...options,
   });
   const invoke = (
     channel: string,
@@ -138,6 +139,44 @@ describe('app-owned session state IPC', () => {
     expect(h.lifecycle.connect).toHaveBeenCalledTimes(1);
     await h.invoke(SESSION_IPC_CHANNELS.closeResult, h.event, 'saved');
     expect(h.lifecycle.finish).toHaveBeenCalledWith('saved');
+  });
+  it('restores only the Library tab when the launch preference is off, without touching stored sessions', async () => {
+    const h = harness({ restoreTabs: () => Promise.resolve(false) });
+    const state = sessionWorkspaceReducer(initialSessionWorkspaceState, {
+      type: 'CREATE_SESSION',
+      id: 'session:a',
+      occurredAt: 1_000,
+      project: {
+        id: 'alpha',
+        name: 'Alpha',
+        absolutePath: 'C:\\workspace\\alpha',
+        description: null,
+        technologies: [],
+        hasGitRepository: false,
+        lastModifiedAt: '2099-01-01T00:00:00.000Z',
+        coverSeed: 'alpha',
+      },
+    });
+    h.store.load.mockResolvedValue(state);
+
+    await expect(h.invoke(SESSION_IPC_CHANNELS.load, h.event)).resolves.toEqual(
+      {
+        ...state,
+        openSessionIds: [],
+        activeTabId: 'library',
+        mruTabIds: ['library'],
+      },
+    );
+    expect(h.store.save).not.toHaveBeenCalled();
+  });
+  it('falls back to restoring tabs when the preference lookup fails', async () => {
+    const h = harness({
+      restoreTabs: () => Promise.reject(new Error('settings unavailable')),
+    });
+
+    await expect(h.invoke(SESSION_IPC_CHANNELS.load, h.event)).resolves.toEqual(
+      initialSessionWorkspaceState,
+    );
   });
   it('rejects foreign, child and navigated senders before store access', async () => {
     const h = harness();

@@ -22,6 +22,11 @@ interface SessionStateIpcDependencies extends Pick<
     save(state: SessionWorkspaceState): Promise<void>;
   };
   lifecycle: { connect(): void; finish(decision: CloseDecision): void };
+  /**
+   * Launch preference. When it returns false, only the Library tab is restored;
+   * stored sessions stay untouched and remain reachable from "全部会话".
+   */
+  restoreTabs?: () => Promise<boolean>;
 }
 const SaveRequestSchema = z.tuple([SessionStateSchema]);
 export function registerSessionStateIpc(
@@ -57,7 +62,18 @@ export function registerSessionStateIpc(
         throw new Error('Invalid session load request');
       dependencies.lifecycle.connect();
       const state = await dependencies.store.load();
-      return state === null ? null : SessionStateSchema.parse(state);
+      if (state === null) return null;
+      const restoreTabs =
+        dependencies.restoreTabs === undefined
+          ? true
+          : await dependencies.restoreTabs().catch(() => true);
+      if (restoreTabs) return SessionStateSchema.parse(state);
+      return SessionStateSchema.parse({
+        ...state,
+        openSessionIds: [],
+        activeTabId: 'library',
+        mruTabIds: ['library'],
+      });
     },
   );
   dependencies.ipcMain.handle(
