@@ -100,7 +100,7 @@ test('opens fixture projects and restores stored sessions in unique MRU tabs wit
     await page.getByRole('tab', { name: 'Library' }).click();
     await page.getByRole('button', { name: 'Open project alpha-app' }).click();
     await page
-      .getByRole('dialog')
+      .locator('.library-detail')
       .getByRole('button', { name: '打开会话 alpha-app', exact: true })
       .click();
     await expect(page.getByRole('tab', { name: 'alpha-app' })).toHaveCount(1);
