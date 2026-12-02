@@ -8,22 +8,20 @@ YCbCr Matrix: TV.709
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Caption,Noto Sans SC,46,&H00FDFCFA,&H00FDFCFA,&HA6503C33,&HA6503C33,-1,0,0,0,100,100,1,0,3,9,0,2,120,120,58,1
+Style: Caption,Noto Sans SC,42,&H00FCFAFD,&H00FCFAFD,&H18503C33,&H18503C33,1,0,0,0,100,100,1,0,3,10,0,2,120,120,10,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:00.35,0:00:02.65,Caption,,0,0,0,,全离线可交互桌面演示 · 现场无需联网
-Dialogue: 0,0:00:06.05,0:00:19.57,Caption,,0,0,0,,封面海报墙：四类工作区与「此刻」脉冲
-Dialogue: 0,0:00:20.07,0:00:33.58,Caption,,0,0,0,,统一搜索、置顶切换与只读标记一目了然
-Dialogue: 0,0:00:36.88,0:00:47.38,Caption,,0,0,0,,就地权限卡：操作、目标、范围与有效期透明
-Dialogue: 0,0:00:47.88,0:00:58.38,Caption,,0,0,0,,允许本次后开始流式修复，工具时间线实时推进
-Dialogue: 0,0:01:01.68,0:01:10.78,Caption,,0,0,0,,Alt+2 进入代码审阅，多文件 Hunk Diff 增删可见
-Dialogue: 0,0:01:11.28,0:01:20.38,Caption,,0,0,0,,深色日志同步记录每一步工具调用与结论
-Dialogue: 0,0:01:23.68,0:01:31.13,Caption,,0,0,0,,自动验收逐项勾选通过，再确认人工复核
-Dialogue: 0,0:01:31.63,0:01:39.08,Caption,,0,0,0,,确认交付 v1：已应用 ≠ 已验收，版本才落定
-Dialogue: 0,0:01:42.38,0:01:51.92,Caption,,0,0,0,,M5-A 对比实验指标：表格与柱状对比同屏呈现
-Dialogue: 0,0:01:52.42,0:02:01.95,Caption,,0,0,0,,深色执行日志标注离线示例数据口径
-Dialogue: 0,0:02:05.25,0:02:17.67,Caption,,0,0,0,,只读工作区拦截写入，能力授权边界清晰
-Dialogue: 0,0:02:18.17,0:02:30.59,Caption,,0,0,0,,受限终端执行 pnpm check，越界命令被安全拒绝
-Dialogue: 0,0:02:31.09,0:02:43.52,Caption,,0,0,0,,Ctrl+K 命令面板、收件箱与 Hazel 桌宠全程可用
-Dialogue: 0,0:02:44.12,0:02:46.42,Caption,,0,0,0,,演示结束 · 现场可一键重置，继续亲手体验
+Dialogue: 0,0:00:06.05,0:00:18.08,Caption,,0,0,0,,封面海报墙：四类工作区与「此刻」脉冲
+Dialogue: 0,0:00:18.58,0:00:30.62,Caption,,0,0,0,,统一搜索、置顶切换与只读标记一目了然
+Dialogue: 0,0:00:33.92,0:00:44.20,Caption,,0,0,0,,就地权限卡：操作、目标、范围与有效期透明
+Dialogue: 0,0:00:44.70,0:00:54.98,Caption,,0,0,0,,允许本次后开始流式修复，工具时间线实时推进
+Dialogue: 0,0:00:58.28,0:01:07.37,Caption,,0,0,0,,Alt+2 进入代码审阅，多文件 Hunk Diff 增删可见
+Dialogue: 0,0:01:07.87,0:01:16.95,Caption,,0,0,0,,深色日志同步记录每一步工具调用与结论
+Dialogue: 0,0:01:20.25,0:01:27.80,Caption,,0,0,0,,自动验收逐项勾选通过，再确认人工复核
+Dialogue: 0,0:01:28.30,0:01:35.85,Caption,,0,0,0,,确认交付 v1：已应用 ≠ 已验收，版本才落定
+Dialogue: 0,0:01:39.15,0:01:48.67,Caption,,0,0,0,,M5-A 对比实验指标：表格与柱状对比同屏呈现
+Dialogue: 0,0:01:49.17,0:01:58.68,Caption,,0,0,0,,深色执行日志标注离线示例数据口径
+Dialogue: 0,0:02:01.98,0:02:14.43,Caption,,0,0,0,,只读工作区拦截写入，能力授权边界清晰
+Dialogue: 0,0:02:14.93,0:02:27.37,Caption,,0,0,0,,受限终端执行 pnpm check，越界命令被安全拒绝
+Dialogue: 0,0:02:27.87,0:02:40.32,Caption,,0,0,0,,Ctrl+K 命令面板、收件箱与 Hazel 桌宠全程可用

@@ -19,8 +19,8 @@
 
 ## 演示视频与高清截图
 
-- **1080p 演示视频**：[video/Pioneer-展览演示-1080p.mp4](video/Pioneer-展览演示-1080p.mp4)，1920×1080 / 30fps / 0 音轨，片头卡 + 六幕实机画面 + 章节卡 + 结尾卡，烧录大号中文字幕。
-- **字幕源文件**：[assets/captions.ass](assets/captions.ass)，字体 `Noto Sans SC`，白字配深墨蓝半透明底框。
+- **1080p 演示视频**：[video/Pioneer-展览演示-1080p.mp4](video/Pioneer-展览演示-1080p.mp4)，1920×1080 / 30fps / 0 音轨，片头卡 + 六幕实机画面 + 章节卡 + 结尾卡；大号中文字幕只出现在六幕实机画面，片头卡与结尾卡保持自身大字排版。
+- **字幕源文件**：[assets/captions.ass](assets/captions.ass)，字体 `Noto Sans SC` 42px 粗体暖白字，配深墨蓝高对比底框，贴合画面最底端状态栏高度，避开 Composer「发送」按钮与终端输入栏。
 - **7 张展板高清截图**：
   - [01-library-home.png](assets/01-library-home.png)
   - [02-permission-card.png](assets/02-permission-card.png)

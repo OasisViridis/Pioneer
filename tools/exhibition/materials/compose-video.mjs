@@ -535,22 +535,9 @@ const encodeAct = (clip) => {
 const writeCaptions = (timeline) => {
   const cues = [];
   for (const entry of timeline) {
-    if (entry.kind === 'card') {
-      if (entry.id === 'card-title') {
-        cues.push({
-          start: 0.35,
-          end: Math.max(1.4, entry.end - 0.35),
-          text: '全离线可交互桌面演示 · 现场无需联网',
-        });
-      } else if (entry.id === 'card-ending') {
-        cues.push({
-          start: entry.start + 0.35,
-          end: Math.max(entry.start + 1.4, entry.end - 0.35),
-          text: '演示结束 · 现场可一键重置，继续亲手体验',
-        });
-      }
-      continue;
-    }
+    // Title, chapter and ending cards keep their own large typographic layout;
+    // only the six real-machine acts carry the bottom caption band.
+    if (entry.kind === 'card') continue;
     const lines = captionLines[entry.source] ?? [];
     if (lines.length === 0) continue;
     const window = entry.end - entry.start;
@@ -575,7 +562,7 @@ const writeCaptions = (timeline) => {
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    'Style: Caption,Noto Sans SC,46,&H00FDFCFA,&H00FDFCFA,&HA6503C33,&HA6503C33,-1,0,0,0,100,100,1,0,3,9,0,2,120,120,58,1',
+    'Style: Caption,Noto Sans SC,42,&H00FCFAFD,&H00FCFAFD,&H18503C33,&H18503C33,1,0,0,0,100,100,1,0,3,10,0,2,120,120,10,1',
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
