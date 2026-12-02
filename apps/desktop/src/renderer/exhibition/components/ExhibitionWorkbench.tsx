@@ -1,5 +1,5 @@
 import type { Dispatch, SyntheticEvent } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { DemoAction } from '../engine/reducer';
 import type {
@@ -121,22 +121,6 @@ export function ExhibitionWorkbench({
   const bodyRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ pointerId: number } | null>(null);
   const presetMenuRef = useRef<HTMLDetailsElement>(null);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (!event.altKey || event.ctrlKey || event.metaKey) return;
-      const index = ['1', '2', '3', '4'].indexOf(event.key);
-      if (index < 0) return;
-      const preset = PRESETS[index];
-      if (!preset) return;
-      event.preventDefault();
-      dispatch({ type: 'APPLY_LAYOUT_PRESET', preset: preset.id });
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [dispatch]);
 
   const status = phaseStatus(session);
   const initial = workspace.name.slice(0, 1);

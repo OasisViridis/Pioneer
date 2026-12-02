@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Dispatch } from 'react';
 
 import { EXHIBITION_CORNER_BADGE_LABEL } from '../markers';
@@ -10,6 +10,7 @@ import '../styles/exhibition.css';
 export interface ExhibitionStatusBarProps {
   state: DemoState;
   dispatch: Dispatch<DemoAction>;
+  onMenuOpenChange?: (open: boolean) => void;
 }
 
 const speedOptions: readonly { id: DemoSpeed; label: string }[] = [
@@ -25,8 +26,10 @@ function activeSession(state: DemoState): DemoSession | undefined {
 export function ExhibitionStatusBar({
   state,
   dispatch,
+  onMenuOpenChange,
 }: ExhibitionStatusBarProps): React.JSX.Element {
   const menuRef = useRef<HTMLDetailsElement>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
   const session = activeSession(state);
   const workspace = session
     ? state.workspaces.find((candidate) => candidate.id === session.workspaceId)
@@ -46,14 +49,26 @@ export function ExhibitionStatusBar({
     (item) => item.phase === 'running' || item.phase === 'verifying',
   ).length;
 
+  useEffect(() => {
+    return () => {
+      onMenuOpenChange?.(false);
+    };
+  }, [onMenuOpenChange]);
+
+  const closeMenu = (): void => {
+    setConfirmReset(false);
+    if (menuRef.current) menuRef.current.open = false;
+    onMenuOpenChange?.(false);
+  };
+
   const chooseSpeed = (speed: DemoSpeed): void => {
     dispatch({ type: 'SET_DEMO_SPEED', speed });
-    if (menuRef.current) menuRef.current.open = false;
+    closeMenu();
   };
 
   const resetAll = (): void => {
     dispatch({ type: 'RESET_ALL' });
-    if (menuRef.current) menuRef.current.open = false;
+    closeMenu();
   };
 
   return (
@@ -80,7 +95,15 @@ export function ExhibitionStatusBar({
           <kbd className="exhibition-kbd">Alt+0</kbd> 首页 ·{' '}
           <kbd className="exhibition-kbd">Alt+1-4</kbd> 布局
         </span>
-        <details className="exhibition-statusbar__corner" ref={menuRef}>
+        <details
+          className="exhibition-statusbar__corner"
+          ref={menuRef}
+          onToggle={(event) => {
+            const open = event.currentTarget.open;
+            onMenuOpenChange?.(open);
+            setConfirmReset(false);
+          }}
+        >
           <summary className="exhibition-statusbar__badge" title="演示设置">
             <span
               aria-hidden="true"
@@ -112,13 +135,39 @@ export function ExhibitionStatusBar({
               </button>
             ))}
             <p className="exhibition-menu__label">演示数据</p>
-            <button
-              className="exhibition-menu__item exhibition-menu__item--danger"
-              onClick={resetAll}
-              type="button"
-            >
-              一键重置初始剧本
-            </button>
+            {confirmReset ? (
+              <div className="exhibition-menu__confirm">
+                <p>确定要重置全部演示进度吗？</p>
+                <div className="exhibition-menu__confirm-actions">
+                  <button
+                    className="exhibition-danger-button exhibition-primary-button--small"
+                    onClick={resetAll}
+                    type="button"
+                  >
+                    确认重置
+                  </button>
+                  <button
+                    className="exhibition-quiet-button"
+                    onClick={() => {
+                      setConfirmReset(false);
+                    }}
+                    type="button"
+                  >
+                    取消
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                className="exhibition-menu__item exhibition-menu__item--danger"
+                onClick={() => {
+                  setConfirmReset(true);
+                }}
+                type="button"
+              >
+                一键重置初始剧本
+              </button>
+            )}
           </div>
         </details>
       </div>

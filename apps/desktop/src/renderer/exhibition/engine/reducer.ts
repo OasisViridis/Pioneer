@@ -1585,7 +1585,7 @@ export function exhibitionDemoReducer(
         sessionId,
         (current) => ({
           ...current,
-          snoozedUntil: clockFor(counter) + 15 * 60 * 1000,
+          snoozedUntil: clockFor(counter) + 60 * 60 * 1000,
           lastActivityLabel: '稍后提醒',
         }),
       );

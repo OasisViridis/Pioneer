@@ -74,6 +74,9 @@ jobs:
       - name: Package smoke
         run: pnpm package:smoke
 
+      - name: Verify exhibition build isolation
+        run: pnpm exhibition:verify
+
       - name: Confirm aggregate quality and S1 acceptance
         # The quality steps above already ran pnpm check's full sequence.
         # Keep this evidence step name stable for S2/S3 receipt consumers.

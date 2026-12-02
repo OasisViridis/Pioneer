@@ -68,6 +68,7 @@ function PaletteDialog({
 }): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
+  const [confirmReset, setConfirmReset] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -221,8 +222,17 @@ function PaletteDialog({
   const safeHighlight = Math.min(highlight, Math.max(filtered.length - 1, 0));
   const current = filtered[safeHighlight];
 
+  const confirmResetAll = (): void => {
+    dispatch({ type: 'RESET_ALL' });
+    onClose();
+  };
+
   const runCommand = (command: PaletteCommand): void => {
     if (command.disabled) return;
+    if (command.id === 'reset-all') {
+      setConfirmReset(true);
+      return;
+    }
     command.run();
     onClose();
   };
@@ -255,6 +265,10 @@ function PaletteDialog({
             );
           } else if (event.key === 'Enter') {
             event.preventDefault();
+            if (confirmReset) {
+              confirmResetAll();
+              return;
+            }
             if (current) runCommand(current);
           }
         }}
@@ -289,6 +303,7 @@ function PaletteDialog({
             onChange={(event) => {
               setQuery(event.currentTarget.value);
               setHighlight(0);
+              setConfirmReset(false);
             }}
             placeholder="搜索会话、布局、工作区或命令…"
             ref={inputRef}
@@ -347,6 +362,31 @@ function PaletteDialog({
             })
           )}
         </div>
+        {confirmReset ? (
+          <div className="exhibition-palette__confirm" role="alert">
+            <span className="exhibition-palette__confirm-text">
+              再次按 Enter 或点击确认重置所有演示数据
+            </span>
+            <div className="exhibition-palette__confirm-actions">
+              <button
+                className="exhibition-danger-button"
+                onClick={confirmResetAll}
+                type="button"
+              >
+                确认重置
+              </button>
+              <button
+                className="exhibition-quiet-button"
+                onClick={() => {
+                  setConfirmReset(false);
+                }}
+                type="button"
+              >
+                返回
+              </button>
+            </div>
+          </div>
+        ) : null}
         <footer className="exhibition-palette__footer">
           <span>
             <kbd className="exhibition-kbd">↑</kbd>

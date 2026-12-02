@@ -37,6 +37,9 @@ import {
  * `pnpm exhibition:portable` must build the portable directory first. Every run
  * uses its own temporary APPDATA so the real `%APPDATA%\Pioneer Exhibition` is
  * never touched.
+ *
+ * 本套件验证打包后的独立展览渲染器与离线演示交互闭环，不作为主进程→preload→
+ * 渲染进程 IPC 证据。
  */
 
 const repositoryRoot = process.cwd();
@@ -251,12 +254,6 @@ const setDemoSpeed = async (page: Page, label: string): Promise<void> => {
   await menu.locator('.exhibition-menu__item', { hasText: label }).click();
 };
 
-const setPetVisible = async (page: Page, visible: boolean): Promise<void> => {
-  const toggle = page.locator('.exhibition-titlebar__pet');
-  const pressed = await toggle.getAttribute('aria-pressed');
-  if (pressed !== String(visible)) await toggle.click();
-};
-
 const collectRendererErrors = (page: Page): string[] => {
   const errors: string[] = [];
   page.on('console', (message) => {
@@ -341,8 +338,9 @@ test('packaged exhibition demo completes the three scripted flows and global int
     expect(pageContent).not.toContain('D:\\Project\\');
 
     // Faster streaming keeps the three scripted flows inside the 120 s budget.
-    // The pet sits over the status-bar menu, so tuck it away first.
-    await setPetVisible(page, false);
+    // The pet stays visible for every status-bar and composer interaction so
+    // this suite proves the demo has no pointer-blocking overlay.
+    await expect(page.locator('.exhibition-pet')).toBeVisible();
     await setDemoSpeed(page, '快速 0.45x');
 
     // Script 1: permission -> stream -> diff -> verify -> deliver.
@@ -442,6 +440,19 @@ test('packaged exhibition demo completes the three scripted flows and global int
     await expect(blocked).toContainText('已拒绝');
     await expect(blocked).toContainText('只读巡检不会执行');
 
+    // Single-column focus layout: the pet stays visible while the composer
+    // send button is used directly.
+    await page.locator('.exb-workbench').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('Alt+1');
+    await expect(page.locator('.exb-modules')).toHaveCount(0);
+    await expect(page.locator('.exhibition-pet')).toBeVisible();
+    const composerInput = page.getByRole('textbox', { name: '输入消息' });
+    await composerInput.fill('现场演示：确认单栏发送按钮可用');
+    await page.getByRole('button', { name: '发送', exact: true }).click();
+    await expect(page.locator('.exb-bubble--user').last()).toContainText(
+      '现场演示：确认单栏发送按钮可用',
+    );
+
     // Global: command palette.
     await page.keyboard.press('Control+k');
     const palette = page.locator('.exhibition-palette');
@@ -449,6 +460,15 @@ test('packaged exhibition demo completes the three scripted flows and global int
     await palette.getByRole('textbox', { name: '搜索命令' }).fill('设置');
     await expect(palette.locator('.exhibition-palette__list')).toContainText(
       '打开设置',
+    );
+    await palette.getByRole('textbox', { name: '搜索命令' }).fill('重置');
+    await palette.getByRole('button', { name: /一键重置演示数据/ }).click();
+    await expect(palette).toContainText(
+      '再次按 Enter 或点击确认重置所有演示数据',
+    );
+    await palette.getByRole('button', { name: '返回' }).click();
+    await expect(palette).not.toContainText(
+      '再次按 Enter 或点击确认重置所有演示数据',
     );
     await page.keyboard.press('Escape');
     await expect(palette).toHaveCount(0);
@@ -464,21 +484,25 @@ test('packaged exhibition demo completes the three scripted flows and global int
     await inbox.getByRole('button', { name: '关闭收件箱' }).click();
     await expect(inbox).toHaveCount(0);
 
-    // Global: pet bubble.
-    await setPetVisible(page, true);
+    // Global: pet bubble stays clickable while the composer is unfocused.
+    await page.locator('.exb-workbench').click({ position: { x: 5, y: 5 } });
     const pet = page.getByRole('button', {
       name: 'Hazel 桌宠，单击说话，双击收起',
     });
+    // The idle breathing animation makes the button permanently unstable for
+    // Playwright's actionability check; honor the reviewed reduced-motion path
+    // instead of bypassing the click with force.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(pet).toBeVisible();
-    await pet.click({ force: true });
+    await pet.click();
     const bubble = page.locator('.exhibition-pet__bubble');
     await expect(bubble).toBeVisible();
     const bubbleText = (await bubble.innerText()).trim();
     expect(bubbleText.length).toBeGreaterThan(0);
     expect(bubbleText).toContain('。');
-    await setPetVisible(page, false);
 
-    // Global: speed switch through the status bar.
+    // Global: speed switch through the status bar while the pet is visible.
+    await expect(page.locator('.exhibition-pet')).toBeVisible();
     await setDemoSpeed(page, '慢速 2.2x');
     const speedMenu = await openSpeedMenu(page);
     await expect(
@@ -486,11 +510,15 @@ test('packaged exhibition demo completes the three scripted flows and global int
     ).toHaveAttribute('aria-pressed', 'true');
     await statusbar.locator('.exhibition-statusbar__badge').click();
 
-    // Global: reset restores the initial state.
+    // Global: reset requires the in-menu second confirmation and restores the
+    // initial state, still with the pet visible.
+    await expect(page.locator('.exhibition-pet')).toBeVisible();
     const resetMenu = await openSpeedMenu(page);
     await resetMenu
       .locator('.exhibition-menu__item', { hasText: '一键重置初始剧本' })
       .click();
+    await expect(resetMenu).toContainText('确定要重置全部演示进度吗？');
+    await resetMenu.getByRole('button', { name: '确认重置' }).click();
     await expect(page.locator('.exhibition-library')).toBeVisible();
     await expect(page.locator('.exhibition-poster')).toHaveCount(4);
     await expect(

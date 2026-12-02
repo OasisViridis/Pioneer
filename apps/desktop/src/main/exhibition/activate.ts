@@ -1,13 +1,19 @@
 import { app } from 'electron';
 import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 
 import { setLaunchProfile } from '../launch-profile';
 import { EXHIBITION_APP_NAME, EXHIBITION_BUILD_MARKER } from './markers';
 import { createExhibitionLaunchProfile } from './profile';
 import { resolveExhibitionUserDataPath } from './seed-data';
 
-const appDataPath = process.env.APPDATA ?? app.getPath('appData');
+const configuredAppData = process.env.APPDATA?.trim();
+const appDataPath =
+  configuredAppData !== undefined &&
+  configuredAppData !== '' &&
+  isAbsolute(configuredAppData)
+    ? configuredAppData
+    : app.getPath('appData');
 const userDataPath = resolveExhibitionUserDataPath(appDataPath);
 const iconCandidate = app.isPackaged
   ? join(process.resourcesPath, 'icon.ico')

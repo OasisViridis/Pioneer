@@ -779,7 +779,7 @@ export const GENERIC_RUNBOOK: DemoRunbook = {
     activeSideModule: 'context',
     splitRatio: 56,
     termDrawerOpen: false,
-    layoutPreset: 'focus',
+    layoutPreset: 'custom',
   },
   steps: [
     {

@@ -120,6 +120,7 @@ export function ExhibitionApp(): React.JSX.Element {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
 
   const latest = useRef<ActiveState>({ state, paletteOpen, inboxOpen });
 
@@ -340,7 +341,11 @@ export function ExhibitionApp(): React.JSX.Element {
         onOpenCommandPalette={openCommandPalette}
       />
       <main className="exhibition-app__main">{renderMain()}</main>
-      <ExhibitionStatusBar state={state} dispatch={dispatch} />
+      <ExhibitionStatusBar
+        state={state}
+        dispatch={dispatch}
+        onMenuOpenChange={setStatusMenuOpen}
+      />
       <ExhibitionCommandPalette
         open={paletteOpen}
         state={state}
@@ -355,7 +360,7 @@ export function ExhibitionApp(): React.JSX.Element {
       />
       <ExhibitionPet
         pet={state.pet}
-        dimmed={composerFocused || paletteOpen || inboxOpen}
+        dimmed={composerFocused || paletteOpen || inboxOpen || statusMenuOpen}
         dispatch={dispatch}
       />
       <ToastStack state={state} dispatch={dispatch} />
