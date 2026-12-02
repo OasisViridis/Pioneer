@@ -1,4 +1,5 @@
 # Figma & Figma Make 设计与协作开发方案
+> **历史（2026-11-29）：** Wonderwall-Pi 时期的协作规划，已归档；当前设计基线是 [Pioneer v5](pioneer-v5/README.md)，生产管线见 [design/README.md](../../design/README.md)。下文只作历史，不决定新界面。
 > 当前同步路线与能力核验见 [#34 · S0 研究交付](../research/design-sync-s0/README.md)（2026-10-25—26）。
 > 下文保留早期协作规划；不代表 Code Connect、变量生成或外部写入已经启用。
 

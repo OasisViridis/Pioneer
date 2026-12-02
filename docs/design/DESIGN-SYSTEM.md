@@ -1,132 +1,217 @@
-# Pioneer · Hazel × Claude Design System v3.2
+# Pioneer · Design System v4.0（Pioneer v5 基线）
 
-> **F9 设计回填（2026-10-02）：** [当前应用稿与交接](figma-make-f9-writeback-2026-10-02.md)已写入原 Figma 文件。旧 v3.2 画板进入 ARCHIVE，组件页新增 F9 分区。原规范与 tokens 不覆盖，F9 补紧凑控件、文字样式与七个源码色值；装饰预算不变，应用开发仍暂停。意图摘要不再是所有任务的必经门，Harness 采用 README 的「脚手架，而不是囚笼」原则。
+> **状态：当前视觉与组件规范（2026-11-29 起）**
+> 来源：[Pioneer v5 设计基线](pioneer-v5/README.md)（Figma Make 源 ZIP SHA-256 `57408ba4bf51fafff3f7d2eb8bd764035d2502bdb1cf2e32b2f08839e3d63d9e`）
+> 功能行为：[PIONEER-V5-PRODUCT-SPEC.md](PIONEER-V5-PRODUCT-SPEC.md)
+> 旧 v3.2 原文：[历史快照](DESIGN-SYSTEM-v3.2.md)
 
-> **F9 冻结补充（2026-10-01）：** 本规范的 Hazel 视觉语言、素材来源和装饰预算保留，不由 Make 或 Apple HIG 替换。旧专注／审阅／交付布局与固定尺寸示例不再决定新会话的信息架构；行为按[冻结稿开发计划](../plans/2026-10-01-pioneer-frozen-prototype-development-plan.md)落实，可在原设计思路内调整排版与呈现。此处仅澄清适用范围，未修改 token／资产或 Figma 画布。
+## 1. 权威与边界
 
-> 2026-10-01 · **当前全局视觉入口**。v3.2 重审资产使用，复用 6 件闲置配饰、补 2 件轻量 SVG，以替换同一空态槽位增加多样性，装饰预算不变。v3 基础与 F1a 历史证据保留；当前增量单独留证。行为仍以 [产品规格](workbench-product-spec.md) 为准，里程碑只看 [ROADMAP](../../themasterplan/ROADMAP.md)。WC1 的 Apple HIG 适配仅补窗口层，不替换本规范。
-
-## 1. 权威与来源
-
-- [Figma 规范](https://www.figma.com/design/EQis9ep9ZQsEenrUVXwlFU/Pioneer?node-id=824-1276)、[组件](https://www.figma.com/design/EQis9ep9ZQsEenrUVXwlFU/Pioneer?node-id=824-1278)、[应用基线](https://www.figma.com/design/EQis9ep9ZQsEenrUVXwlFU/Pioneer?node-id=824-1279)、[素材与来源](https://www.figma.com/design/EQis9ep9ZQsEenrUVXwlFU/Pioneer?node-id=824-1277)。四个 v3 页面是当前参考入口；旧 v2 与 pre-v2 稿件集中到一个 [ARCHIVE 目录](https://www.figma.com/design/EQis9ep9ZQsEenrUVXwlFU/Pioneer?node-id=908-5889)，原变量、状态矩阵与原型保留，不全局覆盖。页面迁移及下一轮 Make 的设计自由度见 [归档交接](figma-archive-make-handoff-2026-10-01.md)；本次归档不修改规范数值，也不恢复应用开发。
-- [tokens.json](hazel-v3/tokens.json) 是机器可读规范；运行时入口是 `apps/desktop/src/renderer/styles/tokens.css`。完整系统与现有组件实现分开：不宣称所有尺寸 token 已被应用消费。
-- 参照 `D:/Project/Resume/Viridis-UI-Kit` 的素材提取、透明 PNG + 可编辑 SVG、语义变量、来源记录、截图验收与打包方法；**不照搬**针织底纹、花束、标本标签和装饰密度。
-- Hazel 来源为用户提供的 12 张图，提取银灰、制服藏蓝、薄荷果冻、樱桃、蝴蝶结和香槟徽章。18 项图片/素材上传现有 Pioneer Figma 已获明确同意；ZIP 不含 12 张原图。原图作者与商业权利未独立核验。
-- v3.1 通过内置 `image_gen` 新生成 6 张透明 PNG；以原有果冻和制服蝴蝶结保持身份与笔触，参考图 10 的纸蝶／樱桃只取局部意象。新增上传仅为这 6 项生成输出，用于用户本次要求的规范与设计稿，不复用旧“18 项”授权范围来覆盖新素材。
-- Claude 来源：[公开页面观察](references/claude-2026-09-28/DESIGN.md)、[客户端观察](references/claude-2026-09-28/DESKTOP.md)、本轮 [公开产品页](https://claude.com/product/cowork)。暖纸面、阅读排版、低噪声操作区是独立转译，不是 Anthropic 私有 token 或官方库。
-- [v2 原文存档](hazel-v3/references/DESIGN-SYSTEM-v2.md) 与旧交付文件只记录历史，不再决定新界面外观。冻结 M1 demos/tests 未改；模型、provider、登录方式、权限与发布配置未改。
+1. **本文件是前端视觉与组件规范。** v5 基线的截图、组件与 token 参考值决定目标外观；功能行为以 [PIONEER-V5-PRODUCT-SPEC.md](PIONEER-V5-PRODUCT-SPEC.md) 为准。
+2. **设计参考不等于生产 token。** 生产唯一输入仍是 [`design/tokens/pioneer.tokens.json`](../../design/tokens/pioneer.tokens.json)，运行时 [`tokens.css`](../../apps/desktop/src/renderer/styles/tokens.css) 由 `pnpm tokens:build` 生成。v5 的 18 色、字体族与圆角尚未进入生产链路；迁移需单独提案、对比度检查与视觉基线更新。
+3. **与 v3.2/F9 冲突时以 v5 为准**，但 Hazel 的身份（暖纸面、银灰、藏蓝、薄荷、果冻标记）与装饰克制原则保留。v3.2 的布局、组件尺寸与“应用开发暂停”时态只作历史。
+4. **不伪造真实能力。** 设计稿中的模拟执行器、模拟 Git、模拟终端、模拟验收/交付、模拟桌面与托盘不得写成已实现；实现必须使用真实数据或明确空态/禁用态。
 
 ## 2. 设计原则
 
-1. **任务是主角。** 唯一全局行：工作区库｜具体会话 Tabs｜新会话｜全部会话｜设置。会话使用一套可组合的停靠布局，不提供专注／审阅／交付分页或模式按钮。旧三模式仅保留为迁移历史。
-2. **Hazel 是陪伴，不是壁纸。** 20px 单色果冻标记常驻；88px 插画只在进入与无消息的欢迎态。已有消息时移除；权限、错误、未知结果不卖萌。
-3. **Claude 给阅读秩序，Hazel 给身份。** 暖白与留白承载内容，银灰与藏蓝建立识别。不能用果冻或徽章暗示已执行。
-4. **先说明事实。** 当前运行器未连接；保存到会话不等于发送给模型。不伪造 Agent 回复、Diff、授权或产物。
-5. **保留继承行为。** 换皮不修改目录只读、会话持久化、关闭确认、焦点返回、布局保存与权限合同。
+- **任务是主角。** 对话、输入、结果入口是第一层；面板是展开的上下文。
+- **安静。** 暖白纸面、细边界、少阴影；默认不打扰，结果不抢焦点。
+- **身份靠 Hazel，秩序靠排版。** 20px 果冻标记常驻；角色插画只在允许的空态；银灰/藏蓝建立结构，薄荷只做少量成功识别。
+- **状态说人话。** 现在发生什么、影响什么、下一步做什么；状态有文字，不只靠颜色。
+- **装饰不表达状态。** 插画与桌宠不表示权限、运行、成功、失败或验收。
+- **可恢复。** 保存、备份、失败提示、重置确认与关闭屏障必须可见。
 
-## 3. 色彩与变量
+> **原型默认的例外**：v5 原型 `newSession` 的 `permMode` 默认为 `auto`，用于让种子任务直接推进；这是模拟加速，不是生产安全默认。真实实现必须从无默认授权 / 写入前询问开始。
 
-| 角色                       | 色值                              | 规则                               |
-| -------------------------- | --------------------------------- | ---------------------------------- |
-| 画布 / 表面 / 弱表面       | `#F6F5F1` / `#FDFCFA` / `#EEEDEA` | 温暖但不过黄，不加纹理             |
-| 正文 / 次文                | `#2C3547` / `#64696F`             | 风险与原因不靠淡化隐藏             |
-| 主操作 / 悬停 / 反白       | `#333C50` / `#212A3B` / `#F9F9F9` | 当前主操作才强调，全局导航中性     |
-| 装饰分隔 / 控件边界        | `#D9D7D2` / `#858D92`             | 输入用功能灰；银灰不作唯一功能边界 |
-| 薄荷 / 成功字              | `#DCE9DF` / `#35644B`             | 有文字的真实成功                   |
-| 提示底 / 香槟配饰          | `#EDE4D6` / `#C6AF94`             | 香槟不做正文或反复镶边             |
-| 错误底 / 错误字 / 危险操作 | `#EBDADA` / `#934342` / `#B25352` | 失败与未知分开；说明对象与后果     |
-| 工作区身份                 | `#DDE2E9` / `#DCEADF`             | 小识别块，配名称                   |
-| 樱桃莓红                   | `#944B59`                         | 配饰，不替代危险色或状态           |
+## 3. 色彩
 
-三层、仅 Light，共 **86 变量**：37 primitives（21 色 + 16 数值）、25 semantic colors、24 geometry。49 个语义值全部 alias；明确 scope 与 WEB 语法。旧变量不删、不改值。
+v5 的 `@theme` 色板（设计参考值）：
 
-正文色对要求至少 4.5:1，关键控件边界至少 3:1，依据 [WCAG 文本对比度](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) 与 [非文本对比度](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)。计算见 [本地 QA](hazel-v3/qa/local-validation.json)，逐项映射见 [token QA](hazel-v3/qa/figma-token-verification.json)。不等于整应用无障碍认证。
+| Token | 值 | 用途 |
+| --- | --- | --- |
+| canvas | `#F6F5F1` | 应用底色、面板头 |
+| paper | `#FDFCFA` | 卡片、输入框、面板 |
+| muted | `#EEEDEA` | 选中态、次级底色 |
+| ink | `#2C3547` | 主文字 |
+| ink-2 | `#64696F` | 次级文字 |
+| navy | `#333C50` | 主按钮、运行态、当前标签 |
+| navy-deep | `#252C3B` | 主按钮 hover、toast 背景 |
+| silver | `#D9D7D2` | 边框、分割 |
+| silver-2 | `#E7E5E0` | 浅边框 |
+| control | `#858D92` | 图标/占位/控制边界 |
+| mint | `#DCE9DF` | 成功浅底 |
+| mint-2 | `#C6DCCB` | 成功 hover/选中 |
+| mint-ink | `#2F5E45` | 成功文字 |
+| gold | `#C6AF94` | 警告/授权点缀 |
+| gold-soft | `#F1E9DE` | 警告浅底 |
+| berry | `#944B59` | 危险/失败（v5 当前用法） |
+| rose | `#EBDADA` | 危险浅底 |
+| desk | `#C9CBC8` | 演示桌面背景 |
 
-## 4. 字体与应用密度
+补充语义：
 
-- 11 样式。欢迎、工作区与设置主标题：Noto Serif SC Medium 28/40；普通中文 UI：Noto Sans SC；英文代码：JetBrains Mono；中文路径保留 Sans 回退。
-- 字级：24/32 大标题、20/28 面板标题、16/24 卡片标题、15/24 阅读、14/22 正文、14/20 操作、12/18 元数据、14/22 与 12/20 等宽。
-- 运行时 UI：Inter → Noto Sans SC → Microsoft YaHei → system；展示标题：Noto Serif SC → Songti SC → SimSun → Georgia。未打包或下载 Noto，Windows 本地回退与 Figma 字形可能不同，不声称像素完全一致。
-- 间距 0/4/8/12/16/24/32/48/64；按钮圆角 8、面板 12、组合输入 16；常规控件可见高 36，命中区至少 32，两行身份 Tab 48。普通工作面无阴影；浮层才使用单层弱阴影。
-- 工作区卡：64×64 身份块 + 16px 标题，去掉大封面、反复英文眉题与金色顶线；名称、描述、技术和本机会话信息保留。
-- 对话阅读／输入列上限 840px。长路径换行，不挤走操作。Figma Composer 是状态合同样例，仍比运行时输入区更高；设计稿不是精确应用截图。
+- 危险字 `#934342`、危险操作 `#B25352`、提示底 `#EDE4D6` 是设计系统既有语义；v5 原型用 `berry/rose` 表达错误。**生产迁移时必须决定 berry 是否取代既有 danger 语义**；在此之前不要直接替换生产 token。
+- 焦点环：`0 0 0 2px #FDFCFA, 0 0 0 4px #333C50`（paper + navy 双层），覆盖按钮、标签、输入、菜单。
+- 对比度（设计值）：ink/paper 12.0:1；ink-2/paper 5.4:1；paper/navy 10.76:1；mint-ink/mint 5.97:1；berry/rose 4.57:1；gold-ink/gold-soft 4.94:1；control/paper 3.29:1（只用于图标/边界，不作小字正文）；silver/canvas 1.32:1（只作装饰分隔）。
 
-## 5. 装饰预算
+## 4. 字体与排版
 
-| 场景                       | 允许                                        | 不允许                           |
-| -------------------------- | ------------------------------------------- | -------------------------------- |
-| 全局导航                   | 20px 单色 jelly mark + 可读功能名           | 角色头像替代功能名               |
-| 进入／新会话空态           | 最多 1 张；88/64px 槽位，可用 48px 配饰替换 | 叠图、立绘侧栏、水印、花纹输入框 |
-| 窄面板                     | 完全隐藏装饰，文字优先                      | 为图片把标题挤成窄条             |
-| 关于／素材索引             | 48px 配饰之一；应用未新增关于页             | 配饰同时堆进任务区域             |
-| 活跃会话、权限、错误、验收 | 0 张角色插画，清楚的文字                    | 表情包表示批准、运行或完成       |
+| 角色 | v5 字体栈 | 说明 |
+| --- | --- | --- |
+| UI Sans | `Pioneer Sans`, `Noto Sans SC:Regular`, `Microsoft YaHei UI`, `system-ui`, sans-serif | 中文界面、正文、按钮、标签 |
+| Display Serif | `Pioneer Serif`, `Noto Serif SC:Medium`, `SimSun`, serif | 欢迎/工作区/设置大标题；不用于按钮、权限、日志、长对话 |
+| Mono | `Pioneer Mono`, `JetBrains Mono:Regular`, `Consolas`, monospace | 代码、命令、日志、路径 |
 
-文字安全距至少 24px。会话容器不大于 380px 时隐藏装饰；窗口不大于 900px 时伴随图 64px（含工作区引导），配饰仍为 48px，不放大。禁止纹理工作底、自动庆祝、反复金线与整屏星光。
+- v5 原型从 Figma 远程加载字体；**生产 Electron 必须离线打包**，不能依赖运行时下载。当前生产只打包 Noto Sans/Serif，Inter 依赖系统；迁移时需补 JetBrains Mono 或明确回退。
+- 主要层级：10–10.5 徽标/键帽；11–12.5 元信息；12–13.5 面板/控件；13–14.5 正文；14.5–15 对话/composer；15–16 对话框标题；17 项目详情标题；24–28 空态标题（serif）。
+- 阅读：agent 文本 15/26；composer 14.5/22；代码 11.5–12.5 mono；对话阅读列上限 720px，消息最大 62ch。
+- 长路径换行，不挤走操作；不用 12px 辅助信息独自承载审批范围、风险或错误原因。
 
-### 5.1 绿冻家族与配饰扩展 · v3.1 历史交付
+## 5. 几何、密度与控件
 
-**身份不变。** 两只圆兔耳、扇边薄荷果冻、藏蓝眼睛、小微笑、奶油与单颗樱桃。柔和水粉笔触、低饱和色、少量高光。姿态只匹配空态语境，不根据任务状态、联网状态或模型事件切换。
+| 项 | v5 参考值 | 备注 |
+| --- | --- | --- |
+| 圆角 | Kbd 4；按钮 sm 6；按钮/卡片 8；面板组 9；卡片/窗口 12；海报/Modal/Composer 16；状态胶囊 full | 6/9 是 off-scale；生产迁移需决定是否收敛到 8/12/16 |
+| 控件高 | Status 24；按钮 sm 28；Tab 32/36；按钮 md 36；Composer 48 | sm 28 低于 32px 命中区建议；实现需补命中区或说明 |
+| 间距 | 0/4/8/12/16/24/32/48/64 | 组件中另有 2/6/14/20/28 的 off-scale 用法 |
+| 阅读宽 | 对话 720px；正文 62ch | 长文本不铺满窗口 |
+| 窗口样本 | wide 1320×820；narrow 720×800；short 1120×540；设计画布 1280×720 / 1440×720 | 设计样例，不是实现断点 |
+| 响应式 | narrow < 900；short < 620；workbench compact < 860；sheet full < 520；行侧最小 200px；列侧最小 110px | 见产品规格 §16 |
 
-| 新文件                    | 设计稿用法                                             | 禁止含义                   |
-| ------------------------- | ------------------------------------------------------ | -------------------------- |
-| `greendou-organizing.png` | L00 添加工作区空态，88px                               | 已整理／已修改文件         |
-| `greendou-listening.png`  | W01 专注新会话，88px；R02 中屏，64px                   | 已连接、语音聆听或模型在线 |
-| `greendou-reading.png`    | W02 审阅尚无内容的会话欢迎区，88px；不进入审阅结果面板 | AI 正在读文件或已验收      |
-| `cherry-bookmark.png`     | 来源／关于类布局样例之一，48px                         | 收藏按钮、书签状态         |
-| `paper-butterfly.png`     | 来源／关于类布局样例之一，48px                         | 发送、联网或成功           |
-| `jelly-ribbon-charm.png`  | 来源／关于类布局样例之一，48px                         | 已验证或已批准             |
+## 6. 图标与基础组件
 
-原有 `jelly-companion.png` 仍保留用于未指定新姿态的欢迎场景。10/1 F1a 已接入整理／专注／审阅欢迎姿态；仅按空态布局选图，保存失败或已有消息时不渲染。新增姿态在 Figma 中为 `Greendou Companion` 的 3×2 变体（88／64）；配饰为 `Hazel Accessory` 的 3 个 48px 变体。PNG 内部像素不可矢量编辑；尺寸、布局、实例和界面文字可编辑。配饰样例在素材页，不新增产品页面、功能或交互。
+### 6.1 Icon
 
-一屏最多一张指实际应用视图；素材目录允许并列比较。禁止将整张素材板导入应用。全部插画不可点击；工程落地时使用空 alt 与 `aria-hidden`。已有消息后移除，不让表情替代解释文字。
+- 16×16 SVG，`stroke=currentColor`，`strokeWidth=1.4`，圆角端点，`aria-hidden`。
+- 43 个 key：`plus/x/search/send/stop/grid/chat/panel/file/diff/box/bolt/layers/check/shield/wifi/alert/undo/keyboard/eye/eyeoff/chevron/down/pin/book/info/refresh/clock/sparkle/dots/edit/folder/trash/gear/lock/flask/bell/branch/copy/at/slash/clip/terminal`。
+- 图标必须有可读文本或 aria-label；不得只用图标表达权限、失败或完成。
 
-入口：[素材与布局样例](https://www.figma.com/design/EQis9ep9ZQsEenrUVXwlFU/Pioneer?node-id=856-1296)、[扩展使用规范](https://www.figma.com/design/EQis9ep9ZQsEenrUVXwlFU/Pioneer?node-id=857-1480)、[机器可读素材合同](hazel-v3/expansion/assets.json)、[精确生成提示集](hazel-v3/expansion/prompts.json)。
+### 6.2 基础组件
 
-### 5.2 单槽主题与资产重审 · v3.2
+| 组件 | 规范 |
+| --- | --- |
+| Button | `primary` navy/paper；`quiet` 透明；`outline` 银边；`danger` berry 边/字；`mint` 薄荷；`sm` h-7/12px/rounded-md；`md` h-9/14px/rounded-lg；disabled opacity-40 + pointer-events-none；焦点环 |
+| Status | 6 tone：neutral/run/ok/warn/bad/local；h-6、px-2、12px、rounded-full；圆点 + 文字；pulse 只表示进行中 |
+| Seg | 分段选择；value 可为 undefined；选项可标 bad；h-7 |
+| Modal | 440px 默认；标题 + 关闭；Escape/遮罩关闭；最大高度内滚动 |
+| Kbd | 10.5px mono、银边、paper 底 |
+| ProtoTag | “原型 · 模拟”虚线标签；所有模拟数据/界面必须可识别 |
+| QuietSlot | 装饰槽；12 主题；companion 64/88、motif 48；按 seed 稳定；aria-hidden、不可点击 |
+| Mark | 20px 果冻标记；空 alt |
+| Toast | navy 底、paper 字；最多 3 条；6s；撤销/前往 |
+| Modal/Drawer | 覆盖层不改变会话/布局；关闭返回触发点 |
 
-素材输出共 **14 项（8 PNG / 6 SVG）**；应用直接引用 **12 项**，其中 11 种会话空态主题 + 1 种工作区引导。目录数、源码引用数与实际显示分别核对，不把内联品牌标记算成 `jelly-mark.svg` 的使用。
+### 6.3 业务组件
 
-| 布局       | 可替换主题                                    |
-| ---------- | --------------------------------------------- |
-| 工作区引导 | 整理绿冻                                      |
-| 专注欢迎   | 陪伴绿冻 / 纸蝶 / 果冻挂件 / 新增薄荷线稿绿冻 |
-| 审阅欢迎   | 阅读绿冻 / 樱桃书签 / 新增银灰折纸            |
-| 交付欢迎   | 原欢迎绿冻 / 制服蝴蝶结 / 线稿蝴蝶结 / 樱桃对 |
+- **TitleBar**：窗口灯、工作区标签、会话标签、溢出、收件箱、命令、桌宠、设置、设计说明。
+- **SessionTab**：工作区首字母/tint、标题、状态点、运行进度、关闭；双击重命名、拖动排序、中键关闭、悬停预览。
+- **PanelTab/GroupView**：面板标签组；active 指示线；关闭；拖动；右键/Shift+F10 菜单；方向键循环。
+- **Workbench/Splitter**：递归分栏；ratio 0.18–0.82；分割条 role=separator；键盘/双击等分。
+- **Composer**：计划条、附件、上下文 chips、slash/@ 菜单、权限/环境/模型、发送/停止。
+- **RunCard**：步骤时间线、失败日志、停止/断连/核对/继续；不伪造完成。
+- **PermissionCard**：对象/步骤/范围；允许一次/本会话/始终/拒绝；Y/S/A/N；允许一次不写 allowed。
+- **ChangesPane**：只读 Diff；版本、文件 tab、hunk；无接受/应用按钮。
+- **DeliverPane**：阶段条、验收项、证据、人工确认、交付、产物；应用≠验收≠交付。
+- **ContextPane/CapsPane/LogPane/PreviewPane/TerminalPane**：见产品规格 §11。
+- **Library/Poster/AddWorkspaceModal**：见产品规格 §5。
 
-只替换原欢迎槽，不额外堆图。按不可变会话 ID 的最后一个 UTF-16 单元与布局池确定主题；同会话、同布局稳定，草稿编辑或重启不换图。无随机、轮播、任务状态或活动事件联动。只有无消息且无保存错误的欢迎态允许显示，所有布局首条消息后移除；不可点击，空 alt、`aria-hidden`。
+## 7. 窗口、布局与响应式
 
-两件新 SVG 为原创原生路径演绎，不追踪原图、不声称官方资产；Figma 内保持可编辑形状并复用现有色彩变量。认证感强的 `compass-seal.svg` 与近重复品牌源 `jelly-mark.svg` 留作来源素材，不进入欢迎主题。
+- 窗口外层是内容容器；演示模式才模拟 Windows 桌面、阴影与任务栏。产品视图默认无测试浮层。
+- 标题栏 h-11；状态栏 h-7；任务栏仅演示 h-11；面板组 m-[3px]、rounded-[9px]、1px 内阴影；窗口 rounded-[12px]。
+- 窄窗不是“压缩成两列”：工作台进入 Compact sheet；对话保持完整；sheet 覆盖而非重排布局树。
+- 关闭最后一个面板被禁止；关闭标签不删除会话；关闭窗口/退出是不同动作。
+- Windows 真实窗口：v5 设计为 macOS 式三点外观；当前 Electron 使用原生标题栏，`WindowChrome` 未接线。真实行为（最大化/全屏/托盘/多屏/DPI）由 #27 验收，不能从设计稿推断。
 
-[主题槽位与比较](https://www.figma.com/design/EQis9ep9ZQsEenrUVXwlFU/Pioneer?node-id=880-313)、[主题合同](hazel-v3/decoration-policy.json)及[本轮资产审阅](hazel-v3/qa/decoration-review-2026-10-01.json)是当前 v3.2 入口；5.1 的固定姿态与配饰仅样例限制属于历史切片，不覆盖本节。没有增加产品页、功能或任务能力。
+## 8. 装饰与素材
 
-## 6. 组件与交互合同
+### 8.1 预算
 
-Figma **14 主家族 / 78 变体**，内部 Close 另 3，共 81。Button、Field、Status、Session Tab、Local Tab、Workspace Poster、Panel Header、Session Row、Context Row、Artifact Card、Permission Card、Run Status、Validation、Composer 迁移到 v3。原生关联可编辑；未发布团队库或配置 Code Connect。
+| 场景 | 允许 | 不允许 |
+| --- | --- | --- |
+| 全局导航 | 20px 单色果冻标记 + 可读功能名 | 角色头像替代功能名 |
+| 进入/新会话空态 | 最多 1 张；88/64px 插画或 48px 配饰 | 叠图、立绘侧栏、水印、花纹输入框 |
+| 活跃会话/权限/错误/验收/交付 | 0 张角色插画；清楚文字 | 表情包表示批准、运行或完成 |
+| 窄面板（≤380px） | 隐藏装饰，文字优先 | 为图片挤窄标题 |
+| 关于/素材索引 | 48px 配饰之一 | 同时堆进任务区域 |
 
-v3.1 的 **2 装饰家族 / 9 变体**保留；v3.2 另加 **1 单槽主题家族 / 24 变体**（12 主题 × 88/64 槽位），复用旧素材与母组件，不计入功能组件统计。色彩、变量、字体与业务组件没有重建。
+一屏最多一张；文字安全距至少 24px；装饰不可点击、不进焦点、空 alt + aria-hidden；主题按不可变会话/页面 ID 稳定，不随状态/草稿/重启切换。
 
-- 关闭 Tab 不删除会话、不停止任务；面板、拖拽与布局操作不授权运行。
-- 保存中、保存失败、未发送、未连接、未知结果分开表达。禁用状态仍可读，原因用文字解释。
-- 键盘、重命名、独立草稿与持久化沿用已有合同。
-- 640px 审阅临时收纳工具面板，显示“展开面板”，不改写保存布局；900px 工具栏可换行；1440px 增加空间，不增加装饰。
-- Windows 200% DPI、强制颜色、读屏与原生目录选择器须独立人工验收，未被本轮自动化或 Figma 小画板替代。
+### 8.2 v5 的 12 主题
 
-## 7. 交付与证据
+`greendou-organizing`（整理）、`greendou-listening`（陪伴）、`greendou-reading`（阅读）、`jelly-companion`（原版）、`paper-butterfly`（纸蝶）、`cherry-bookmark`（樱桃书签）、`jelly-ribbon-charm`（果冻挂饰）、`uniform-ribbon`（制服蝴蝶结）、`ribbon-outline`（蝴蝶结线稿）、`cherry-pair`（樱桃小枝）、`silver-paper-fold`（银灰折页）、`jelly-outline`（果冻线描）。
 
-| 层级          | 交付                                                                                                                  | 边界                                                                          |
-| ------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 可编辑设计    | 4 活动页面、86 变量、11 样式、81 功能／内部变体 + 9 原装饰 + 24 主题槽位变体、7 关键屏                                | 静态设计，不是运行器或连续原型执行证明                                        |
-| 素材          | 8 透明生成 PNG + 6 原生 SVG；12 参考图与取舍                                                                          | 独立演绎，不声称官方资产或商业授权                                            |
-| 应用实现      | 色彩、字体回退、导航标记、欢迎图、紧凑卡片、输入边界                                                                  | 不新增后端能力，不改业务权限                                                  |
-| 真实门禁      | 2026-09-30 `pnpm check`：124 Contract、210 Prototype、18 Electron E2E、最终 package smoke                             | 原有工程证据，不证明 v3.1 新姿态已接入运行时；Prototype 是模拟证据            |
-| F1a 新门禁    | 2026-10-01 `pnpm check` exit0：124 Contract、210 Prototype、19 Electron E2E、最终 package；114 项工程输入哈希保持不变 | 只证明该候选与指定空态增量；不关闭 WC1、Windows 人工门或 M2/M3                |
-| F1c v3.2 门禁 | 2026-10-01 `pnpm check` exit0：124 Contract、210 Prototype、20 Electron E2E + 最终 package；123 项输入哈希不变        | 证明同槽主题、离线资源、重启稳定及紧凑预算；不替代 Windows 人工门或运行器证明 |
-| 视觉回归      | 640/900/1440 工作区、专注、审阅；已有消息无装饰；设置；离线图片加载                                                   | 真实 Electron + DOM 尺寸，不是 Windows DPI 验收                               |
+- v5 把 12 项放在同一池，按字符串哈希选主题；`first-use` 实际命中 `charm`，`welcome-organizing` 命中 `jelly`，**不是** `organizing`。这与 v5 命名暗示的 onboarding 不一致。
+- 当前生产资产策略（[`design/sync/asset-policy.json`](../../design/sync/asset-policy.json)）是 11 个会话主题 + `organizing` dormant；与 v5 的 12 平铺池冲突。迁移需显式决策并更新 schema/测试。
+- 6 个 SVG 与 Hazel v3.2 的哈希不同：`cherry-pair`、`compass-seal`、`jelly-mark`、`jelly-outline`、`ribbon-outline`、`silver-paper-fold`。不要直接覆盖生产资产；先审阅、登记哈希。
+- `jelly-mark.svg` 与 `compass-seal.svg` 在 v5 中用于 Mark/关于页；生产策略目前把它们列为设计专用。若要运行时使用，需更新策略与测试。
+- 桌宠参考图 `hazel-jelly.png` 的来源/分发状态沿用 [Hazel 来源记录](hazel-v3/provenance.json)；不得因 v5 可见就推导新的分发许可。
 
-入口：[交付 README](hazel-v3/README.md)、[工程门禁](hazel-v3/qa/engineering-final.json)、[Figma QA](hazel-v3/qa/figma-final-audit.json)。真实运行截图在 `hazel-v3/qa/`，完整最终日志保留。
+## 9. 动效
 
-v3.1 的独立证据：[扩展验收](hazel-v3/qa/expansion-completion.json)、[当时 Figma 结构验收](hazel-v3/qa/expansion-figma-audit.json)、[64／88／48px 比较](hazel-v3/qa/expansion-small-size.png)。`expansion-figma-*.png` 是 Figma 渲染，不是 Electron 截图。6 项生成输出已存于本地素材包；透明通道、源哈希、ZIP 内容及四张更新空态的实例／图像填充均独立检查。
+| 类 | 时长/曲线 | 用途 |
+| --- | --- | --- |
+| pulse | 1.6s ease-in-out infinite | 运行点、状态胶囊、流式光标 |
+| rise | 0.28s cubic-bezier(.2,.7,.2,1) | Toast、菜单、覆盖层、授权卡、命令面板 |
+| squish | 0.5s ease | 桌宠回弹 |
+| bob | 3.2s ease-in-out infinite | 桌宠待机 |
+| reveal | 1s ease | 用户请求显示面板时闪烁一次 |
+| sheet | 0.18s ease-out | 窄窗 sheet |
+| shimmer | 1.4s ease-out 1 | 新生成标题微光 |
 
-[F1a 运行时接入记录](hazel-v3/qa/runtime-integration-2026-10-01.json)另记该候选身份、red→green、完整门禁、只读独立审阅与实际 Electron 截图。旧静态扩展记录保留原来的 `runtimeIntegrated: false`，不倒填；v3.2 当前事实由[本轮资产审阅](hazel-v3/qa/decoration-review-2026-10-01.json)单独记录。素材验证器只证明源文件接入与字节一致性，不代替 Electron 行为测试。
+- `prefers-reduced-motion` 与设置“减少”都禁用装饰动画；不自动庆祝；不用动画暗示成功。
+- 窗口尺寸过渡 300ms；标签进度 700ms；不做无限背景动画。
 
-继承 E2E 的两个过期前提已修正：默认布局没有待保存更改；首条消息会自动成为会话标题。只修测试操作和选择器，未为通过测试改变产品行为。其他后端与未提交修改保留；未提交、推送、合并或发布。
+## 10. 无障碍
+
+- 目标 WCAG 2.2 AA，但不是符合性声明。
+- Tabs、Dialog、Splitter 按 WAI-ARIA 模式；焦点可见；关闭后焦点回到触发点；无键盘陷阱。
+- 正文字色 ≥4.5:1；大字 ≥3:1；关键非文本边界/焦点 ≥3:1；状态不只靠颜色。
+- `role=alert` 用于错误；`aria-live=polite` 用于 toast/计划/工具流；不逐 token 播报。
+- 命中区：默认 ≥32×32；sm 28px 控件需补命中区或说明。
+- Windows 200% DPI、高对比、读屏、输入法、多屏与原生选择器需人工验收。
+
+## 11. 文案
+
+- 中文界面；技术标识（Session/Run/Grant/Diff/Provider）保留英文并遵循 [GLOSSARY](../../GLOSSARY.md)。
+- 状态结构：状态 → 影响 → 下一步。例：“连接中断。第 3 步结果未知——可能已完成，也可能没有。重新连接后先核对。”
+- 按钮用动词 + 对象：“允许一次”“本会话允许”“重新连接并核对”“交付 v2”。
+- 不卖萌、不夸张、不写“出错了”；不把模拟写成真实，不把预览写成验收。
+
+## 12. 与生产 token 的差异（迁移清单）
+
+| 项 | v5 设计 | 当前生产 | 迁移状态 |
+| --- | --- | --- | --- |
+| canvas | `#F6F5F1` | `#F1F2EE` | 未迁移；需决定 |
+| surface/paper | `#FDFCFA` | `#F9FAF7` | 未迁移 |
+| line/silver | `#D9D7D2` | `#D3D3D3` | 未迁移 |
+| mint | `#DCE9DF` | `#D7E3DA` | 未迁移 |
+| mint-ink | `#2F5E45` | `#35644B` | 未迁移 |
+| focus | navy `#333C50` | Apple blue `#0071E3` | 未迁移；影响全局焦点 |
+| navy-deep | `#252C3B` | 无 | 未迁移 |
+| silver-2/mint-2/gold-soft/desk | v5 值 | 无 | 未迁移 |
+| 字体 | Noto 优先 + JetBrains Mono | Inter 优先 + Noto Sans/Serif | 未迁移；需离线字体 |
+| 圆角 | 4/6/8/9/12/16 | 8/12/16 | 未迁移；需收敛 |
+
+**规则：**
+
+- `design/tokens/pioneer.tokens.json` 仍是唯一生产输入；不得手改 `tokens.css`。
+- 迁移必须同时更新 token diff、对比度断言、视觉基线与消费者检查；未完成前，生产仍按当前 token 渲染。
+- 本文件的 v5 色值是设计参考，不是生产事实；代码注释与文档不得写成“已应用”。
+
+## 13. 交付与证据
+
+| 层级 | 交付 | 边界 |
+| --- | --- | --- |
+| 设计基线 | v5 ZIP、manifest、屏幕地图、功能规格、组件/ token 参考 | 不是运行证据 |
+| 生产 token | `design/tokens/pioneer.tokens.json` + 生成 `tokens.css` | 仍为 F9/S1 值；v5 迁移未开始 |
+| 组件映射 | `design/sync/component-mappings.json`（F9 三组件 + PermissionCard） | 不代表 v5 组件已映射 |
+| 视觉回归 | 真实 Electron 1440/900/640 基线 | 不代表 v5 全屏状态已覆盖 |
+| 真实门禁 | `pnpm check` / `pnpm test:visual` / `pnpm acceptance:packaged` | 各层证据不可混用 |
+
+## 14. 历史与维护
+
+- v3.2 原文：[DESIGN-SYSTEM-v3.2.md](DESIGN-SYSTEM-v3.2.md)。
+- F9 设计回填：[figma-make-f9-writeback-2026-10-02.md](figma-make-f9-writeback-2026-10-02.md)（历史参考，不再是当前入口）。
+- Hazel v3 资产/来源：[hazel-v3/README.md](hazel-v3/README.md)。
+- 维护：更新 v5 基线时先改 [pioneer-v5/README.md](pioneer-v5/README.md) 与 manifest，再改本文件；单个实现 PR 只更新实现矩阵，不宣称设计已全量落地。

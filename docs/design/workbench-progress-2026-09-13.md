@@ -1,5 +1,7 @@
 # Workbench progress — 2026-09-13
 
+> **历史（2026-11-29）：** Workbench 时期的进度记录，已过时；当前设计与功能基线见 [Pioneer v5](pioneer-v5/README.md) 与 [v5 功能设计规格](PIONEER-V5-PRODUCT-SPEC.md)。以下证据保留，不删除、不覆盖。
+
 > 2026-10-01 归档迁移：下文保留原日期的设计与验收口径；页面级导航已转向 ARCHIVE 对应分区，P12 的 `page-id` 改为 `257-725`，不新增实点或运行时结论。迁移表与当前入口见 [设计归档与 Make 交接](figma-archive-make-handoff-2026-10-01.md)。
 
 Status: IN PROGRESS. Figma design only, not application implementation.

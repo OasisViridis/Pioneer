@@ -1,4 +1,5 @@
 # 竞品前端设计语言深度解构与融合 (Competitor Design Synthesis)
+> **历史（2026-11-29）：** 这是 Wonderwall-Pi 时期的竞品综合记录，已归档；当前设计基线是 [Pioneer v5](pioneer-v5/README.md)。下文只作历史，不决定新界面。
 > **对标产品**：Claude Code Desktop · Codex (OpenAI) · Opencode · Zcode
 > **融合目标**：为 **Wonderwall-Pi Agent** 提炼兼具「终端极客骨架」与「Apple 极简克制」的全新数字人/任务助理设计范式。
 

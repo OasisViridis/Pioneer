@@ -1,4 +1,4 @@
-import { BrowserWindow } from 'electron';
+import { app, BrowserWindow } from 'electron';
 import { secureMainWindow } from './security';
 
 export interface MainWindowOptions {
@@ -6,12 +6,27 @@ export interface MainWindowOptions {
   preloadPath: string;
 }
 
+/**
+ * Real E2E drives a real Electron window, but a local gate run must not
+ * interrupt the desktop: fully transparent and never activated, yet still a
+ * real visible window whose frames Playwright can screenshot. The window stays
+ * at a normal position because moving it off-screen corrupts the frame math of
+ * setContentSize on Windows, which the narrow-window specs depend on. Set
+ * PIONEER_E2E_SHOW_WINDOW=1 to watch the run on screen instead.
+ */
+const usesBackgroundE2EWindow = (): boolean =>
+  !app.isPackaged &&
+  process.env.PIONEER_E2E === '1' &&
+  process.env.PIONEER_E2E_SHOW_WINDOW !== '1';
+
 export const createMainWindow = ({
   entryUrl,
   preloadPath,
 }: MainWindowOptions): BrowserWindow => {
+  const background = usesBackgroundE2EWindow();
   const mainWindow = new BrowserWindow({
     height: 800,
+    ...(background ? { focusable: false, opacity: 0, skipTaskbar: true } : {}),
     show: false,
     webPreferences: {
       contextIsolation: true,
@@ -24,6 +39,10 @@ export const createMainWindow = ({
 
   secureMainWindow(mainWindow, entryUrl);
   mainWindow.once('ready-to-show', () => {
+    if (background) {
+      mainWindow.showInactive();
+      return;
+    }
     mainWindow.show();
   });
 

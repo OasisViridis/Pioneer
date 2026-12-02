@@ -2,6 +2,16 @@
 
 #39 已合入 token 管线；本次基于 main `d11dede` 补齐三组件轻量映射与资产校验。完整处理八个变体，有意保留的差异与验收方式见 [映射验收](sync/mapping-acceptance.md)。
 
+## 当前设计基线
+
+本目录是**生产 token 与组件映射管线**，不是当前界面规范。自 2026-11-29 起，设计基线是 [docs/design/pioneer-v5](../docs/design/pioneer-v5/README.md)，功能规格见 [PIONEER-V5-PRODUCT-SPEC.md](../docs/design/PIONEER-V5-PRODUCT-SPEC.md)，视觉规范见 [DESIGN-SYSTEM.md](../docs/design/DESIGN-SYSTEM.md)。
+
+- 生产 token/组件映射仍是 **F9 / S1 状态**：`pioneer.tokens.json` 与 `sync/*.json` 没有迁移到 v5。
+- v5 的 18 色、字体族与 12 主题是设计参考；迁移由 [#100](https://github.com/OasisViridis/Pioneer/issues/100) 跟踪，需对比度/视觉基线更新与人类审批，不能在文档对齐中顺手改生产值。
+- 不要因为 v5 截图而手改本目录的 token、映射或校验规则；管线规则保持原样。
+
+**待决策（onboarding / asset-policy 冲突）**：v5 基线把引导槽位纳入 12 个平铺主题；当前 [asset-policy.json](sync/asset-policy.json) 仍是 **11 个会话主题 + 1 个 dormant 引导**（`greendou-organizing.png` 保留但 App 无 onboarding 位置）。两者描述的不是同一状态，迁移前需 [#100](https://github.com/OasisViridis/Pioneer/issues/100) 决定是否恢复 onboarding 槽位、如何更新装饰预算与 `pnpm design:assets` 校验；在此之前不要改 asset-policy 或据此修改运行时。
+
 ## 唯一生产输入
 
 - [tokens/pioneer.tokens.json](tokens/pioneer.tokens.json)：27 个 DTCG token，单 Light。Git 审阅接受，Figma 提出设计变更。
@@ -36,7 +46,7 @@ Tokens Studio Git Sync 仍未验证；当前使用 S0 选定的明确文件导�
 
 `pnpm design:assets` 以只读方式校验 14 份历史源素材、12 份运行时副本、2 份字体及冻结历史材料的哈希，拒绝非批准消费者、保留素材进入运行时和预算漂移。不会重建 QA/ZIP，也不依赖作者的 home 目录。
 
-[asset-policy.json](sync/asset-policy.json) 显式适配已接受的单工作区：会话使用十一种固定主题，organizing 资产保留但当前 App 没有 onboarding 位置。旧的三种布局池保留在历史政策中，不要求当前产品恢复布局切换。真实 Electron 校验一处插画上限、88/64/48px 尺寸、至少 24px 文字间距、380px 容器隐藏、重启稳定性、消息/错误/任务状态隐藏。
+[asset-policy.json](sync/asset-policy.json) 显式适配已接受的单工作区：会话使用十一种固定主题，organizing 资产保留但当前 App 没有 onboarding 位置。旧的三种布局池保留在历史政策中，不要求当前产品恢复布局切换。真实 Electron 校验一处插画上限、88/64/48px 尺寸、至少 24px 文字间距、380px 容器隐藏、重启稳定性、消息/错误/任务状态隐藏。**注意：v5 基线按 12 主题表达，包含引导槽位；这与当前 11+dormant 策略不同，需按上方“待决策”另行提案，本文不改变现有校验。**
 
 ## 校验边界
 

@@ -1,0 +1,83 @@
+@import 'tailwindcss';
+
+/* Exact faces from the Pioneer v3 Figma manifest */
+@font-face { font-family: 'Noto Sans SC:Regular'; src: url('https://static.figma.com/font/NotoSansSC-VF_2') format('woff2'); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Noto Sans SC:Medium'; src: url('https://static.figma.com/font/NotoSansSC-VF_2') format('woff2'); font-style: normal; font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Noto Sans SC:Bold'; src: url('https://static.figma.com/font/NotoSansSC-VF_2') format('woff2'); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Noto Serif SC:Medium'; src: url('https://static.figma.com/font/NotoSerifSC-VF_3') format('woff2'); font-style: normal; font-weight: 500; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono:Regular'; src: url('https://static.figma.com/font/JetBrainsMono_wght__1') format('woff2'); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Noto Sans JP:Regular'; src: url('https://static.figma.com/font/NotoSansJP-VF_2') format('woff2'); font-style: normal; font-weight: 400; font-display: swap; }
+
+/* Variable working families (same payloads, full weight range) */
+@font-face { font-family: 'Pioneer Sans'; src: url('https://static.figma.com/font/NotoSansSC-VF_2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Pioneer Serif'; src: url('https://static.figma.com/font/NotoSerifSC-VF_3') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Pioneer Mono'; src: url('https://static.figma.com/font/JetBrainsMono_wght__1') format('woff2'); font-weight: 100 800; font-display: swap; }
+
+@theme {
+  --font-sans: 'Pioneer Sans', 'Noto Sans SC:Regular', 'Microsoft YaHei UI', system-ui, sans-serif;
+  --font-serif: 'Pioneer Serif', 'Noto Serif SC:Medium', 'SimSun', serif;
+  --font-mono: 'Pioneer Mono', 'JetBrains Mono:Regular', Consolas, monospace;
+
+  --color-canvas: #f6f5f1;
+  --color-paper: #fdfcfa;
+  --color-muted: #eeedea;
+  --color-ink: #2c3547;
+  --color-ink-2: #64696f;
+  --color-navy: #333c50;
+  --color-navy-deep: #252c3b;
+  --color-silver: #d9d7d2;
+  --color-silver-2: #e7e5e0;
+  --color-control: #858d92;
+  --color-mint: #dce9df;
+  --color-mint-2: #c6dccb;
+  --color-mint-ink: #2f5e45;
+  --color-gold: #c6af94;
+  --color-gold-soft: #f1e9de;
+  --color-berry: #944b59;
+  --color-rose: #ebdada;
+  --color-desk: #c9cbc8;
+}
+
+html, body, #root { height: 100%; }
+body {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-desk);
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--color-mint-2); color: var(--color-ink); }
+
+@layer utilities {
+  .scroll-quiet { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .scroll-quiet:hover { scrollbar-color: var(--color-silver) transparent; }
+  .ring-focus { outline: none; }
+  .ring-focus:focus-visible { box-shadow: 0 0 0 2px var(--color-paper), 0 0 0 4px var(--color-navy); }
+}
+
+@keyframes pulse-soft { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+@keyframes squish { 0%,100% { transform: scale(1,1) } 35% { transform: scale(1.12,.86) } 65% { transform: scale(.94,1.06) } }
+@keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+.anim-pulse { animation: pulse-soft 1.6s ease-in-out infinite; }
+.anim-rise { animation: rise .28s cubic-bezier(.2,.7,.2,1) both; }
+.anim-squish { animation: squish .5s ease; }
+.anim-bob { animation: bob 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-pulse, .anim-rise, .anim-squish, .anim-bob { animation: none; }
+}
+/* Settings › 动效：减少 (app-level override, independent of the OS setting) */
+.motion-off .anim-pulse, .motion-off .anim-rise, .motion-off .anim-squish, .motion-off .anim-bob { animation: none; }
+.motion-off .transition-all, .motion-off .transition, .motion-off .transition-opacity, .motion-off .transition-colors { transition: none; }
+
+@keyframes reveal { 0% { box-shadow: 0 0 0 1px rgba(44,53,71,.08) } 30% { box-shadow: 0 0 0 2px var(--color-navy, #2c3547), 0 0 0 6px rgba(44,53,71,.10) } 100% { box-shadow: 0 0 0 1px rgba(44,53,71,.08) } }
+@keyframes sheet { from { opacity: 0; transform: translateX(16px) } to { opacity: 1; transform: none } }
+.anim-reveal { animation: reveal 1s ease; }
+.anim-sheet { animation: sheet .18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .anim-reveal, .anim-sheet { animation: none; } }
+.motion-off .anim-reveal, .motion-off .anim-sheet { animation: none; }
+
+/* a freshly generated title glints once */
+@keyframes shimmer { from { background-position: 120% 0 } to { background-position: -20% 0 } }
+.anim-shimmer { background: linear-gradient(100deg, var(--color-ink) 35%, var(--color-mint-ink) 50%, var(--color-ink) 65%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 1.4s ease-out 1 both; }
+@media (prefers-reduced-motion: reduce) { .anim-shimmer { animation: none; color: inherit; background: none; } }
+.motion-off .anim-shimmer { animation: none; color: inherit; background: none; }

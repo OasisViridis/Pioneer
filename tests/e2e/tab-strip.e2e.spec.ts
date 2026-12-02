@@ -1,6 +1,6 @@
 import { newSessionForProject } from './session-ui';
 import { _electron as electron, expect, test } from '@playwright/test';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -26,15 +26,16 @@ test('supports keyboard activation and restores focus after closing active sessi
   const beforeHash = await captureFixtureHash(fixtureRoot);
   const userDataDir = testInfo.outputPath('user-data');
   await mkdir(userDataDir, { recursive: true });
-  await writeFile(
-    path.join(userDataDir, 'pioneer-settings.json'),
-    JSON.stringify({ rootPath: fixtureRoot }),
-    'utf8',
-  );
 
   const application = await electron.launch({
     executablePath: electronExecutablePath,
-    args: [`--user-data-dir=${userDataDir}`, desktopDir],
+    args: [desktopDir],
+    env: {
+      ...process.env,
+      PIONEER_E2E: '1',
+      PIONEER_E2E_ROOT: fixtureRoot,
+      PIONEER_E2E_USER_DATA: userDataDir,
+    },
   });
 
   try {

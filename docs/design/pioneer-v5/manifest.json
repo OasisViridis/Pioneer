@@ -1,0 +1,281 @@
+{
+    "baselineId":  "pioneer-v5-2026-11-29",
+    "version":  "Pioneer v5 candidate",
+    "designation":  "Absolute design baseline per project-owner instruction, 2026-11-29",
+    "receivedAt":  "2026-11-29",
+    "sourceZip":  "2026-11-29-pioneer-v5-design.zip",
+    "sourceZipBytes":  7163854,
+    "sourceZipSha256":  "57408ba4bf51fafff3f7d2eb8bd764035d2502bdb1cf2e32b2f08839e3d63d9e",
+    "source":  "Figma Make export supplied by the project owner; received 2026-11-29",
+    "relationshipToF9":  "Later iteration of the same Pioneer v5 candidate lineage as the frozen 2026-10-01 F9 Make project; F9 is historical, this package is the current design baseline.",
+    "contents":  {
+                     "framework":  "React 19 + Vite 8 + Tailwind CSS 4 + TypeScript 5.7",
+                     "entry":  "src/App.tsx",
+                     "modules":  "src/pioneer/*",
+                     "assets":  "public/assets/hazel/* + public/assets/ref/hazel-jelly.png",
+                     "persistence":  "browser localStorage pioneer-proto-v5",
+                     "simulation":  "executor, filesystem, Git, model and desktop chrome are simulated"
+                 },
+    "files":  [
+                  {
+                      "path":  ".figma/make/analyze-routes",
+                      "bytes":  70,
+                      "sha256":  "7a81578bcfa5ba5f2105d7165e0cd2d8d1c6151d2a0c5ba766b3ef1c824ee788"
+                  },
+                  {
+                      "path":  ".figma/make/deploy",
+                      "bytes":  88,
+                      "sha256":  "fe35b0aff744f5aa8bb16eb1590c720ff6b0ff4bce9ede78f73e02bbfd7e7f3f"
+                  },
+                  {
+                      "path":  ".figma/make/deploy-preview",
+                      "bytes":  163,
+                      "sha256":  "3b82ce85bad03ce7b0e4e288a6e40e5caf119c41a392de3d3420ff17c42d0e8b"
+                  },
+                  {
+                      "path":  ".figma/make/dev",
+                      "bytes":  52,
+                      "sha256":  "91f795e632539988b0fe3de57084839f41a827ba5c274590388f7d0650ec2314"
+                  },
+                  {
+                      "path":  ".figma/make/dev.json",
+                      "bytes":  959,
+                      "sha256":  "e78b91a2a63456a6eab9756c3fb6d767dfe3673adcef1dcfe4f52c010238c3e7"
+                  },
+                  {
+                      "path":  ".figma/make/format",
+                      "bytes":  63,
+                      "sha256":  "254598ef0d1a61c3abc2a426c7065487ca140c8f9b90e4d66ea05dff20832335"
+                  },
+                  {
+                      "path":  ".figma/make/install",
+                      "bytes":  90,
+                      "sha256":  "90705d33ffd6b0700def7f2f304fd24ae04e17af5fc7d8437df44cf546d64891"
+                  },
+                  {
+                      "path":  ".figma/make/langserver",
+                      "bytes":  106,
+                      "sha256":  "e6b9034d28bbc82e6333a3b77f8d5fd593ac54eeed7e4e76569329fdbb534fff"
+                  },
+                  {
+                      "path":  ".figma/make/site.json",
+                      "bytes":  304,
+                      "sha256":  "d0656a6b012b3c2f9ac18d231bb5789cf7198b65f6645772e3473615db6a79de"
+                  },
+                  {
+                      "path":  ".gitattributes",
+                      "bytes":  7728,
+                      "sha256":  "fdd53ecc7bf79a69d3ef228ec98e0151f10e02702b90b553f04785b61db68354"
+                  },
+                  {
+                      "path":  ".gitignore",
+                      "bytes":  424,
+                      "sha256":  "6770e60e045a25964f62df2a396a19b3f5c402facbf43c73c125b021b2fc5674"
+                  },
+                  {
+                      "path":  ".mise.toml",
+                      "bytes":  43,
+                      "sha256":  "6d2834ef5f78a7dc4c384570a62b895137fdf63df171d237f0747932bd001435"
+                  },
+                  {
+                      "path":  "AGENTS.md",
+                      "bytes":  2321,
+                      "sha256":  "b39f6ead09e39e9f6eb5a132342519fb7bf9c77ab14522f0da38edf9224c6b77"
+                  },
+                  {
+                      "path":  "CLAUDE.md",
+                      "bytes":  11,
+                      "sha256":  "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"
+                  },
+                  {
+                      "path":  "index.html",
+                      "bytes":  440,
+                      "sha256":  "768eac67e6271681de61c23f1c94a6bf688607bbad2d0bccafd8f4bfe789a079"
+                  },
+                  {
+                      "path":  "package.json",
+                      "bytes":  585,
+                      "sha256":  "2e6f3ba99dbd8a4d567d2f058699451326aa73e3d95fb6a9e555654a99d4f7f2"
+                  },
+                  {
+                      "path":  "pnpm-lock.yaml",
+                      "bytes":  29455,
+                      "sha256":  "811aecd91f12d4f77c1b88c0ea1edd5127b6bf2150e668e62659cadaac366460"
+                  },
+                  {
+                      "path":  "public/assets/hazel/cherry-bookmark.png",
+                      "bytes":  684965,
+                      "sha256":  "4304c77ed8ab9f52e10efca1737fcd41cdce4b20e28843e226bace231a1e858b"
+                  },
+                  {
+                      "path":  "public/assets/hazel/cherry-pair.svg",
+                      "bytes":  761,
+                      "sha256":  "fdd4eda1617d6b8f65cc811673f99f97e7e515f598ac9fa2f1f603cdca336c22"
+                  },
+                  {
+                      "path":  "public/assets/hazel/compass-seal.svg",
+                      "bytes":  599,
+                      "sha256":  "ac1a9dc7797f78a1156f45c04012ef299ac265d682a158848221c9ddc823ee5c"
+                  },
+                  {
+                      "path":  "public/assets/hazel/greendou-listening.png",
+                      "bytes":  1025208,
+                      "sha256":  "0504fbf0fead98d3a2af3e8e17bc7c1360ef09aecd4fa439a40736ecbe010505"
+                  },
+                  {
+                      "path":  "public/assets/hazel/greendou-organizing.png",
+                      "bytes":  1142689,
+                      "sha256":  "0d54c45287fcf4f0390dc1feb57af1ba509e5482aacf3bb48c10666e131a8bdf"
+                  },
+                  {
+                      "path":  "public/assets/hazel/greendou-reading.png",
+                      "bytes":  1035490,
+                      "sha256":  "103817d6de0e73a5f803ae359b2e3253482b79bd7778d8bc9aaf28b02c1f03e2"
+                  },
+                  {
+                      "path":  "public/assets/hazel/jelly-companion.png",
+                      "bytes":  925794,
+                      "sha256":  "585be08d03ce7668c74790114cacd1a1ecd948e41fabf76e494392d17c68a6f7"
+                  },
+                  {
+                      "path":  "public/assets/hazel/jelly-mark.svg",
+                      "bytes":  627,
+                      "sha256":  "8da4f6402ce5a2c2c4f638d9f18817d7b74e076fae16b05ab9a45220c0f17c12"
+                  },
+                  {
+                      "path":  "public/assets/hazel/jelly-outline.svg",
+                      "bytes":  1339,
+                      "sha256":  "f0b8d73b889e429d1e1674840a114c5079fa278c50e8dbf521551ebdf53ce6ef"
+                  },
+                  {
+                      "path":  "public/assets/hazel/jelly-ribbon-charm.png",
+                      "bytes":  803609,
+                      "sha256":  "4b5b7abe12d9d259d0f74ebcf651b824ad86164020af541aafd05e91b7c9029e"
+                  },
+                  {
+                      "path":  "public/assets/hazel/paper-butterfly.png",
+                      "bytes":  727046,
+                      "sha256":  "d273b13d41293c5479ca66e44286389254f3fae14a3369f7178651a298c7cf8b"
+                  },
+                  {
+                      "path":  "public/assets/hazel/ribbon-outline.svg",
+                      "bytes":  1127,
+                      "sha256":  "afe4decac415209071bbf2061f4344f9287a749c88a93dfcf991ae86f6b112f4"
+                  },
+                  {
+                      "path":  "public/assets/hazel/silver-paper-fold.svg",
+                      "bytes":  656,
+                      "sha256":  "3075794b66055d199792b320e2451a09eb5bc4aab31545ce5f6f0919269afe47"
+                  },
+                  {
+                      "path":  "public/assets/hazel/uniform-ribbon.png",
+                      "bytes":  703549,
+                      "sha256":  "bfbe5ac5e8c79a9c7b17b4765bec87eb47a4bf74ee5e540b626afe8735b9374f"
+                  },
+                  {
+                      "path":  "public/assets/ref/hazel-jelly.png",
+                      "bytes":  120946,
+                      "sha256":  "a47e06e5006240722b06ee7c1c182e2b900e835f5928476aa48d12e3ac70ff60"
+                  },
+                  {
+                      "path":  "src/App.tsx",
+                      "bytes":  25992,
+                      "sha256":  "78f5722f4db356445e02b61de00de15f9183807785094c91b1c4519b921787bc"
+                  },
+                  {
+                      "path":  "src/index.css",
+                      "bytes":  5324,
+                      "sha256":  "c57b6d27a49c47b1ced9fde0757d843948c41ab6d9ecec73ada7de8e899321ec"
+                  },
+                  {
+                      "path":  "src/main.tsx",
+                      "bytes":  232,
+                      "sha256":  "5f49dce6e6cc4b5d678cf529ef892af0ab7dfa6afb300b11ad559224019b8b05"
+                  },
+                  {
+                      "path":  "src/pioneer/data.ts",
+                      "bytes":  36247,
+                      "sha256":  "d597c8962a43a4235fa89ea60a7e7c14120ab1d268951d80c900aeed1cd6004b"
+                  },
+                  {
+                      "path":  "src/pioneer/flow.ts",
+                      "bytes":  17972,
+                      "sha256":  "cee1d4a4d2902d2f0bec889f5ef9b159adaf26dd9a7f79049da46ffbea658bad"
+                  },
+                  {
+                      "path":  "src/pioneer/layout.ts",
+                      "bytes":  6672,
+                      "sha256":  "919424e1dc15e521d3a61abd04bee3df51f783b57bb1aa713d15155475a6fd58"
+                  },
+                  {
+                      "path":  "src/pioneer/Library.tsx",
+                      "bytes":  20560,
+                      "sha256":  "822763dcecafb1d881db687f075d76e728ba86a1ad94e764c05fac44a4ced42c"
+                  },
+                  {
+                      "path":  "src/pioneer/Modules.tsx",
+                      "bytes":  16161,
+                      "sha256":  "7f518538e87d6d5d3e0a87edf227d4c644421646c3e8bbf018dc3ab28364688f"
+                  },
+                  {
+                      "path":  "src/pioneer/Notes.tsx",
+                      "bytes":  17796,
+                      "sha256":  "c771a0c1ccddbecf9e60efd8bd4600ae3fad7738c56a15a827a7c833164c4e53"
+                  },
+                  {
+                      "path":  "src/pioneer/Pet.tsx",
+                      "bytes":  9603,
+                      "sha256":  "f9aa873e77dfda21dcb58a3ec3b6d55140ef1835894d427f3448d5a7691b3370"
+                  },
+                  {
+                      "path":  "src/pioneer/Session.tsx",
+                      "bytes":  93098,
+                      "sha256":  "f2f6b77c7121f37bdd516e76c041d75b5b0c0d14409758c5992e15cf358570e6"
+                  },
+                  {
+                      "path":  "src/pioneer/Settings.tsx",
+                      "bytes":  7639,
+                      "sha256":  "2623cecab54dd0b91737a3206c14aa27607696b234a41c37f1c001e3b1e23e36"
+                  },
+                  {
+                      "path":  "src/pioneer/Shell.tsx",
+                      "bytes":  34293,
+                      "sha256":  "8d53ca869c244657f1ff16fbcee52827948fb32f000afd6c296f6b2faabeaf7e"
+                  },
+                  {
+                      "path":  "src/pioneer/store.ts",
+                      "bytes":  4406,
+                      "sha256":  "221b5e1b19a011b44bde6035bf452deee27d5faf58d630737d555fb2310304bb"
+                  },
+                  {
+                      "path":  "src/pioneer/ui.tsx",
+                      "bytes":  10828,
+                      "sha256":  "ba891d73521ca1e9618b7552c036ba75ec88735a5140b28b6c8507cc99e2ce5b"
+                  },
+                  {
+                      "path":  "src/pioneer/Workbench.tsx",
+                      "bytes":  19774,
+                      "sha256":  "3a60f075be4d73c0985a4d6a8255347c9a2f32dd9e26acade13f43c8e80e8b75"
+                  },
+                  {
+                      "path":  "src/vite-env.d.ts",
+                      "bytes":  38,
+                      "sha256":  "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5"
+                  },
+                  {
+                      "path":  "tsconfig.json",
+                      "bytes":  556,
+                      "sha256":  "9a1e96d63eaccd5416b2f78ecaccf2b3a27ca71e213fa5859cf5349c66123bf9"
+                  },
+                  {
+                      "path":  "vite.config.ts",
+                      "bytes":  12741,
+                      "sha256":  "2cabf93e584fce29aa6105b6e0af8d4f7d5e0e80d1b959bb183a196f97614267"
+                  }
+              ],
+    "notes":  [
+                  "The source ZIP is the canonical artifact; this manifest records its hash and contents.",
+                  "The reference pet image public/assets/ref/hazel-jelly.png is part of the owner-supplied design source. Its redistribution status is unchanged from docs/design/hazel-v3/provenance.json; production use still requires an explicit asset decision.",
+                  "Six SVG files differ from docs/design/hazel-v3/assets; see SCREEN-MAP.md and the design system for the delta."
+              ]
+}

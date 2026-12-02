@@ -1,4 +1,5 @@
 # Figma Make 专用提示词集 (Figma Make Prompts)
+> **历史（2026-11-29）：** 这是 Wonderwall-Pi 时期的提示词记录，已归档；当前设计基线是 [Pioneer v5](pioneer-v5/README.md)。下文只作历史，不约束新界面。
 > **使用方法**：直接复制下方对应模块的 Markdown 提示词，粘贴至 Figma Make / AI UI 生成插件中，即可自动生成符合 Wonderwall-Pi Agent 规范的高保真设计帧与组件。
 
 ---

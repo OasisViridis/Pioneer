@@ -1,5 +1,7 @@
 # M3 Runtime Session Contract · READY → Session Bootstrap
 
+> **历史（2026-11-29）：** 本文是**已退役的 M3 切片合同**；`RuntimeSession` 引导链不在当前主线，#41 已移除意图。现行设计与功能见 [Pioneer v5 基线](pioneer-v5/README.md) 与 [v5 功能设计规格](PIONEER-V5-PRODUCT-SPEC.md)。正文保留为历史工程记录，不代表当前实现或产品方向。
+
 > Status: approved engineering boundary for the second M3 vertical slice  
 > Precondition: the first M3 `Input → Intent Review → READY` slice is already on `main`  
 > This contract defines bootstrap only; it does not define Agent execution.

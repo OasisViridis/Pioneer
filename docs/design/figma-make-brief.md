@@ -1,5 +1,7 @@
 # Figma Make · Pioneer workbench trial brief
 
+> **历史（2026-11-29）：** 这是 Figma Make 试验时期的简报，已归档；当前设计基线是 [Pioneer v5](pioneer-v5/README.md)。下文只作历史，不约束新界面。
+
 > 2026-10-01 归档迁移：下文保留原日期的设计与验收口径；页面级导航已转向 ARCHIVE 对应分区，P12 的 `page-id` 改为 `257-725`，不新增实点或运行时结论。迁移表与当前入口见 [设计归档与 Make 交接](figma-archive-make-handoff-2026-10-01.md)。 旧试验提示词不约束新一轮 Opus / Sonnet 设计自由度。
 
 Status (2026-09-15): delivered as an independent, unpublished frontend simulation in the correct OasisSaber account. Make file t2bRd26c4Mx7j2a6V2OJlx is Version 9. Actual bounded visual and interaction evidence is consolidated in workbench-design-delivery.md; the repeated-disconnect regression passed on 2026-09-15. Scheduled browser follow-up is paused. The text below is the original brief, not a verbatim transcript of subsequent prompts. Editable Figma remains the design authority; this is not a production Agent runtime.
