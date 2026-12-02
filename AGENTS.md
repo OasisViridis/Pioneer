@@ -44,7 +44,7 @@
 - 日常开发、规范与计划修改：先读 [交付工作流](docs/agents/delivery.md)，首次写入前记录任务来源、工作区/基线、范围和验证入口。缺项先核实，不覆盖已有 worktree 或在途 PR。
 - 设计基线：当前设计基线为 [docs/design/pioneer-v5/README.md](docs/design/pioneer-v5/README.md)，功能规格为 [docs/design/PIONEER-V5-PRODUCT-SPEC.md](docs/design/PIONEER-V5-PRODUCT-SPEC.md)，视觉规范为 [docs/design/DESIGN-SYSTEM.md](docs/design/DESIGN-SYSTEM.md)。设计稿、Make 原型与截图不构成运行证据；实现状态以 `apps/desktop`、[TEST_INFRA](TEST_INFRA.md) 与 [ROADMAP](themasterplan/ROADMAP.md) 为准。
 - Issue 认领、依赖和进度：[Issue tracker](docs/agents/issue-tracker.md)；标签含义见 [triage](docs/agents/triage-labels.md)。原生依赖解除后仍要核对上游实际产物，closed 不等于已合并/可消费。
-- 产品范围与里程碑：[开发计划入口](docs/plans/2026-10-10-pioneer-wayfinder-development-plan.md)、[ROADMAP](themasterplan/ROADMAP.md)；具体实现只读所需规格与共享契约。
+- 产品范围与里程碑：[PLAN.md](PLAN.md)、[ROADMAP](themasterplan/ROADMAP.md)、[ADR](docs/adr/)；具体实现只读所需规格与共享契约。
 - 验证与 PR：[TEST_INFRA](TEST_INFRA.md)、[PR 模板](.github/pull_request_template.md)。push 前完整门禁与最终 Diff 审阅；独立技术审阅绑定候选，Agent 审阅不代替人类批准。
 - 单一交付责任人按交付单元计算，不把整个仓库强制串行。独立任务可并行，涉及同一接口先明确写入者。日常已授权的安全工作不逐步确认；合并/发布/破坏性操作仍需明确授权。
 
@@ -62,7 +62,7 @@
 
 当前工作副本为 Git-only，使用标准 Git 配合 TheMasterplan 门禁流程。若工作副本具备 `.jj`，请参阅 [Jujutsu 工作流](docs/workflow/jujutsu.md)。
 
-当前执行队列与在途 PR 只维护在 [GitHub Issues #9 主地图](https://github.com/OasisViridis/Pioneer/issues/9)。[Wayfinder 开发计划](docs/plans/2026-10-10-pioneer-wayfinder-development-plan.md)说明阶段与推进方式；正式里程碑状态由 ROADMAP 维护，历史验证不自动认证当前改动。
+当前排期与目标维护在 [PLAN.md](PLAN.md)，可执行工单见 GitHub Issues（书写与分组规范见 [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)）；正式里程碑状态由 [ROADMAP](themasterplan/ROADMAP.md) 维护，历史验证不自动认证当前改动。
 
 ```powershell
 # 1. 检查当前工作副本状态与变更
@@ -94,7 +94,7 @@ GitHub issues tracked via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Canonical 5-role triage vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+Minimal status (`ready-for-agent`, `ready-for-human`, `blocked`, `superseded`) and domain labels (`art`, `ui`, `demo`, `exhibition`, `engineering`, `experiment`, `docs`). See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
