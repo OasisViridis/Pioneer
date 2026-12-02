@@ -123,7 +123,7 @@ bullet_list(slide, 0.8, 2.15, 6.6, 4.3, [
     "4. 查看运行日志与结果；停止只在真实终态后显示已停止。",
     "5. 打开改动/结果审阅；预览不是验收，应用不是交付。",
 ], 17)
-add_image(slide, ASSETS / "03-controlled-run.png", 7.55, 1.05, 5.2, 5.4)
+add_image(slide, ASSETS / "06-run-log.png", 7.55, 1.05, 5.2, 5.4)
 bar = slide.shapes.add_shape(1, Inches(7.55), Inches(6.55), Inches(5.2), Inches(0.45))
 bar.fill.solid()
 bar.fill.fore_color.rgb = NAVY

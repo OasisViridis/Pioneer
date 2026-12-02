@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
 mkdirSync('docs/exhibition/video', { recursive: true });
+mkdirSync('tmp', { recursive: true });
 const images = [
   'docs/exhibition/Pioneer-展台屏幕-1920x1080.png',
   'docs/exhibition/assets/01-library.png',
