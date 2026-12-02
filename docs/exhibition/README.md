@@ -1,30 +1,23 @@
-# 12/9 展览素材包
+# 12/9 毕业设计布展与材料清单
 
-> 关联地图：[#102](https://github.com/OasisViridis/Pioneer/issues/102)。构建与隔离：[exhibition-build.md](../testing/exhibition-build.md)。现场手册：[runbook](2026-12-09-runbook.md)。
+> 全局排期见 [PLAN.md](../../PLAN.md)；构建形态决策见 [ADR-0001](../adr/0001-exhibition-offline-demo-mode.md)。
+> 旧版 12/9 展览草稿（A1 尺寸、静音视频）已作废并归档至 [exhibition-draft-1](../archive/exhibition-draft-1/)。
 
-## 交付物
+## 硬时间节点
 
-| 文件 | 内容 |
-| --- | --- |
-| [Pioneer-展览-4页.pptx](Pioneer-展览-4页.pptx) | 4 页 PPT：问题与目标、系统与模块、演示路径、真实/预览边界。 |
-| [Pioneer-展览循环-1080p.mp4](video/Pioneer-展览循环-1080p.mp4) | 3 分钟 1920×1080 循环视频，中文字幕，无配音。 |
-| [Pioneer-个人展板-A1.pdf](Pioneer-个人展板-A1.pdf) / [PNG](Pioneer-个人展板-A1.png) | A1 纵向个人展板，可直接打印。 |
-| [Pioneer-展台屏幕-1920x1080.png](Pioneer-展台屏幕-1920x1080.png) | 16:9 屏幕展示版。 |
-| [board.html](board.html) / [board-screen.html](board-screen.html) | 展板与屏幕版可编辑 HTML 源文件。 |
-| [assets/](assets/) | 6 张展览构建截图+ 字幕文件。 |
+- **12 月 7 日（硬死线）**：全部材料交指导老师审核（逾期需自费打印，且评阅教师评分只有一次机会）。
+- **12 月 8 日**：教研室统一免费打印 90×180 cm 展板。
+- **12 月 9 日**：现场布展（中午 12:00–14:00 或晚上 18:00–20:00）。
+- **12 月 10–12 日**：正式展览与评阅教师交叉盲评（无现场网络保障）。
 
-## 关键边界
+## 四项必交成果
 
-- 真实：Electron 外壳、Library、会话标签、受控只读 Run、停止、结果审阅、Diff、设置持久化。
-- 离线受控：展览适配器由构建注入，不联网、不调用真实模型；受控 Run 与运行日志截图带「离线受控演示」角标，其他截图为真实应用界面。
-- 设计预览：命令面板、收件箱、8 模块 PNode、终端/验收/交付尚未实现；本轮不拍摄、不宣称。
-- 未展示本机用户目录、个人姓名或未授权素材；路径已省略。
+1. **90×180 cm 学院模板展板**：严格使用下发的 `900×1800.ai` 版式结构（不擅自改版式），放入作品名、一句话简介、高亮截图与两张 A4 级二维码（教研室评分码 + 个人作品集/视频作品码）。
+2. **有声演示视频（1080p，2–3 分钟）**：必须同时包含清晰人声配音与大号中文字幕，确保嘈杂展厅环境听得清、看得清。
+3. **离线全 DEMO 便携软件**：放入展台电脑现场体验，全部核心模块与多套演示剧本离线可点、不报错，配备一键重置数据脚本方便连续接待。
+4. **作品集网页与双二维码实测**：更新阿里云作品集/视频链接，提交前必须用手机逐个扫码验证评分码与作品码均可正常打开。
 
-## 重新生成
+## 隐私红线
 
-1. `pnpm exhibition:package` 打包展览构建。
-2. 启动便携包并打开 `--remote-debugging-port=9333`，用 Playwright/CDP 采集 `assets/*.png`。
-3. `python tools/exhibition/materials/make_ppt.py`（生成 PPTX）与 `node tools/exhibition/materials/render-board.mjs`（生成 PDF/PNG）。
-4. `node tools/exhibition/materials/make-video.mjs`（ffmpeg；需本机 ffmpeg 与 Microsoft YaHei）。
-
-生成脚本依赖本机运行中的展览构建，不在 CI 中执行；本目录只保存最终素材与可编辑源文件。
+- **作者姓名、学号、指导教师姓名**只在本地最终打印出图时填入 `.ai`/导出打印文件，严禁提交到 Git 仓库。
+- 展板源文件与演示数据不得包含本机绝对路径或敏感配置。

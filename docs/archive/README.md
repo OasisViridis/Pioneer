@@ -1,13 +1,11 @@
-# 历史计划与规格
+# 历史计划、规格与归档目录
 
-2026-10-02：当前分支恢复了此前已迁出的 `docs/superpowers` 原件。本轮将五份原件迁到此处，内容逐字节保留；不恢复该技能体系。
+本目录存放已废弃或被取代的历史文档，仅保留追溯用途，不再作为当前开发依据。
 
-| 历史原件 | 对应的现役路径 |
-| --- | --- |
-| [M1.5 仓库规范化](plans/2026-09-04-m15-repository-normalization.md) | [docs/plans](../plans/2026-09-04-m15-repository-normalization.md) |
-| [M2 桌面基础](plans/2026-09-04-m2-desktop-foundation.md) | [docs/plans](../plans/2026-09-04-m2-desktop-foundation.md) |
-| [M3 意图审阅](plans/2026-09-09-m3-intent-review.md) | [docs/plans](../plans/2026-09-09-m3-intent-review.md) |
-| [M1.5/M2 基础规格](specs/2026-09-04-m15-m2-foundation-design.md) | [docs/specs](../specs/2026-09-04-m15-m2-foundation-design.md) |
-| [M3 意图审阅规格](specs/2026-09-09-m3-intent-review-design.md) | [docs/specs](../specs/2026-09-09-m3-intent-review-design.md) |
+- **现役开发计划**：见根目录 [PLAN.md](../../PLAN.md)
+- **现役治理决策**：见 [ADR-0002](../adr/0002-flat-plan-and-issue-governance.md)
 
-原件中的旧路径、命令和进度只反映当时状态，不作为活动指令；导航使用右栏。迁移哈希与路径记录在 [archive-manifest.json](archive-manifest.json)。后续施工仍只看[冻结原型开发计划](../plans/2026-10-01-pioneer-frozen-prototype-development-plan.md)。
+## 归档批次
+
+- **2026-12-03**：按 [ADR-0002](../adr/0002-flat-plan-and-issue-governance.md) 将 `docs/plans/` 全部旧计划、`docs/specs/2026-10-24-pioneer-long-term-development-spec.md` 长篇规格，以及 2026-12-02 初版展览草稿（[exhibition-draft-1/](exhibition-draft-1/)）统一迁入本目录。原计划中与 `2026-10-02` 归档快照同名的三份更新版以 `-v2.md` 后缀保留。
+- **2026-10-02**：迁入早期 `docs/superpowers` 五份原件（[archive-manifest.json](archive-manifest.json)）。

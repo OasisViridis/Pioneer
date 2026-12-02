@@ -2,18 +2,14 @@
 
 ## 权威与当前边界
 
-[`themasterplan/ROADMAP.md`](themasterplan/ROADMAP.md) 是里程碑状态的唯一权威。M1.5 与 M2 已完成，M3 仍为 **IN PROGRESS**。
+开发排期与当前目标见 [`PLAN.md`](PLAN.md)，里程碑状态见 [`themasterplan/ROADMAP.md`](themasterplan/ROADMAP.md)。M1、M1.5 与 M2 已完成，当前处于 **M3（12.07 展览冲刺）**。
 
-本节按 2026-11-29 的 `origin/main` `9849378` 核对；本地工作副本 HEAD 为 `b8fc61d`，落后 15 个提交，合并前不要把本地状态当作最新。当前已有阶段交付：
+当前产品实现是 [`apps/desktop`](apps/desktop/) 的 Electron + React + TypeScript 应用，并在编译期拆分为两种构建形态（详见 [ADR-0001](docs/adr/0001-exhibition-offline-demo-mode.md)）：
 
-- P2：真实、可停止的只读 Harness（PR #16，2026-10-26）。
-- P3：按需运行面板与结果审阅（#17、#21）；面板读取真实运行数据。
-- P4：单文件 `edit_file` 与一次运行内连续修改（#19、#20）、真实 Diff、会话分支（#25）。
-- 会话状态 v8、关闭保存屏障、真实 Electron 安全边界与 fixture 不变性校验。
+- **Engineering Build（工程构建）**：保留 M2 只读桌面底座与安全边界（窄 preload、受限只读工具、单文件 `edit_file`、真实 Diff、会话分支与状态 v8 原子持久化），不含展览演示剧本；命令执行默认关闭。
+- **Exhibition Build（展览演示构建）**：专供 12.07 交稿与 12.09–12 离线盲评展台，内置全量可交互 DEMO 剧本与界面，不混入工程包。
 
-#17/#18/#19/#20/#21/#25/#41/#42/#91 等已关闭；当前前沿为 #23→#24，#26/#27 可并行，#30 需要真实采集授权，#33 长期设计入口仍 Open，#37 已关闭。最近一次完整门禁记录见 [`TEST_INFRA.md`](TEST_INFRA.md) 与 CI；本文件不固定测试数字。
-
-当前产品实现是 [`apps/desktop`](apps/desktop/) 的 Electron + React + TypeScript 应用。M2 提供已完成的只读桌面基础，M3 在真实运行、写入与会话能力上扩展，但不削弱 M2 的文件系统与 IPC 边界。命令执行仍关闭，需 #23 的真实命令许可。
+最近一次完整门禁记录见 [`TEST_INFRA.md`](TEST_INFRA.md) 与 CI；本文件不固定测试数字或快照 SHA。
 
 ## 已批准的 M2 目标：只读工作区切片
 
