@@ -40,13 +40,16 @@
   box-sizing: border-box;
 }
 
-.exhibition-library button,
-.exhibition-titlebar button,
-.exhibition-statusbar button,
-.exhibition-palette button,
-.exhibition-inbox button,
-.exhibition-pet button,
-.exhibition-settings button {
+:where(
+    .exhibition-library,
+    .exhibition-titlebar,
+    .exhibition-statusbar,
+    .exhibition-palette,
+    .exhibition-inbox,
+    .exhibition-pet,
+    .exhibition-settings
+  )
+  button {
   color: inherit;
   cursor: pointer;
   font: inherit;
@@ -88,9 +91,20 @@
     border-color 140ms ease;
 }
 
-.exhibition-primary-button:hover {
+.exhibition-primary-button:hover,
+.exhibition-primary-button:focus-visible,
+.exhibition-primary-button:active {
   background: var(--hazel-navy-deep);
   border-color: var(--hazel-navy-deep);
+  color: var(--hazel-surface);
+}
+
+.exhibition-primary-button:disabled {
+  background: var(--hazel-navy);
+  border-color: var(--hazel-navy);
+  color: var(--hazel-surface);
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .exhibition-primary-button--small {
@@ -1498,16 +1512,16 @@
   pointer-events: none;
 }
 
-.exhibition-pet--dimmed,
-.exhibition-pet--dimmed * {
-  pointer-events: none;
-}
-
 .exhibition-pet__figure,
 .exhibition-pet__bubble,
 .exhibition-pet__tuck,
 .exhibition-pet__wake {
   pointer-events: auto;
+}
+
+.exhibition-pet--dimmed,
+.exhibition-pet--dimmed * {
+  pointer-events: none;
 }
 
 .exhibition-pet__figure {

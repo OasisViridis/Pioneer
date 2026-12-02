@@ -117,7 +117,7 @@ describe('exhibition seed library', () => {
       ) as { version: number; state: { sessions: unknown[] } };
 
       expect(settings.rootPath).toBe(
-        realpathSync(join(userDataPath, 'seed-workspace')),
+        realpathSync.native(join(userDataPath, 'seed-workspace')),
       );
       expect(record.version).toBe(SESSION_STATE_VERSION);
       expect(record.state.sessions).toHaveLength(3);
@@ -160,12 +160,25 @@ describe('exhibition seed library', () => {
       mkdirSync(userDataPath, { recursive: true });
       writeExhibitionSeed(userDataPath);
       const workspaceRoot = join(userDataPath, 'seed-workspace');
-      const state = buildExhibitionSeedState(realpathSync(workspaceRoot));
+      const state = buildExhibitionSeedState(
+        realpathSync.native(workspaceRoot),
+      );
       const catalog = await scanWorkspace(workspaceRoot);
 
       expect(catalog.warnings).toEqual([]);
-      expect(catalog.projects.map((project) => project.id).sort()).toEqual(
+
+      const catalogProjectIds = catalog.projects
+        .map((project) => project.id)
+        .sort();
+      expect(catalogProjectIds).toEqual(
         state.sessions.map((session) => session.project.id).sort(),
+      );
+
+      const persisted = JSON.parse(
+        readFileSync(join(userDataPath, 'pioneer-session-state.json'), 'utf8'),
+      ) as { state: { sessions: { project: { id: string } }[] } };
+      expect(catalogProjectIds).toEqual(
+        persisted.state.sessions.map((session) => session.project.id).sort(),
       );
     } finally {
       rmSync(container, { force: true, recursive: true });
