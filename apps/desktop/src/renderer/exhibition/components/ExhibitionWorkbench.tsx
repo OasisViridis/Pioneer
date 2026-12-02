@@ -186,8 +186,8 @@ export function ExhibitionWorkbench({
       className="exb-workbench"
       data-motion={state.motion === 'reduce' ? 'reduce' : 'system'}
     >
-      <header className="exb-bar">
-        <div className="exb-bar__left">
+      <header className="exb-topbar">
+        <div className="exb-topbar__left">
           <span className="exb-workspace-mark" aria-hidden="true">
             {initial}
           </span>
@@ -257,7 +257,7 @@ export function ExhibitionWorkbench({
             </button>
           ) : null}
         </div>
-        <div className="exb-bar__right">
+        <div className="exb-topbar__right">
           <div className="exb-modules-track" role="group" aria-label="模块开关">
             {MODULES.map((meta) => {
               const enabled =

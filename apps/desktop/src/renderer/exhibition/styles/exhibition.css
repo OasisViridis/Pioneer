@@ -2096,3 +2096,114 @@
     max-height: 170px;
   }
 }
+
+/* App shell and toast stack */
+
+.exhibition-app {
+  background: var(--pioneer-background);
+  color: var(--pioneer-foreground);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.exhibition-app__main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.exhibition-toasts {
+  bottom: 42px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  left: 16px;
+  max-width: min(360px, calc(100vw - 32px));
+  position: fixed;
+  z-index: 60;
+}
+
+.exhibition-toast {
+  animation: exhibition-toast-in 220ms ease-out;
+  background: var(--pioneer-surface);
+  border: 1px solid var(--pioneer-border);
+  border-left: 3px solid var(--pioneer-muted);
+  border-radius: var(--pioneer-radius-8);
+  box-shadow: 0 12px 28px rgb(28 34 48 / 18%);
+  color: var(--pioneer-foreground);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 10px 12px;
+}
+
+.exhibition-toast--ok {
+  border-left-color: var(--hazel-gold);
+}
+
+.exhibition-toast--warn {
+  border-left-color: var(--hazel-danger);
+}
+
+.exhibition-toast__text {
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.exhibition-toast__actions {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.exhibition-toast__action,
+.exhibition-toast__close {
+  background: transparent;
+  border: 0;
+  color: var(--pioneer-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+
+.exhibition-toast__action {
+  color: var(--pioneer-focus);
+  font-weight: 600;
+}
+
+.exhibition-toast__action:hover,
+.exhibition-toast__close:hover {
+  color: var(--pioneer-foreground);
+}
+
+.exhibition-toast__close {
+  font-size: 16px;
+  line-height: 1;
+}
+
+@keyframes exhibition-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+[data-motion='reduce'] .exhibition-toast {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exhibition-toast {
+    animation: none;
+  }
+}

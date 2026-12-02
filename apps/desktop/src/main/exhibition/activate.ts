@@ -7,7 +7,8 @@ import { EXHIBITION_APP_NAME, EXHIBITION_BUILD_MARKER } from './markers';
 import { createExhibitionLaunchProfile } from './profile';
 import { resolveExhibitionUserDataPath } from './seed-data';
 
-const userDataPath = resolveExhibitionUserDataPath(app.getPath('appData'));
+const appDataPath = process.env.APPDATA ?? app.getPath('appData');
+const userDataPath = resolveExhibitionUserDataPath(appDataPath);
 const iconCandidate = app.isPackaged
   ? join(process.resourcesPath, 'icon.ico')
   : resolve(__dirname, '../../build-exhibition/icon.ico');

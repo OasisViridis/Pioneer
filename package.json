@@ -42,7 +42,8 @@
     "experiment:build": "node tools/experiments/build-dataset.mjs --captures docs/experiments/m5a/captures --tasks docs/experiments/m5a/v1/tasks.json --out docs/experiments/m5a/pilot-controlled",
     "experiment:analyze": "node tools/experiments/analyze.mjs --dataset docs/experiments/m5a/pilot-controlled/dataset.jsonl --tasks docs/experiments/m5a/v1/tasks.json --protocol docs/experiments/m5a/v1/protocol.json --plan docs/experiments/m5a/v1/analysis-plan.json --out docs/experiments/m5a/pilot-controlled",
     "experiment:freeze": "node tools/experiments/freeze.mjs --protocol-dir docs/experiments/m5a/v1",
-    "test:experiments": "node --test tests/experiments/*.test.mjs"
+    "test:experiments": "node --test tests/experiments/*.test.mjs",
+    "test:exhibition": "playwright test --config tests/e2e/playwright.exhibition.config.ts"
   },
   "devDependencies": {
     "@eslint/compat": "2.1.1",
