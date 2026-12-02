@@ -205,7 +205,7 @@ export function writeExhibitionSeed(userDataPath: string): void {
   }
   utimesSync(workspaceRoot, SEED_ROOT_TIMESTAMP, SEED_ROOT_TIMESTAMP);
 
-  const canonicalWorkspaceRoot = realpathSync(workspaceRoot);
+  const canonicalWorkspaceRoot = realpathSync.native(workspaceRoot);
 
   writeFileSync(
     join(userDataPath, 'pioneer-settings.json'),

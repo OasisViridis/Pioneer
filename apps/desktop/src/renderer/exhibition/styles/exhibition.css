@@ -1498,16 +1498,16 @@
   pointer-events: none;
 }
 
-.exhibition-pet--dimmed,
-.exhibition-pet--dimmed * {
-  pointer-events: none;
-}
-
 .exhibition-pet__figure,
 .exhibition-pet__bubble,
 .exhibition-pet__tuck,
 .exhibition-pet__wake {
   pointer-events: auto;
+}
+
+.exhibition-pet--dimmed,
+.exhibition-pet--dimmed * {
+  pointer-events: none;
 }
 
 .exhibition-pet__figure {
