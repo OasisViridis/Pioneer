@@ -1,3 +1,4 @@
+import webpack from 'webpack';
 import type { Configuration } from 'webpack';
 
 const config: Configuration = {
@@ -12,6 +13,11 @@ const config: Configuration = {
       },
     ],
   },
+  plugins: [
+    new webpack.DefinePlugin({
+      PIONEER_EXHIBITION_BUILD: JSON.stringify(false),
+    }),
+  ],
   resolve: {
     extensions: ['.js', '.ts', '.tsx'],
   },

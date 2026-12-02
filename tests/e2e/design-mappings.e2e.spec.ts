@@ -57,7 +57,7 @@ test('S1 poster variants retain gradients and unavailable cards recover after re
       path: info.outputPath('s1-posters-available.png'),
     });
     await page
-      .getByRole('button', { name: 'Change workspace', exact: true })
+      .getByRole('button', { name: '更换扫描文件夹…', exact: true })
       .click();
     for (const poster of await posters.all()) {
       await expect(poster).toBeDisabled();
@@ -76,7 +76,7 @@ test('S1 poster variants retain gradients and unavailable cards recover after re
     await page.screenshot({
       path: info.outputPath('s1-posters-unavailable.png'),
     });
-    await page.getByRole('button', { name: 'Rescan', exact: true }).click();
+    await page.getByRole('button', { name: '刷新项目', exact: true }).click();
     await expect(posters.first()).toBeEnabled();
     await expect(page.locator('.project-poster__unavailable')).toHaveCount(0);
     await newSessionForProject(page, 'alpha-app');
@@ -111,7 +111,7 @@ test('S1 session and dock compositions preserve selection, focus and close seman
     await expect(beta).toHaveAttribute('aria-selected', 'true');
     await expect(alpha).toHaveCSS('color', 'rgb(44, 53, 71)');
     await expect(beta).toHaveCSS('color', 'rgb(44, 53, 71)');
-    await expect(beta).toHaveCSS('background-color', 'rgb(249, 250, 247)');
+    await expect(beta).toHaveCSS('background-color', 'rgb(253, 252, 250)');
     await expect(
       page.getByRole('button', { name: 'Close alpha-app', exact: true }),
     ).toHaveAttribute('tabindex', '-1');

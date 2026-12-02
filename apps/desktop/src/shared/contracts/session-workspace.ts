@@ -70,4 +70,9 @@ export interface SessionWorkspaceState {
   openSessionIds: SessionId[];
   activeTabId: SessionTabId;
   mruTabIds: SessionTabId[];
+  /** Local workspace-home preferences; absent on records written before v5. */
+  pinnedProjectIds?: string[];
+  readOnlyProjectIds?: string[];
+  /** Session tabs closed during this profile's lifetime, newest first. */
+  closedSessionIds?: SessionId[];
 }

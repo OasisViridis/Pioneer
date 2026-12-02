@@ -17,16 +17,33 @@ import { runViews } from '../state/run-view-instance';
 export function Conversation({
   session,
   dispatch,
+  workspaceReadOnly,
   onBranch,
   allowDecoration,
 }: {
   session: Session;
   dispatch: Dispatch<SessionWorkspaceAction>;
+  workspaceReadOnly: boolean;
   onBranch: (sourceId: SessionId, messageIndex: number) => boolean;
   allowDecoration: boolean;
 }): React.JSX.Element {
   const transcript = useRef<HTMLDivElement>(null);
   const [branchError, setBranchError] = useState(false);
+  const [sendShortcut, setSendShortcut] = useState<'ctrl-enter' | 'enter'>(
+    'ctrl-enter',
+  );
+  useEffect(() => {
+    let current = true;
+    void window.pioneer.settings
+      .loadSettings()
+      .then((snapshot) => {
+        if (current) setSendShortcut(snapshot.preferences.sendShortcut);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, []);
   const run = useSyncExternalStore(runViews.subscribe, () =>
     runViews.get(session.id),
   );
@@ -65,6 +82,7 @@ export function Conversation({
                 <RunPanel
                   session={session}
                   project={session.project}
+                  workspaceReadOnly={workspaceReadOnly}
                   onRunTerminal={(record) => {
                     dispatch({ type: 'RECORD_RUN', id: session.id, record });
                   }}
@@ -192,8 +210,11 @@ export function Conversation({
           onKeyDown={(event) => {
             if (
               event.key === 'Enter' &&
-              (event.ctrlKey || event.metaKey) &&
-              !event.nativeEvent.isComposing
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing &&
+              (sendShortcut === 'enter'
+                ? !event.ctrlKey && !event.metaKey
+                : event.ctrlKey || event.metaKey)
             ) {
               event.preventDefault();
               save();
@@ -204,7 +225,9 @@ export function Conversation({
           <span className="metadata">
             {limited
               ? '当前会话已达 100 条，请新建会话。'
-              : '仅本机保存 · Ctrl Enter'}
+              : sendShortcut === 'enter'
+                ? '仅本机保存 · Enter 发送（Shift+Enter 换行）'
+                : '仅本机保存 · Ctrl Enter'}
           </span>
           <button
             type="submit"

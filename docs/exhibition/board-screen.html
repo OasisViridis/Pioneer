@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pioneer · 展台屏幕 16:9</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f6f5f1; }
+      body { font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; color: #2c3547; }
+      main { width: 1920px; height: 1080px; padding: 70px 90px; display: grid; grid-template-columns: 720px 1fr; gap: 64px; background: radial-gradient(circle at 85% 0%, #ffffff 0, #f6f5f1 46%, #eeedea 100%); }
+      .eyebrow { font-size: 20px; letter-spacing: .22em; color: #c6af94; font-weight: 700; }
+      h1 { font-family: "Noto Serif SC", "Microsoft YaHei", serif; font-size: 128px; line-height: .95; margin: 28px 0 20px; }
+      .tagline { font-size: 34px; line-height: 1.5; color: #64696f; }
+      .meta { display: flex; gap: 14px; margin-top: 34px; font-size: 19px; color: #64696f; }
+      .meta span { border: 1px solid #d9d7d2; border-radius: 999px; padding: 9px 18px; background: #fdfcfa; }
+      .hero { margin-top: 42px; border: 1px solid #d9d7d2; border-radius: 14px; overflow: hidden; background: #fdfcfa; box-shadow: 0 24px 60px rgba(51,60,80,.12); }
+      .hero img { width: 100%; display: block; }
+      .stack { display: flex; flex-direction: column; gap: 28px; }
+      .shot { border: 1px solid #d9d7d2; border-radius: 12px; overflow: hidden; background: #fdfcfa; }
+      .shot img { width: 100%; height: 390px; display: block; object-fit: cover; object-position: top; }
+      .shot p { margin: 0; padding: 12px 16px; font-size: 18px; color: #64696f; }
+      .note { margin-top: auto; border-top: 1px solid #d9d7d2; padding-top: 22px; font-size: 18px; line-height: 1.6; color: #64696f; }
+      .note strong { color: #2c3547; }
+      .mark { color: #2f5e45; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <p class="eyebrow">Pioneer · 2026-12-09 毕业设计展览</p>
+        <h1>Pioneer</h1>
+        <p class="tagline">安静、可恢复的模块化智能体工作台。</p>
+        <div class="meta"><span>Electron + React + TypeScript</span><span>真实只读 Harness</span></div>
+        <figure class="hero"><img src="assets/01-library.png" alt="Pioneer 工作区首页" /></figure>
+        <p class="note"><strong>工作区首页 · 会话标签 · 按需面板</strong><br />真实：应用外壳、受控只读 Run、停止、结果审阅、Diff、设置持久化。<br /><span class="mark">离线受控</span>：不联网、不调用真实模型；<span class="mark">设计预览</span>：命令面板、收件箱、8 模块与终端/验收/交付尚未实现。</p>
+      </section>
+      <section class="stack">
+        <figure class="shot"><img src="assets/06-run-log.png" alt="受控只读运行" /><p>离线受控只读 Run · 不调用真实模型</p></figure>
+        <figure class="shot"><img src="assets/02-workbench.png" alt="会话工作台" /><p>会话主轴 · 运行控制 · 结果审阅与 Diff</p></figure>
+      </section>
+    </main>
+  </body>
+</html>

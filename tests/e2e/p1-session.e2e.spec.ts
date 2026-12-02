@@ -805,7 +805,8 @@ test('branch tabs reveal real origin on focus and hover and handle changed sourc
     if (!partial) throw new Error('Missing branch tab geometry');
     expect(partial.x + partial.width).toBeGreaterThan(640);
     const scrollBeforeHover = await strip.evaluate((node) => node.scrollLeft);
-    await page.mouse.move(630, partial.y + 20);
+    const hoverX = Math.max(12, Math.min(partial.x + 12, 620));
+    await page.mouse.move(hoverX, partial.y + Math.min(20, partial.height - 8));
     await expect(page.locator('.session-branch-hint')).toBeVisible();
     expect(await strip.evaluate((node) => node.scrollLeft)).toBe(
       scrollBeforeHover,

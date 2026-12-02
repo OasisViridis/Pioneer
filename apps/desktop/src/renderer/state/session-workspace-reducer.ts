@@ -74,8 +74,40 @@ export type SessionWorkspaceAction = (
     }
   | { type: 'OPEN_SESSION'; id: SessionId }
   | { type: 'ACTIVATE_TAB' | 'CLOSE_TAB'; tabId: SessionTabId }
+  | {
+      type: 'SET_PROJECT_PINNED';
+      projectId: string;
+      pinned: boolean;
+    }
+  | {
+      type: 'SET_PROJECT_READ_ONLY';
+      projectId: string;
+      readOnly: boolean;
+    }
   | SessionOperation
 ) & { occurredAt?: number };
+
+const MAX_CLOSED_SESSIONS = 5;
+
+function setProjectFlag(
+  ids: string[] | undefined,
+  projectId: string,
+  enabled: boolean,
+): string[] | undefined {
+  const current = ids ?? [];
+  if (enabled === current.includes(projectId)) return ids;
+  return enabled
+    ? [...current, projectId]
+    : current.filter((id) => id !== projectId);
+}
+
+function forgetClosed(
+  closed: SessionId[] | undefined,
+  id: SessionId,
+): SessionId[] | undefined {
+  if (!closed?.includes(id)) return closed;
+  return closed.filter((closedId) => closedId !== id);
+}
 
 export const initialSessionWorkspaceState: SessionWorkspaceState = {
   sessions: [],
@@ -336,6 +368,7 @@ function reduce(
           openSessionIds: state.openSessionIds.includes(action.id)
             ? state.openSessionIds
             : [...state.openSessionIds, action.id],
+          closedSessionIds: forgetClosed(state.closedSessionIds, action.id),
           sessions: state.sessions.map((session) =>
             session === stored
               ? activity(session, state, action.occurredAt)
@@ -344,6 +377,26 @@ function reduce(
         },
         action.id,
       );
+    }
+    case 'SET_PROJECT_PINNED': {
+      const pinnedProjectIds = setProjectFlag(
+        state.pinnedProjectIds,
+        action.projectId,
+        action.pinned,
+      );
+      return pinnedProjectIds === state.pinnedProjectIds
+        ? state
+        : { ...state, pinnedProjectIds };
+    }
+    case 'SET_PROJECT_READ_ONLY': {
+      const readOnlyProjectIds = setProjectFlag(
+        state.readOnlyProjectIds,
+        action.projectId,
+        action.readOnly,
+      );
+      return readOnlyProjectIds === state.readOnlyProjectIds
+        ? state
+        : { ...state, readOnlyProjectIds };
     }
     case 'ACTIVATE_TAB': {
       if (
@@ -378,6 +431,10 @@ function reduce(
         openSessionIds: state.openSessionIds.filter(
           (id) => id !== action.tabId,
         ),
+        closedSessionIds: [
+          action.tabId,
+          ...(state.closedSessionIds ?? []).filter((id) => id !== action.tabId),
+        ].slice(0, MAX_CLOSED_SESSIONS),
         mruTabIds,
         activeTabId:
           state.activeTabId === action.tabId

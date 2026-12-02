@@ -20,6 +20,7 @@ import { failureText, rejectionText, visibleStatus } from '../state/run-view';
 export function RunPanel({
   session,
   project,
+  workspaceReadOnly,
   onRunTerminal,
   onRunSnapshot,
   onRunStarted,
@@ -29,6 +30,7 @@ export function RunPanel({
 }: {
   session: Session;
   project: ProjectSummary;
+  workspaceReadOnly?: boolean;
   onRunTerminal: (record: SessionRunRecord) => void;
   onRunSnapshot: (snapshot: RunSnapshot) => void;
   onRunStarted: (revision: number) => void;
@@ -49,6 +51,7 @@ export function RunPanel({
     permission?.sessionId === session.id && permission.projectId === project.id
       ? permission.mode
       : 'read_only';
+  const effectiveEditMode = workspaceReadOnly === true ? 'read_only' : editMode;
   const edit = state.runId
     ? state.context?.edit
     : session.lastRunView?.identity.revision === session.runRevision
@@ -73,7 +76,7 @@ export function RunPanel({
     !authorizing &&
     task.trim().length > 0 &&
     materials !== null &&
-    (editMode === 'read_only' || materials.length === 1);
+    (effectiveEditMode === 'read_only' || materials.length === 1);
   const selectMaterials = useCallback(
     (paths: string[]): void => {
       setSelection({ projectId: project.id, paths });
@@ -91,7 +94,7 @@ export function RunPanel({
       revision,
       task: instruction,
       materials: materials ?? [],
-      editMode,
+      editMode: effectiveEditMode,
       summaryText: project.name,
       onTerminal: onRunTerminal,
       onSnapshot: onRunSnapshot,
@@ -118,7 +121,11 @@ export function RunPanel({
           {status ?? '未运行'}
         </span>
         <span className="metadata">
-          {editMode === 'read_only' ? '只读运行' : '工作区修改 · 所选文本文件'}
+          {effectiveEditMode === 'read_only'
+            ? workspaceReadOnly === true
+              ? '工作区只读 · 仅可读取'
+              : '只读运行'
+            : '工作区修改 · 所选文本文件'}
         </span>
       </header>
       {state.rejectionCode !== null ? (
@@ -143,8 +150,8 @@ export function RunPanel({
         文件权限
         <select
           aria-label="文件权限"
-          value={editMode}
-          disabled={active || authorizing}
+          value={effectiveEditMode}
+          disabled={active || authorizing || workspaceReadOnly === true}
           onChange={(event) => {
             setPermission({
               sessionId: session.id,
@@ -154,10 +161,17 @@ export function RunPanel({
           }}
         >
           <option value="read_only">只读</option>
-          <option value="workspace_write">工作区内修改</option>
+          <option disabled={workspaceReadOnly === true} value="workspace_write">
+            工作区内修改{workspaceReadOnly === true ? '（工作区只读）' : ''}
+          </option>
         </select>
       </label>
-      {editMode === 'workspace_write' ? (
+      {workspaceReadOnly === true ? (
+        <p className="metadata">
+          工作区标记为只读：本次运行只能读取，不能写入。
+        </p>
+      ) : null}
+      {effectiveEditMode === 'workspace_write' ? (
         <p className="metadata">
           选择一个文本文件（最多 64 KiB）。Agent
           选定文件后可编辑，完成后可查看改动。

@@ -146,10 +146,10 @@ test('Library exposes deferred refresh progress, coalesces repeats, recovers fro
   try {
     const page = await application.firstWindow();
     const library = page.locator('.library');
-    const rescan = page.getByRole('button', { name: 'Rescan' });
+    const rescan = page.getByRole('button', { name: '刷新项目' });
     await rescan.click();
     await expect(library).toHaveAttribute('aria-busy', 'true');
-    await expect(library).toContainText('Refreshing project library…');
+    await expect(library).toContainText('正在刷新项目…');
 
     // The second DOM event reaches the same hook while the visible button is busy.
     await rescan.evaluate((button) => {
@@ -164,7 +164,7 @@ test('Library exposes deferred refresh progress, coalesces repeats, recovers fro
     await expect(library).toHaveAttribute('aria-busy', 'false');
     await expect(library).not.toContainText('E2E rescan failure.');
 
-    await page.getByRole('button', { name: 'Change workspace' }).click();
+    await page.getByRole('button', { name: '更换扫描文件夹…' }).click();
     await expect(library).toContainText(alternateRoot);
     await expect(
       page.getByRole('button', { name: 'Open project alternate-project' }),

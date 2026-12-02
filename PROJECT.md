@@ -52,7 +52,7 @@ interface PioneerDesktopApi extends SessionDesktopApi {
 
 当前设计目标是 [Pioneer v5 设计基线](docs/design/pioneer-v5/README.md)：功能行为见 [PIONEER-V5-PRODUCT-SPEC.md](docs/design/PIONEER-V5-PRODUCT-SPEC.md)，视觉与组件见 [DESIGN-SYSTEM.md](docs/design/DESIGN-SYSTEM.md)，屏幕清单见 [SCREEN-MAP.md](docs/design/pioneer-v5/SCREEN-MAP.md)。设计稿是目标，不是实现证明；模拟执行器、Git、终端、验收/交付、桌面与托盘都不能写成已实现。
 
-当前 renderer 仍是 Library + Session Tabs + 单个 Dock 的五个运行面板，与 v5 的工作区首页「此刻」、8 模块、标签组、命名布局、命令面板、收件箱、验收交付、终端、桌宠与托盘存在差距；逐项状态与实施票见[实现矩阵](docs/design/pioneer-v5/IMPLEMENTATION-MATRIX.md)。生产 token 仍是 `design/tokens/pioneer.tokens.json` 的 F9/S1 值，v5 色板、字体与圆角尚未迁移。
+当前 renderer 仍是 Library + Session Tabs + 单个 Dock 的五个运行面板，与 v5 的工作区首页「此刻」、8 模块、标签组、命名布局、命令面板、收件箱、验收交付、终端、桌宠与托盘存在差距；逐项状态与实施票见[实现矩阵](docs/design/pioneer-v5/IMPLEMENTATION-MATRIX.md)。生产 token 已迁移 v5 基础色板、离线 Noto 字体与圆角尺度；12 主题资产池、6 个 SVG 哈希与组件 adoption 仍待后续。
 
 F9 回填页 `925:3`、冻结 Make F9 与 Hazel v3.2 是历史设计证据，不再是当前入口。更早的 DEMO Lab（`132:2`）与 D03/D04 契约描述当时的 M3 实现，也不是当前 UI 目标。`WindowChrome` 未接线，应用当前使用原生窗口外观；托盘未实现，需 #27 的 Windows 交付决定。冻结 HTML demos 与电影素材独立于桌面运行时。当前 renderer 使用 `SessionWorkbench`，会话标签、Dock 与保存布局已经接通；不包含意图摘要或意图核对。`ProjectWorkspace` 是未挂载的历史参考。
 

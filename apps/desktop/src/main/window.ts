@@ -1,9 +1,11 @@
 import { app, BrowserWindow } from 'electron';
+import type { LaunchWindowOptions } from './launch-profile';
 import { secureMainWindow } from './security';
 
 export interface MainWindowOptions {
   entryUrl: string;
   preloadPath: string;
+  window?: LaunchWindowOptions;
 }
 
 /**
@@ -22,10 +24,13 @@ const usesBackgroundE2EWindow = (): boolean =>
 export const createMainWindow = ({
   entryUrl,
   preloadPath,
+  window,
 }: MainWindowOptions): BrowserWindow => {
   const background = usesBackgroundE2EWindow();
   const mainWindow = new BrowserWindow({
-    height: 800,
+    height: window?.height ?? 800,
+    width: window?.width ?? 1200,
+    ...(window === undefined ? {} : { title: window.title }),
     ...(background ? { focusable: false, opacity: 0, skipTaskbar: true } : {}),
     show: false,
     webPreferences: {
@@ -34,8 +39,13 @@ export const createMainWindow = ({
       preload: preloadPath,
       sandbox: true,
     },
-    width: 1200,
   });
+
+  if (window !== undefined) {
+    mainWindow.on('page-title-updated', (event) => {
+      event.preventDefault();
+    });
+  }
 
   secureMainWindow(mainWindow, entryUrl);
   mainWindow.once('ready-to-show', () => {

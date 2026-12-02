@@ -1,30 +1,34 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import type { ProjectSummary } from '../shared/contracts/catalog';
-import { querySessionActivity } from '../shared/session-activity';
 import { ProjectLibrary } from './components/ProjectLibrary';
 import { SettingsView } from './components/SettingsView';
 import { SessionTabStrip } from './components/SessionTabStrip';
-import { SessionList } from './components/SessionList';
 import { SessionWorkbench } from './components/SessionWorkbench';
 import { Modal } from './components/Modal';
 import { useCatalog } from './hooks/use-catalog';
 import { useSessionState } from './hooks/use-session-state';
+import './styles/motion.css';
 
 export const App = (): React.JSX.Element => {
   const catalog = useCatalog();
   const sessions = useSessionState(window.pioneer);
-  const [selectedProject, setSelectedProject] = useState<ProjectSummary | null>(
-    null,
-  );
+  useEffect(() => {
+    let current = true;
+    void window.pioneer.settings
+      .loadSettings()
+      .then((snapshot) => {
+        if (current)
+          document.documentElement.dataset.motion = snapshot.preferences.motion;
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, []);
   const { state, dispatch } = sessions;
   const active = state.sessions.find(
     (session) => session.id === state.activeTabId,
   );
-  const activity = querySessionActivity(state);
-  const orderedSessions = activity.sessions.flatMap(({ id }) => {
-    const session = state.sessions.find((item) => item.id === id);
-    return session ? [session] : [];
-  });
   const saveCopy =
     sessions.saveStatus.status === 'error'
       ? '尚未保存到本机'
@@ -33,6 +37,11 @@ export const App = (): React.JSX.Element => {
         : sessions.reloadHeld
           ? '已保存到本机，请再次刷新。'
           : '已保存到本机';
+  const createSession = (project: ProjectSummary, draft?: string): void => {
+    const id = `session:${crypto.randomUUID()}` as const;
+    if (!dispatch({ type: 'CREATE_SESSION', id, project })) return;
+    if (draft?.trim()) dispatch({ type: 'UPDATE_DRAFT', id, value: draft });
+  };
   return (
     <main aria-label="Pioneer workspace" className="app-shell session-shell">
       <div className="app-content" inert={sessions.closePhase !== null}>
@@ -48,18 +57,29 @@ export const App = (): React.JSX.Element => {
               >
                 <ProjectLibrary
                   {...catalog}
-                  onOpenProject={setSelectedProject}
+                  openIds={state.openSessionIds}
+                  onCreateSession={createSession}
+                  onOpenSession={(id) => {
+                    dispatch({ type: 'OPEN_SESSION', id });
+                  }}
+                  onTogglePin={(project, pinned) => {
+                    dispatch({
+                      type: 'SET_PROJECT_PINNED',
+                      projectId: project.id,
+                      pinned,
+                    });
+                  }}
+                  onToggleReadOnly={(project, readOnly) => {
+                    dispatch({
+                      type: 'SET_PROJECT_READ_ONLY',
+                      projectId: project.id,
+                      readOnly,
+                    });
+                  }}
+                  pinnedProjectIds={state.pinnedProjectIds ?? []}
+                  readOnlyProjectIds={state.readOnlyProjectIds ?? []}
+                  sessions={state.sessions}
                 />
-                <section className="library-sessions" aria-label="本机会话">
-                  <h2>最近会话</h2>
-                  <SessionList
-                    sessions={orderedSessions}
-                    openIds={state.openSessionIds}
-                    onOpen={(id) => {
-                      dispatch({ type: 'OPEN_SESSION', id });
-                    }}
-                  />
-                </section>
               </section>
             ) : state.activeTabId === 'settings' ? (
               <section
@@ -90,6 +110,10 @@ export const App = (): React.JSX.Element => {
                   sourceSession={state.sessions.find(
                     (session) => session.id === active.branchOrigin?.sessionId,
                   )}
+                  workspaceReadOnly={
+                    state.readOnlyProjectIds?.includes(active.project.id) ??
+                    false
+                  }
                   onBranch={(sourceId, messageIndex) =>
                     dispatch({
                       type: 'BRANCH_FROM_MESSAGE',
@@ -137,40 +161,6 @@ export const App = (): React.JSX.Element => {
           </section>
         )}
       </div>
-      {selectedProject && sessions.phase === 'ready' ? (
-        <Modal
-          title={`工作区会话 · ${selectedProject.name}`}
-          onClose={() => {
-            setSelectedProject(null);
-          }}
-        >
-          <p className="path-text">{selectedProject.absolutePath}</p>
-          <button
-            type="button"
-            className="button button--primary"
-            onClick={() => {
-              dispatch({
-                type: 'CREATE_SESSION',
-                id: `session:${crypto.randomUUID()}`,
-                project: selectedProject,
-              });
-              setSelectedProject(null);
-            }}
-          >
-            新建会话
-          </button>
-          <SessionList
-            sessions={orderedSessions.filter(
-              (session) => session.project.id === selectedProject.id,
-            )}
-            openIds={state.openSessionIds}
-            onOpen={(id) => {
-              dispatch({ type: 'OPEN_SESSION', id });
-              setSelectedProject(null);
-            }}
-          />
-        </Modal>
-      ) : null}
       {sessions.closePhase !== null ? (
         <Modal
           title="关闭前保存会话"

@@ -10,6 +10,7 @@ export default defineConfig({
     'window-lifecycle.e2e.spec.ts',
     'tab-strip.e2e.spec.ts',
     'catalog-state.e2e.spec.ts',
+    'settings-preferences.e2e.spec.ts',
     'offline-fonts.e2e.spec.ts',
     'p1-session.e2e.spec.ts',
     'session-lifecycle.e2e.spec.ts',

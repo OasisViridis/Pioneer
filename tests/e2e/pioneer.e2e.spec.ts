@@ -74,12 +74,12 @@ test('opens fixture projects and restores stored sessions in unique MRU tabs wit
     await expect(page.getByText('not-a-project.txt')).toHaveCount(0);
 
     // The exported color proposal reaches a real Electron renderer through
-    // the generated semantic alias; font and relative spacing stay compatible.
+    // the generated semantic alias; the offline Noto stack starts the body font.
     const html = page.locator('html');
     await expect(html).toHaveCSS('color', 'rgb(44, 53, 71)');
     await expect(html).toHaveCSS(
       'font-family',
-      'Inter, "Noto Sans SC", system-ui, sans-serif',
+      '"Noto Sans SC", "Microsoft YaHei UI", system-ui, sans-serif',
     );
     const alphaPoster = page.getByRole('button', {
       name: 'Open project alpha-app',
@@ -100,7 +100,7 @@ test('opens fixture projects and restores stored sessions in unique MRU tabs wit
     await page.getByRole('tab', { name: 'Library' }).click();
     await page.getByRole('button', { name: 'Open project alpha-app' }).click();
     await page
-      .getByRole('dialog')
+      .locator('.library-detail')
       .getByRole('button', { name: '打开会话 alpha-app', exact: true })
       .click();
     await expect(page.getByRole('tab', { name: 'alpha-app' })).toHaveCount(1);

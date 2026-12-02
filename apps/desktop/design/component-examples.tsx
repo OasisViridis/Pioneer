@@ -20,14 +20,23 @@ export function WorkspacePosterExamples(
   project: ProjectSummary,
   onOpen: (project: ProjectSummary) => void,
 ) {
+  const props = {
+    project,
+    sessions: [],
+    selected: false,
+    pinned: false,
+    readOnly: false,
+    onSelect: onOpen,
+    onOpenRecent: onOpen,
+    onTogglePin: () => undefined,
+  };
   return {
-    'Cover=Code': <ProjectPoster project={project} onOpen={onOpen} />,
-    'Cover=Map': <ProjectPoster project={project} onOpen={onOpen} />,
-    'Cover=Doc': <ProjectPoster project={project} onOpen={onOpen} />,
+    'Cover=Code': <ProjectPoster {...props} />,
+    'Cover=Map': <ProjectPoster {...props} />,
+    'Cover=Doc': <ProjectPoster {...props} />,
     'Cover=Unavailable': (
       <ProjectPoster
-        project={project}
-        onOpen={onOpen}
+        {...props}
         unavailableReason="目录状态已过期，请重新扫描后打开。"
       />
     ),

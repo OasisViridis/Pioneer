@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import type {
+  Session,
   SessionTabId,
   SessionWorkspaceState,
 } from '../../shared/contracts/session-workspace';
@@ -16,6 +17,9 @@ import {
   resolveBranchOrigin,
   type BranchOriginView,
 } from '../state/session-branch-origin';
+import { sessionStatusView, workspaceInitial } from './library-model';
+import { workspaceIdentity } from './workspace-identity';
+import '../styles/session-tabs.css';
 
 export function SessionTabStrip({
   state,
@@ -32,10 +36,18 @@ export function SessionTabStrip({
   const [dismissedOrigin, setDismissedOrigin] = useState<SessionTabId | null>(
     null,
   );
+  const [editingId, setEditingId] = useState<SessionTabId | null>(null);
+  const [overflowOpen, setOverflowOpen] = useState(false);
+  const closedIds = state.closedSessionIds ?? [];
+  const closedSessions = closedIds
+    .map((id) => state.sessions.find((session) => session.id === id))
+    .filter((session): session is Session => session !== undefined)
+    .slice(0, 5);
   const tabs: {
     id: SessionTabId;
     label: string;
     project?: string;
+    session?: Session;
     origin?: BranchOriginView | null;
   }[] = [
     { id: 'library', label: 'Library' },
@@ -48,6 +60,7 @@ export function SessionTabStrip({
               id,
               label: session.title,
               project: session.project.name,
+              session,
               origin: resolveBranchOrigin(
                 session.branchOrigin,
                 state.sessions.find(
@@ -59,6 +72,9 @@ export function SessionTabStrip({
         : [];
     }),
   ];
+  const sessionTabs = tabs.filter(
+    (tab) => tab.id !== 'library' && tab.id !== 'settings',
+  );
   useLayoutEffect(() => {
     if (!restoreFocus.current) return;
     restoreFocus.current = false;
@@ -66,14 +82,44 @@ export function SessionTabStrip({
   }, [state.activeTabId, state.openSessionIds]);
   useEffect(() => {
     const dismiss = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape')
+      if (event.key === 'Escape') {
         setDismissedOrigin(hoveredOrigin ?? focusedOrigin);
+        setOverflowOpen(false);
+      }
     };
     window.addEventListener('keydown', dismiss);
     return () => {
       window.removeEventListener('keydown', dismiss);
     };
   }, [hoveredOrigin, focusedOrigin]);
+  useEffect(() => {
+    const shortcut = (event: globalThis.KeyboardEvent): void => {
+      if (!event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!event.shiftKey && event.code === 'Digit0') {
+        event.preventDefault();
+        dispatch({ type: 'ACTIVATE_TAB', tabId: 'library' });
+        return;
+      }
+      if (!event.shiftKey && event.code === 'KeyW') {
+        const activeTabId = state.activeTabId;
+        if (activeTabId === 'library' || activeTabId === 'settings') return;
+        event.preventDefault();
+        restoreFocus.current = true;
+        dispatch({ type: 'CLOSE_TAB', tabId: activeTabId });
+        return;
+      }
+      if (event.shiftKey && event.code === 'KeyT') {
+        const [mostRecent] = state.closedSessionIds ?? [];
+        if (!mostRecent) return;
+        event.preventDefault();
+        dispatch({ type: 'OPEN_SESSION', id: mostRecent });
+      }
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => {
+      window.removeEventListener('keydown', shortcut);
+    };
+  }, [dispatch, state.activeTabId, state.closedSessionIds]);
   const activate = (id: SessionTabId): void => {
     dispatch({ type: 'ACTIVATE_TAB', tabId: id });
     elements.current.get(id)?.focus();
@@ -82,6 +128,7 @@ export function SessionTabStrip({
     event: KeyboardEvent<HTMLButtonElement>,
     id: SessionTabId,
   ): void => {
+    if (editingId === id) return;
     const index = tabs.findIndex((tab) => tab.id === id);
     let target: number | undefined;
     if (event.key === 'Home') target = 0;
@@ -89,6 +136,13 @@ export function SessionTabStrip({
     if (event.key === 'ArrowLeft')
       target = (index - 1 + tabs.length) % tabs.length;
     if (event.key === 'ArrowRight') target = (index + 1) % tabs.length;
+    if (event.key === 'F2' && id !== 'library' && id !== 'settings')
+      target = undefined;
+    if (event.key === 'F2' && id !== 'library' && id !== 'settings') {
+      event.preventDefault();
+      setEditingId(id);
+      return;
+    }
     const tab = target === undefined ? undefined : tabs[target];
     if (!tab) return;
     event.preventDefault();
@@ -167,6 +221,7 @@ export function SessionTabStrip({
               ? `来源：${tab.origin.title} · 第 ${String(tab.origin.messageIndex + 1)} 条消息`
               : '来源不可用';
           const originDescriptionId = `tab-${tab.id}-branch-description`;
+          const status = tab.session ? sessionStatusView(tab.session) : null;
           return (
             <div className="tab-strip__item" key={tab.id} role="presentation">
               <button
@@ -182,6 +237,11 @@ export function SessionTabStrip({
                 type="button"
                 onClick={() => {
                   activate(tab.id);
+                }}
+                onDoubleClick={(event) => {
+                  if (tab.id === 'library' || tab.id === 'settings') return;
+                  event.preventDefault();
+                  setEditingId(tab.id);
                 }}
                 onFocus={(event) => {
                   if (tab.origin) {
@@ -214,6 +274,12 @@ export function SessionTabStrip({
                       current === tab.id ? null : current,
                     );
                 }}
+                onAuxClick={(event) => {
+                  if (event.button !== 1 || !tab.session) return;
+                  event.preventDefault();
+                  restoreFocus.current = selected;
+                  dispatch({ type: 'CLOSE_TAB', tabId: tab.id });
+                }}
                 onKeyDown={(event) => {
                   keydown(event, tab.id);
                 }}
@@ -222,16 +288,60 @@ export function SessionTabStrip({
                   else elements.current.delete(tab.id);
                 }}
               >
-                {tab.origin ? (
+                {tab.session ? (
+                  <span
+                    aria-hidden="true"
+                    className="session-tab-identity"
+                    style={workspaceIdentity(tab.session.project.coverSeed)}
+                  >
+                    {workspaceInitial(tab.session.project.name)}
+                  </span>
+                ) : null}
+                {editingId === tab.id && tab.session ? (
+                  <input
+                    aria-label="重命名标签"
+                    autoFocus
+                    className="session-tab-rename"
+                    defaultValue={tab.label}
+                    maxLength={40}
+                    onBlur={(event) => {
+                      const title = event.currentTarget.value.trim();
+                      if (title && title !== tab.label)
+                        dispatch({
+                          type: 'RENAME_SESSION',
+                          id: tab.id as `session:${string}`,
+                          title,
+                        });
+                      setEditingId(null);
+                    }}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                    }}
+                    onKeyDown={(event) => {
+                      event.stopPropagation();
+                      if (event.nativeEvent.isComposing) return;
+                      if (event.key === 'Enter') event.currentTarget.blur();
+                      if (event.key === 'Escape') setEditingId(null);
+                    }}
+                  />
+                ) : (
                   <span className="session-tab-label">
                     <span className="session-tab-label__text">{tab.label}</span>
-                    <span className="session-branch-badge" aria-hidden="true">
-                      分支
-                    </span>
+                    {tab.origin ? (
+                      <span className="session-branch-badge" aria-hidden="true">
+                        分支
+                      </span>
+                    ) : null}
                   </span>
-                ) : (
-                  <span>{tab.label}</span>
                 )}
+                {status ? (
+                  <span
+                    aria-hidden="true"
+                    className="session-tab-status"
+                    data-tone={status.tone}
+                    title={status.label}
+                  />
+                ) : null}
                 {tab.project ? <small>{tab.project}</small> : null}
                 {tab.origin ? (
                   <>
@@ -258,6 +368,9 @@ export function SessionTabStrip({
                     setDismissedOrigin((current) =>
                       current === tab.id ? null : current,
                     );
+                    setEditingId((current) =>
+                      current === tab.id ? null : current,
+                    );
                     dispatch({ type: 'CLOSE_TAB', tabId: tab.id });
                   }}
                 >
@@ -267,6 +380,70 @@ export function SessionTabStrip({
             </div>
           );
         })}
+        {sessionTabs.length > 3 || closedSessions.length > 0 ? (
+          <div className="session-tabs-overflow">
+            <button
+              aria-expanded={overflowOpen}
+              aria-haspopup="menu"
+              aria-label={`全部标签与最近关闭：${String(sessionTabs.length)} 个打开，${String(closedSessions.length)} 个最近关闭`}
+              className="quiet-button"
+              onClick={() => {
+                setOverflowOpen((open) => !open);
+              }}
+              type="button"
+            >
+              {sessionTabs.length} ⌄
+            </button>
+            {overflowOpen ? (
+              <div
+                aria-label="全部标签与最近关闭"
+                className="session-tabs-menu"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setOverflowOpen(false);
+                }}
+                onMouseLeave={() => {
+                  setOverflowOpen(false);
+                }}
+                role="menu"
+              >
+                <p>打开的标签 · {sessionTabs.length}</p>
+                {sessionTabs.map((tab) => (
+                  <button
+                    aria-label={`切换到 ${tab.label}`}
+                    key={tab.id}
+                    onClick={() => {
+                      activate(tab.id);
+                      setOverflowOpen(false);
+                    }}
+                    role="menuitem"
+                    type="button"
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+                {closedSessions.length > 0 ? (
+                  <>
+                    <p>最近关闭 · Alt+Shift+T</p>
+                    {closedSessions.map((session) => (
+                      <button
+                        aria-label={`重新打开 ${session.title}`}
+                        key={session.id}
+                        onClick={() => {
+                          dispatch({ type: 'OPEN_SESSION', id: session.id });
+                          setOverflowOpen(false);
+                        }}
+                        role="menuitem"
+                        type="button"
+                      >
+                        重新打开 {session.title}
+                      </button>
+                    ))}
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </nav>
       {hintId && hintId !== dismissedOrigin && hintTab?.origin
         ? createPortal(

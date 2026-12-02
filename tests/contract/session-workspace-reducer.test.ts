@@ -267,3 +267,104 @@ describe('P3-A run revision and persisted summary (#17)', () => {
     expect(state.sessions[0]?.dock.columns.flat()).toContain('runlog');
   });
 });
+
+describe('v5 workspace home preferences', () => {
+  it('persists pinned and read-only project ids without touching sessions', () => {
+    let state = sessionWorkspaceReducer(initialSessionWorkspaceState, {
+      type: 'CREATE_SESSION',
+      id: 'session:a',
+      project,
+    });
+    state = sessionWorkspaceReducer(state, {
+      type: 'SET_PROJECT_PINNED',
+      projectId: 'alpha',
+      pinned: true,
+    });
+    state = sessionWorkspaceReducer(state, {
+      type: 'SET_PROJECT_READ_ONLY',
+      projectId: 'alpha',
+      readOnly: true,
+    });
+    expect(state.pinnedProjectIds).toEqual(['alpha']);
+    expect(state.readOnlyProjectIds).toEqual(['alpha']);
+    const unchanged = state;
+    expect(
+      sessionWorkspaceReducer(state, {
+        type: 'SET_PROJECT_PINNED',
+        projectId: 'alpha',
+        pinned: true,
+      }),
+    ).toBe(unchanged);
+    state = sessionWorkspaceReducer(state, {
+      type: 'SET_PROJECT_PINNED',
+      projectId: 'alpha',
+      pinned: false,
+    });
+    state = sessionWorkspaceReducer(state, {
+      type: 'SET_PROJECT_READ_ONLY',
+      projectId: 'alpha',
+      readOnly: false,
+    });
+    expect(state.pinnedProjectIds).toEqual([]);
+    expect(state.readOnlyProjectIds).toEqual([]);
+    expect(state.sessions[0]?.draft).toBe('');
+    expect(SessionStateSchema.safeParse(state).success).toBe(true);
+  });
+
+  it('records recently closed tabs (newest first, max 5) and forgets them on reopen', () => {
+    let state = initialSessionWorkspaceState;
+    for (let index = 0; index < 7; index += 1) {
+      state = sessionWorkspaceReducer(state, {
+        type: 'CREATE_SESSION',
+        id: `session:${String(index)}`,
+        project,
+      });
+      state = sessionWorkspaceReducer(state, {
+        type: 'CLOSE_TAB',
+        tabId: `session:${String(index)}`,
+      });
+    }
+    expect(state.closedSessionIds).toEqual([
+      'session:6',
+      'session:5',
+      'session:4',
+      'session:3',
+      'session:2',
+    ]);
+    expect(SessionStateSchema.safeParse(state).success).toBe(true);
+    state = sessionWorkspaceReducer(state, {
+      type: 'OPEN_SESSION',
+      id: 'session:4',
+    });
+    expect(state.closedSessionIds).toEqual([
+      'session:6',
+      'session:5',
+      'session:3',
+      'session:2',
+    ]);
+    expect(state.activeTabId).toBe('session:4');
+  });
+
+  it('keeps every earlier v8 record valid with empty preference defaults', () => {
+    const state = sessionWorkspaceReducer(initialSessionWorkspaceState, {
+      type: 'CREATE_SESSION',
+      id: 'session:a',
+      project,
+    });
+    const {
+      pinnedProjectIds,
+      readOnlyProjectIds,
+      closedSessionIds,
+      ...legacy
+    } = state;
+    expect(
+      pinnedProjectIds === undefined &&
+        readOnlyProjectIds === undefined &&
+        closedSessionIds === undefined,
+    ).toBe(true);
+    const parsed = SessionStateSchema.parse(legacy);
+    expect(parsed.pinnedProjectIds).toBeUndefined();
+    expect(parsed.readOnlyProjectIds).toBeUndefined();
+    expect(parsed.closedSessionIds).toBeUndefined();
+  });
+});

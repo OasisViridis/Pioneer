@@ -3,6 +3,15 @@ import { z } from 'zod';
 import type { CatalogResult } from '../shared/contracts/catalog';
 import { IPC_CHANNELS, WRITE_IPC_CHANNELS } from '../shared/contracts/ipc';
 import {
+  SETTINGS_IPC_CHANNELS,
+  SETTINGS_PREFERENCE_KEYS,
+  SettingsPreferencesSchema,
+  SettingsResetResultSchema,
+  SettingsSnapshotSchema,
+  type SettingsExecutorInfo,
+  type SettingsSnapshot,
+} from '../shared/contracts/settings';
+import {
   WriteExecutionResultSchema,
   WriteIpcRequestSchema,
   WriteReviewReplySchema,
@@ -16,6 +25,12 @@ import {
   EmptyIpcRequestSchema,
 } from '../shared/validation';
 import type { CatalogService } from './catalog/catalog-service';
+import { SESSION_STATE_FILE_NAME } from './session-state-store';
+import {
+  SETTINGS_FILE_NAME,
+  type SettingsStore,
+  type SettingsStoreSnapshot,
+} from './settings-store';
 import { refusedExecution, stampExecutionResult } from './write-execution';
 
 export interface SenderFrameLike {
@@ -185,6 +200,110 @@ function prepareRefusal(
   code: 'INVALID_REQUEST' | 'UNTRUSTED_SENDER',
 ): WriteReviewReply {
   return WriteReviewReplySchema.parse({ ok: false, code });
+}
+
+export interface SettingsRuntimeInfo {
+  app: {
+    version: string;
+    buildMode: 'production' | 'development';
+    isPackaged: boolean;
+  };
+  dataDirectory: string;
+  executor: SettingsExecutorInfo;
+}
+
+export interface SettingsIpcDependencies extends Pick<
+  CatalogIpcDependencies,
+  'ipcMain' | 'mainWindow' | 'expectedRendererUrl'
+> {
+  store: SettingsStore;
+  runtime: () => SettingsRuntimeInfo;
+}
+
+const SavePreferencesRequestSchema = z.tuple([SettingsPreferencesSchema]);
+
+function composeSettingsSnapshot(
+  snapshot: SettingsStoreSnapshot,
+  runtime: SettingsRuntimeInfo,
+): SettingsSnapshot {
+  return SettingsSnapshotSchema.parse({
+    rootPath: snapshot.rootPath,
+    preferences: snapshot.preferences,
+    warning: snapshot.warning,
+    data: {
+      directory: runtime.dataDirectory,
+      settingsFile: SETTINGS_FILE_NAME,
+      sessionStateFile: SESSION_STATE_FILE_NAME,
+      settingsKeys: ['rootPath', ...SETTINGS_PREFERENCE_KEYS],
+      backupFiles: snapshot.backupFiles,
+    },
+    app: runtime.app,
+    executor: runtime.executor,
+  });
+}
+
+/**
+ * Registers the local settings surface. Reads are payload-free, the preference
+ * write accepts exactly one validated record, and every handler checks the
+ * trusted main frame before touching the settings file.
+ */
+export function registerSettingsIpc(
+  dependencies: SettingsIpcDependencies,
+): void {
+  const trusted = (event: IpcInvokeEventLike): void => {
+    if (
+      !isTrustedSender(
+        event,
+        dependencies.mainWindow,
+        dependencies.expectedRendererUrl,
+      )
+    ) {
+      throw new Error('Untrusted IPC sender');
+    }
+  };
+
+  dependencies.ipcMain.handle(
+    SETTINGS_IPC_CHANNELS.load,
+    async (event, ...args) => {
+      trusted(event);
+      if (!EmptyIpcRequestSchema.safeParse(args).success) {
+        throw new Error('Invalid settings load request');
+      }
+      const snapshot = await dependencies.store.load();
+      return composeSettingsSnapshot(snapshot, dependencies.runtime());
+    },
+  );
+  dependencies.ipcMain.handle(
+    SETTINGS_IPC_CHANNELS.savePreferences,
+    async (event, ...args) => {
+      trusted(event);
+      const request = SavePreferencesRequestSchema.safeParse(args);
+      if (!request.success) {
+        throw new Error('Invalid settings save request');
+      }
+      const snapshot = await dependencies.store.savePreferences(
+        request.data[0],
+      );
+      return composeSettingsSnapshot(snapshot, dependencies.runtime());
+    },
+  );
+  dependencies.ipcMain.handle(
+    SETTINGS_IPC_CHANNELS.reset,
+    async (event, ...args) => {
+      trusted(event);
+      if (!EmptyIpcRequestSchema.safeParse(args).success) {
+        throw new Error('Invalid settings reset request');
+      }
+      const outcome = await dependencies.store.reset();
+      return SettingsResetResultSchema.parse({
+        snapshot: composeSettingsSnapshot(
+          outcome.snapshot,
+          dependencies.runtime(),
+        ),
+        backupPath: outcome.backupPath,
+      });
+    },
+  );
 }
 
 /**

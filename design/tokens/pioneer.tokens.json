@@ -1,25 +1,27 @@
 {
-  "$description": "Single Light production input. Git review accepts changes; Figma is a proposal source. S1 preserves the accepted main palette except the explicitly reviewed muted surface and its paired secondary foreground.",
+  "$description": "Single Light production input. Git review accepts changes; Figma is a proposal source. Migrated to the Pioneer v5 base palette (D-07) while retaining the accepted S1 semantic aliases and muted surface.",
   "hazel": {
     "canvas": {
       "$type": "color",
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.9450980392156862, 0.9490196078431372, 0.9333333333333333
+          0.9647058823529412, 0.9607843137254902, 0.9450980392156862
         ],
         "alpha": 1
-      }
+      },
+      "$description": "Pioneer v5 canvas #F6F5F1; replaces the S1 runtime #F1F2EE."
     },
     "surface": {
       "$type": "color",
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.9764705882352941, 0.9803921568627451, 0.9686274509803922
+          0.9921568627450981, 0.9882352941176471, 0.9803921568627451
         ],
         "alpha": 1
-      }
+      },
+      "$description": "Pioneer v5 paper #FDFCFA; replaces the S1 runtime #F9FAF7."
     },
     "ink": {
       "$type": "color",
@@ -39,6 +41,17 @@
         "alpha": 1
       }
     },
+    "navy-deep": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1450980392156863, 0.17254901960784313, 0.23137254901960785
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer v5 navyDeep: primary hover and toast background."
+    },
     "secondary": {
       "$type": "color",
       "$value": {
@@ -55,20 +68,55 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.8274509803921568, 0.8274509803921568, 0.8274509803921568
+          0.8509803921568627, 0.8431372549019608, 0.8235294117647058
         ],
         "alpha": 1
-      }
+      },
+      "$description": "Pioneer v5 silver #D9D7D2; replaces the S1 runtime #D3D3D3."
+    },
+    "silver-2": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9058823529411765, 0.8980392156862745, 0.8784313725490196
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer v5 silver-2 light border."
+    },
+    "control": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.5215686274509804, 0.5529411764705883, 0.5725490196078431
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer v5 control: icon and control edge; 3.29:1 on paper, not for small body text."
     },
     "mint": {
       "$type": "color",
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.8431372549019608, 0.8901960784313725, 0.8549019607843137
+          0.8627450980392157, 0.9137254901960784, 0.8745098039215686
         ],
         "alpha": 1
-      }
+      },
+      "$description": "Pioneer v5 mint #DCE9DF."
+    },
+    "mint-2": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.7764705882352941, 0.8627450980392157, 0.796078431372549
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer v5 mint-2 success hover/selected."
     },
     "slate": {
       "$type": "color",
@@ -120,15 +168,49 @@
         "alpha": 1
       }
     },
+    "gold-soft": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9450980392156862, 0.9137254901960784, 0.8705882352941177
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer v5 gold-soft warning surface."
+    },
     "success-ink": {
       "$type": "color",
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.20784313725490197, 0.39215686274509803, 0.29411764705882354
+          0.1843137254901961, 0.3686274509803922, 0.27058823529411763
         ],
         "alpha": 1
-      }
+      },
+      "$description": "Pioneer v5 mintInk #2F5E45, 5.97:1 on mint; keeps the existing success-ink name."
+    },
+    "berry": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.5803921568627451, 0.29411764705882354, 0.34901960784313724
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer v5 berry danger/failure emphasis; pairs with rose at 4.57:1."
+    },
+    "rose": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9215686274509803, 0.8549019607843137, 0.8549019607843137
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer v5 rose danger surface."
     },
     "danger-ink": {
       "$type": "color",
@@ -141,6 +223,28 @@
       },
       "$description": "DESIGN-SYSTEM error ink #934342 for failed, rejected and changed states."
     },
+    "danger": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.6980392156862745, 0.3254901960784314, 0.3215686274509804
+        ],
+        "alpha": 1
+      },
+      "$description": "Existing danger action #B25352 retained as a primitive; v5 berry does not replace danger semantics yet."
+    },
+    "desk": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.788235294117647, 0.796078431372549, 0.7843137254901961
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer v5 desk demo desktop background; not used by product UI."
+    },
     "tool-surface": {
       "$type": "color",
       "$value": {
@@ -150,7 +254,7 @@
         ],
         "alpha": 1
       },
-      "$description": "Accepted S1 proposal from native color/surface-muted, #eeedea; replaces runtime #eef1f3."
+      "$description": "Accepted S1 proposal from native color/surface-muted, #eeedea; replaces runtime #eef1f3 and is the Pioneer v5 muted surface."
     }
   },
   "pioneer": {
@@ -176,11 +280,7 @@
     },
     "focus": {
       "$type": "color",
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [0.0, 0.44313725490196076, 0.8901960784313725],
-        "alpha": 1
-      }
+      "$value": "{hazel.navy}"
     },
     "muted": {
       "$type": "color",
@@ -197,16 +297,74 @@
         "unit": "rem"
       }
     },
+    "radius-4": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0.25,
+        "unit": "rem"
+      }
+    },
+    "radius-6": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0.375,
+        "unit": "rem"
+      }
+    },
+    "radius-8": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0.5,
+        "unit": "rem"
+      }
+    },
+    "radius-9": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0.5625,
+        "unit": "rem"
+      }
+    },
+    "radius-12": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0.75,
+        "unit": "rem"
+      }
+    },
+    "radius-16": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1,
+        "unit": "rem"
+      }
+    },
     "space": {
       "$type": "dimension",
       "$value": {
-        "value": 1.0,
+        "value": 1,
         "unit": "rem"
       }
     },
     "font-body": {
       "$type": "fontFamily",
-      "$value": ["Inter", "Noto Sans SC", "system-ui", "sans-serif"]
+      "$value": [
+        "Noto Sans SC",
+        "Microsoft YaHei UI",
+        "system-ui",
+        "sans-serif"
+      ],
+      "$description": "Offline Noto Sans SC first; the runtime Inter dependency is removed per D-07. No remote font loading."
+    },
+    "font-serif": {
+      "$type": "fontFamily",
+      "$value": ["Noto Serif SC", "SimSun", "serif"],
+      "$description": "Offline Noto Serif SC first for display headings; no remote Pioneer Serif."
+    },
+    "font-mono": {
+      "$type": "fontFamily",
+      "$value": ["Consolas", "ui-monospace", "monospace"],
+      "$description": "Consolas/system mono fallback per D-07; JetBrains Mono is not packaged."
     },
     "line-height-body": {
       "$type": "number",
