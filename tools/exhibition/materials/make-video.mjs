@@ -6,7 +6,7 @@ const images = [
   'docs/exhibition/Pioneer-展台屏幕-1920x1080.png',
   'docs/exhibition/assets/01-library.png',
   'docs/exhibition/assets/02-workbench.png',
-  'docs/exhibition/assets/03-controlled-run.png',
+  'docs/exhibition/assets/06-run-log.png',
   'docs/exhibition/assets/05-settings.png',
 ];
 const inputs = images.flatMap((path) => ['-loop', '1', '-t', '6', '-i', path]);
@@ -40,7 +40,7 @@ const base = spawnSync(
     'yuv420p',
     '-t',
     '30',
-    'docs/exhibition/video/base.mp4',
+    'tmp/exhibition-base.mp4',
   ],
   { stdio: 'inherit' },
 );
@@ -53,7 +53,7 @@ const loop = spawnSync(
     '-stream_loop',
     '5',
     '-i',
-    'docs/exhibition/video/base.mp4',
+    'tmp/exhibition-base.mp4',
     '-c',
     'copy',
     '-t',
