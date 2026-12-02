@@ -12,6 +12,7 @@
     "dev": "pnpm --filter @pioneer/desktop start",
     "exhibition:start": "pnpm --filter @pioneer/desktop start:exhibition",
     "exhibition:package": "pnpm --filter @pioneer/desktop package:exhibition",
+    "exhibition:portable": "pnpm exhibition:package && node tools/exhibition/build-portable.mjs",
     "exhibition:verify": "node tools/exhibition/verify-build-isolation.mjs",
     "exhibition:reset": "node tools/exhibition/reset-data.mjs",
     "format": "prettier --write apps/desktop tests/contract tests/e2e tests/helpers package.json pnpm-workspace.yaml eslint.config.mjs vitest.config.ts design tools/design-*.mjs tests/design-sync tools/experiments tests/experiments",

@@ -1,6 +1,7 @@
 import CopyWebpackPlugin from 'copy-webpack-plugin';
 import path from 'node:path';
 import HtmlWebpackPlugin from 'html-webpack-plugin';
+import webpack from 'webpack';
 import type { Compiler, Configuration } from 'webpack';
 
 const PACKAGED_CONTENT_SECURITY_POLICY =
@@ -57,6 +58,9 @@ const config: Configuration = {
           to: 'assets/font-licenses',
         },
       ],
+    }),
+    new webpack.DefinePlugin({
+      PIONEER_EXHIBITION_BUILD: JSON.stringify(false),
     }),
   ],
   resolve: {

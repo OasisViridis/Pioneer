@@ -3,6 +3,7 @@ demos/
 design-specs/
 node_modules/
 out/
+out-exhibition/
 .webpack/
 coverage/
 playwright-report/

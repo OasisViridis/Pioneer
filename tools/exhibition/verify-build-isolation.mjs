@@ -20,8 +20,10 @@ const repositoryRoot = path.resolve(
 );
 const appDir = path.join(repositoryRoot, 'apps', 'desktop');
 const workRoot = path.join(repositoryRoot, 'tmp', 'exhibition-isolation');
-const productOutput = path.join(workRoot, 'product-main');
-const exhibitionOutput = path.join(workRoot, 'exhibition-main');
+const productMainOutput = path.join(workRoot, 'product-main');
+const exhibitionMainOutput = path.join(workRoot, 'exhibition-main');
+const productRendererOutput = path.join(workRoot, 'product-renderer');
+const exhibitionRendererOutput = path.join(workRoot, 'exhibition-renderer');
 const productPackagedRoot = path.join(appDir, 'out');
 const exhibitionPackagedRoot = path.join(appDir, 'out-exhibition');
 
@@ -53,35 +55,33 @@ function readPackagedAsarText(directory) {
     .join('\n');
 }
 
-function bundle(config, outputPath) {
+function bundle(config, options) {
   const entry =
-    typeof config.entry === 'string'
-      ? path.resolve(appDir, config.entry)
-      : config.entry;
+    typeof options.entry === 'string' && !path.isAbsolute(options.entry)
+      ? path.resolve(appDir, options.entry)
+      : options.entry;
+  const defines = options.defines ?? {};
   return new Promise((resolve, reject) => {
     webpack(
       {
         ...config,
         context: appDir,
         mode: 'production',
-        target: 'electron-main',
+        target: options.target,
         devtool: false,
         entry,
         output: {
-          path: outputPath,
-          filename: 'main.js',
-          libraryTarget: 'commonjs2',
+          path: options.outputPath,
+          filename: options.filename,
+          ...(options.libraryTarget === undefined
+            ? {}
+            : { libraryTarget: options.libraryTarget }),
         },
         plugins: [
           ...(config.plugins ?? []),
-          new webpack.DefinePlugin({
-            MAIN_WINDOW_WEBPACK_ENTRY: JSON.stringify(
-              'file:///build-isolation/index.html',
-            ),
-            MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: JSON.stringify(
-              '/build-isolation/preload.js',
-            ),
-          }),
+          ...(Object.keys(defines).length === 0
+            ? []
+            : [new webpack.DefinePlugin(defines)]),
         ],
       },
       (error, stats) => {
@@ -117,42 +117,109 @@ async function main() {
   const seed = await jiti.import(
     path.join(appDir, 'src/main/exhibition/seed-data.ts'),
   );
-  const requiredMarkers = [
+  const rendererMarkers = await jiti.import(
+    path.join(appDir, 'src/renderer/exhibition/markers.ts'),
+  );
+  const requiredMainMarkers = [
     markers.EXHIBITION_BUILD_MARKER,
     markers.EXHIBITION_WINDOW_TITLE,
     markers.EXHIBITION_ADAPTER_LABEL,
     ...seed.EXHIBITION_SEED_PROJECTS.map((project) => project.directory),
     ...seed.EXHIBITION_SEED_SESSION_MARKERS,
   ];
+  const requiredRendererMarkers = [
+    rendererMarkers.EXHIBITION_RENDERER_MARKER,
+    rendererMarkers.EXHIBITION_CORNER_BADGE_LABEL,
+  ];
 
   rmSync(workRoot, { force: true, recursive: true });
   mkdirSync(workRoot, { recursive: true });
 
-  const productConfig = await loadDefault('webpack.main.config.ts');
-  const exhibitionConfig = await loadDefault(
+  const productMainConfig = await loadDefault('webpack.main.config.ts');
+  const exhibitionMainConfig = await loadDefault(
     'webpack.main.exhibition.config.ts',
   );
-  await bundle(productConfig, productOutput);
-  await bundle(exhibitionConfig, exhibitionOutput);
-  const productText = readBundleText(productOutput);
-  const exhibitionText = readBundleText(exhibitionOutput);
-  const productHits = requiredMarkers.filter((marker) =>
-    productText.includes(marker),
+  const productRendererConfig = await loadDefault('webpack.renderer.config.ts');
+  const exhibitionRendererConfig = await loadDefault(
+    'webpack.renderer.exhibition.config.ts',
   );
-  const missingFromExhibition = requiredMarkers.filter(
-    (marker) => !exhibitionText.includes(marker),
+
+  await bundle(productMainConfig, {
+    entry: './src/main/index.ts',
+    filename: 'main.js',
+    libraryTarget: 'commonjs2',
+    outputPath: productMainOutput,
+    target: 'electron-main',
+    defines: {
+      MAIN_WINDOW_WEBPACK_ENTRY: JSON.stringify(
+        'file:///build-isolation/index.html',
+      ),
+      MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: JSON.stringify(
+        '/build-isolation/preload.js',
+      ),
+    },
+  });
+  await bundle(exhibitionMainConfig, {
+    entry: './src/main/exhibition-index.ts',
+    filename: 'main.js',
+    libraryTarget: 'commonjs2',
+    outputPath: exhibitionMainOutput,
+    target: 'electron-main',
+    defines: {
+      MAIN_WINDOW_WEBPACK_ENTRY: JSON.stringify(
+        'file:///build-isolation/index.html',
+      ),
+      MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: JSON.stringify(
+        '/build-isolation/preload.js',
+      ),
+    },
+  });
+  await bundle(productRendererConfig, {
+    entry: './src/renderer/index.tsx',
+    filename: 'renderer.js',
+    outputPath: productRendererOutput,
+    target: 'web',
+  });
+  await bundle(exhibitionRendererConfig, {
+    entry: './src/renderer/exhibition-index.tsx',
+    filename: 'renderer.js',
+    outputPath: exhibitionRendererOutput,
+    target: 'web',
+  });
+
+  const productMainText = readBundleText(productMainOutput);
+  const exhibitionMainText = readBundleText(exhibitionMainOutput);
+  const productRendererText = readBundleText(productRendererOutput);
+  const exhibitionRendererText = readBundleText(exhibitionRendererOutput);
+
+  const productMainHits = requiredMainMarkers.filter((marker) =>
+    productMainText.includes(marker),
   );
+  const exhibitionMainMissing = requiredMainMarkers.filter(
+    (marker) => !exhibitionMainText.includes(marker),
+  );
+  const productRendererHits = requiredRendererMarkers.filter((marker) =>
+    productRendererText.includes(marker),
+  );
+  const exhibitionRendererMissing = requiredRendererMarkers.filter(
+    (marker) => !exhibitionRendererText.includes(marker),
+  );
+
+  const allRequiredMarkers = [
+    ...requiredMainMarkers,
+    ...requiredRendererMarkers,
+  ];
 
   const productAsarText = readPackagedAsarText(productPackagedRoot);
   const exhibitionAsarText = readPackagedAsarText(exhibitionPackagedRoot);
   const packagedProductHits =
     productAsarText === null
       ? null
-      : requiredMarkers.filter((marker) => productAsarText.includes(marker));
+      : allRequiredMarkers.filter((marker) => productAsarText.includes(marker));
   const packagedExhibitionMissing =
     exhibitionAsarText === null
       ? null
-      : requiredMarkers.filter(
+      : allRequiredMarkers.filter(
           (marker) => !exhibitionAsarText.includes(marker),
         );
   const packagedPassed =
@@ -161,21 +228,38 @@ async function main() {
       packagedExhibitionMissing.length === 0);
 
   const passed =
-    productHits.length === 0 &&
-    missingFromExhibition.length === 0 &&
+    productMainHits.length === 0 &&
+    exhibitionMainMissing.length === 0 &&
+    productRendererHits.length === 0 &&
+    exhibitionRendererMissing.length === 0 &&
     packagedPassed;
 
   const report = {
     kind: 'pioneer-exhibition-build-isolation',
     generatedAt: new Date().toISOString(),
-    markers: requiredMarkers,
+    markers: {
+      main: requiredMainMarkers,
+      renderer: requiredRendererMarkers,
+    },
     product: {
-      bundle: path.relative(repositoryRoot, productOutput),
-      markersFound: productHits,
+      main: {
+        bundle: path.relative(repositoryRoot, productMainOutput),
+        markersFound: productMainHits,
+      },
+      renderer: {
+        bundle: path.relative(repositoryRoot, productRendererOutput),
+        markersFound: productRendererHits,
+      },
     },
     exhibition: {
-      bundle: path.relative(repositoryRoot, exhibitionOutput),
-      missingMarkers: missingFromExhibition,
+      main: {
+        bundle: path.relative(repositoryRoot, exhibitionMainOutput),
+        missingMarkers: exhibitionMainMissing,
+      },
+      renderer: {
+        bundle: path.relative(repositoryRoot, exhibitionRendererOutput),
+        missingMarkers: exhibitionRendererMissing,
+      },
     },
     packagedProduct:
       packagedProductHits === null
@@ -199,10 +283,16 @@ async function main() {
   writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
 
   console.log(
-    `[exhibition:verify] product markers: ${productHits.length === 0 ? 'none' : productHits.join(', ')}`,
+    `[exhibition:verify] product main markers: ${productMainHits.length === 0 ? 'none' : productMainHits.join(', ')}`,
   );
   console.log(
-    `[exhibition:verify] exhibition missing markers: ${missingFromExhibition.length === 0 ? 'none' : missingFromExhibition.join(', ')}`,
+    `[exhibition:verify] product renderer markers: ${productRendererHits.length === 0 ? 'none' : productRendererHits.join(', ')}`,
+  );
+  console.log(
+    `[exhibition:verify] exhibition main missing markers: ${exhibitionMainMissing.length === 0 ? 'none' : exhibitionMainMissing.join(', ')}`,
+  );
+  console.log(
+    `[exhibition:verify] exhibition renderer missing markers: ${exhibitionRendererMissing.length === 0 ? 'none' : exhibitionRendererMissing.join(', ')}`,
   );
   console.log(`[exhibition:verify] report: ${reportPath}`);
   if (!passed) process.exitCode = 1;

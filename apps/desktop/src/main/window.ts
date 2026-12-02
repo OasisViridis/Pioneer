@@ -31,6 +31,7 @@ export const createMainWindow = ({
     height: window?.height ?? 800,
     width: window?.width ?? 1200,
     ...(window === undefined ? {} : { title: window.title }),
+    ...(window?.icon === undefined ? {} : { icon: window.icon }),
     ...(background ? { focusable: false, opacity: 0, skipTaskbar: true } : {}),
     show: false,
     webPreferences: {

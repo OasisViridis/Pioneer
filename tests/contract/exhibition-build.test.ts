@@ -2,6 +2,7 @@ import {
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -115,7 +116,9 @@ describe('exhibition seed library', () => {
         readFileSync(join(userDataPath, 'pioneer-session-state.json'), 'utf8'),
       ) as { version: number; state: { sessions: unknown[] } };
 
-      expect(settings.rootPath).toBe(join(userDataPath, 'seed-workspace'));
+      expect(settings.rootPath).toBe(
+        realpathSync(join(userDataPath, 'seed-workspace')),
+      );
       expect(record.version).toBe(SESSION_STATE_VERSION);
       expect(record.state.sessions).toHaveLength(3);
 
@@ -157,7 +160,7 @@ describe('exhibition seed library', () => {
       mkdirSync(userDataPath, { recursive: true });
       writeExhibitionSeed(userDataPath);
       const workspaceRoot = join(userDataPath, 'seed-workspace');
-      const state = buildExhibitionSeedState(workspaceRoot);
+      const state = buildExhibitionSeedState(realpathSync(workspaceRoot));
       const catalog = await scanWorkspace(workspaceRoot);
 
       expect(catalog.warnings).toEqual([]);
@@ -209,5 +212,36 @@ describe('exhibition build separation', () => {
     expect(readAppFile('src/main/index.ts')).not.toContain(
       EXHIBITION_BUILD_MARKER,
     );
+  });
+
+  it('keeps the renderer entry graphs and build markers separated', () => {
+    const productRendererConfig = readAppFile('webpack.renderer.config.ts');
+    const exhibitionRendererConfig = readAppFile(
+      'webpack.renderer.exhibition.config.ts',
+    );
+    const exhibitionForgeConfig = readAppFile('forge.exhibition.config.ts');
+    const productRendererEntry = readAppFile('src/renderer/index.tsx');
+    const exhibitionRendererEntry = readAppFile(
+      'src/renderer/exhibition-index.tsx',
+    );
+
+    expect(productRendererConfig).toContain('PIONEER_EXHIBITION_BUILD');
+    expect(productRendererConfig).toContain(JSON.stringify(false));
+    expect(productRendererConfig).not.toContain(
+      'src/renderer/exhibition-index.tsx',
+    );
+
+    expect(exhibitionRendererConfig).toContain('PIONEER_EXHIBITION_BUILD');
+    expect(exhibitionRendererConfig).toContain(JSON.stringify(true));
+    expect(exhibitionRendererConfig).toMatch(
+      /\.\/src\/renderer\/exhibition-index\.tsx/,
+    );
+    expect(exhibitionForgeConfig).toMatch(
+      /\.\/src\/renderer\/exhibition-index\.tsx/,
+    );
+
+    expect(productRendererEntry).not.toContain('exhibition');
+    expect(exhibitionRendererEntry).toContain('./exhibition/');
+    expect(exhibitionRendererEntry).toContain('EXHIBITION_CORNER_BADGE_LABEL');
   });
 });

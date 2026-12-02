@@ -4,6 +4,7 @@ export interface LaunchWindowOptions {
   readonly width: number;
   readonly height: number;
   readonly title: string;
+  readonly icon?: string;
 }
 
 export interface LaunchProfile {
