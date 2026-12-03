@@ -6,7 +6,6 @@ import { SUPPORTED_SLASH_COMMANDS } from '../engine/reducer';
 import type {
   DemoEnvironment,
   DemoModelId,
-  DemoPaneId,
   DemoPermissionMode,
   DemoSession,
   DemoState,
@@ -18,7 +17,6 @@ export interface FloatingComposerProps {
   state: DemoState;
   session: DemoSession;
   workspace: DemoWorkspace;
-  paneId?: DemoPaneId;
   dispatch: Dispatch<DemoAction>;
   onComposerFocusChange?: (focused: boolean) => void;
 }
@@ -37,7 +35,7 @@ const PERMISSION_MODES: { id: DemoPermissionMode; label: string }[] = [
 ];
 
 const ENVIRONMENTS: { id: DemoEnvironment; label: string }[] = [
-  { id: 'local', label: '本地' },
+  { id: 'local', label: '本地沙箱' },
   { id: 'worktree', label: '独立工作树' },
 ];
 
@@ -60,7 +58,6 @@ export function FloatingComposer({
   state,
   session,
   workspace,
-  paneId,
   dispatch,
   onComposerFocusChange,
 }: FloatingComposerProps): React.JSX.Element {
@@ -371,7 +368,7 @@ export function FloatingComposer({
               className="tw-select tw-select--env"
               title={
                 workspace.readOnly
-                  ? '只读工作区固定使用本地环境'
+                  ? '只读工作区固定使用本地沙箱'
                   : '切换执行环境'
               }
             >
@@ -418,11 +415,7 @@ export function FloatingComposer({
                   onClick={() => {
                     const scenarioId = session.scenarioId;
                     if (scenarioId) {
-                      dispatch({
-                        type: 'PLAY_SCENARIO',
-                        scenarioId,
-                        paneId,
-                      });
+                      dispatch({ type: 'PLAY_SCENARIO', scenarioId });
                     }
                   }}
                 >
@@ -441,8 +434,8 @@ export function FloatingComposer({
               aria-label={`上下文占用 ${String(ctxPct)}%`}
               onClick={() => {
                 dispatch({
-                  type: 'OPEN_INSPECTOR',
-                  tab: 'context',
+                  type: 'OPEN_RIGHT_SURFACE',
+                  surface: 'context',
                   sessionId: session.id,
                 });
               }}

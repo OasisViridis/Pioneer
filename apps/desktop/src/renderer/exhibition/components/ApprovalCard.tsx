@@ -9,7 +9,6 @@ import type { DemoPermissionBlock } from '../engine/types';
 /* ------------------------------------------------------------------ */
 
 export type WsIconName =
-  | 'split'
   | 'diff'
   | 'terminal'
   | 'inspector'
@@ -30,16 +29,14 @@ export type WsIconName =
   | 'model'
   | 'laptop'
   | 'arrowDown'
-  | 'minimize';
+  | 'newWindow'
+  | 'plus'
+  | 'maximize'
+  | 'restore'
+  | 'clock'
+  | 'archive';
 
 const ICON_PATHS: Record<WsIconName, React.JSX.Element> = {
-  split: (
-    <>
-      <rect x="2.5" y="3" width="11" height="10" rx="2" />
-      <path d="M8 3v10" />
-    </>
-  ),
-  /* diff +/- strokes without any hidden placeholder paths */
   diff: (
     <>
       <path d="M5 3v5M2.5 5.5h5" />
@@ -129,7 +126,37 @@ const ICON_PATHS: Record<WsIconName, React.JSX.Element> = {
     </>
   ),
   arrowDown: <path d="M8 3v9.5M4 8.5l4 4 4-4" />,
-  minimize: <path d="M3.5 10l4.5-4 4.5 4" />,
+  newWindow: (
+    <>
+      <path d="M9.5 2.5h4v4M13.5 2.5l-6 6" />
+      <path d="M7 3.5H4A1.5 1.5 0 002.5 5v7A1.5 1.5 0 004 13.5h7A1.5 1.5 0 0012.5 12V9" />
+    </>
+  ),
+  plus: <path d="M8 3.5v9M3.5 8h9" />,
+  maximize: (
+    <>
+      <path d="M9.5 2.5h4v4M13.5 2.5l-4 4" />
+      <path d="M6.5 13.5h-4v-4M2.5 13.5l4-4" />
+    </>
+  ),
+  restore: (
+    <>
+      <path d="M10 2.5V6h3.5M10 6l3.5-3.5" />
+      <path d="M6 13.5V10H2.5M6 10l-3.5 3.5" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 5v3l2 1.25" />
+    </>
+  ),
+  archive: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M5.75 8.25l1.5 1.5 3-3.5" />
+    </>
+  ),
 };
 
 export function WsIcon({
@@ -158,7 +185,7 @@ export function WsIcon({
 export interface ApprovalCardProps {
   block: DemoPermissionBlock;
   dispatch: Dispatch<DemoAction>;
-  /** Y / S / N shortcuts only listen when this pane is focused and waiting. */
+  /** Y / S / N shortcuts listen when this thread is waiting for approval. */
   keyboardActive: boolean;
   sessionId?: string;
 }

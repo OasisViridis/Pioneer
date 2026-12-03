@@ -3,10 +3,9 @@ import { useRef, useState } from 'react';
 
 import type { DemoAction } from '../engine/reducer';
 import type {
-  DemoPaneId,
+  DemoEnvironment,
   DemoSession,
   DemoState,
-  DemoViewTarget,
   DemoWorkspace,
 } from '../engine/types';
 import { WsIcon } from './ApprovalCard';
@@ -20,10 +19,11 @@ export interface ThreadWorkspaceProps {
   state: DemoState;
   session: DemoSession;
   workspace: DemoWorkspace;
-  paneId?: DemoPaneId;
-  isActivePane?: boolean;
-  paneCount?: number;
   dispatch: Dispatch<DemoAction>;
+  onOpenInNewWindow?: (target?: {
+    view?: 'home' | 'thread';
+    sessionId?: string;
+  }) => void;
   onComposerFocusChange?: (focused: boolean) => void;
 }
 
@@ -31,6 +31,11 @@ interface PhaseStatus {
   label: string;
   tone: 'neutral' | 'running' | 'waiting' | 'warn' | 'ok' | 'danger';
 }
+
+const ENVIRONMENTS: { id: DemoEnvironment; label: string }[] = [
+  { id: 'local', label: '本地沙箱' },
+  { id: 'worktree', label: '独立工作树' },
+];
 
 function phaseStatus(session: DemoSession): PhaseStatus {
   const progress =
@@ -72,30 +77,12 @@ function phaseStatus(session: DemoSession): PhaseStatus {
   }
 }
 
-function pickSplitTarget(
-  state: DemoState,
-  currentSessionId: string,
-): DemoViewTarget {
-  const fromOpen = state.openPageIds.find(
-    (id) =>
-      id !== currentSessionId &&
-      state.sessions.some((candidate) => candidate.id === id),
-  );
-  if (fromOpen) return fromOpen;
-  const fromAll = state.sessions.find(
-    (candidate) => candidate.id !== currentSessionId,
-  );
-  return fromAll ? fromAll.id : 'library';
-}
-
 export function ThreadWorkspace({
   state,
   session,
   workspace,
-  paneId,
-  isActivePane,
-  paneCount,
   dispatch,
+  onOpenInNewWindow,
   onComposerFocusChange,
 }: ThreadWorkspaceProps): React.JSX.Element {
   const [prevSessionId, setPrevSessionId] = useState(session.id);
@@ -110,12 +97,8 @@ export function ThreadWorkspace({
   const bodyRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<number | null>(null);
 
-  const resolvedPaneCount = paneCount ?? state.panes.length;
-  const resolvedIsActive =
-    isActivePane ?? (paneId ? state.activePaneId === paneId : true);
-  const isSplit = resolvedPaneCount > 1;
   const status = phaseStatus(session);
-  const initial = workspace.name.slice(0, 1);
+  const initial = session.projectCode || workspace.name.slice(0, 1);
   const origin = session.branchOrigin;
 
   const additions = session.diffFiles.reduce(
@@ -145,38 +128,21 @@ export function ThreadWorkspace({
     if (!body) return;
     const rect = body.getBoundingClientRect();
     if (rect.width <= 0) return;
-    const widthPct = ((rect.right - clientX) / rect.width) * 100;
+    const widthPx = rect.right - clientX;
     dispatch({
-      type: 'SET_INSPECTOR_WIDTH',
-      width: widthPct,
+      type: 'SET_RIGHT_PANEL_WIDTH',
+      width: widthPx,
       sessionId: session.id,
     });
   };
 
-  const handleSplitClick = (): void => {
-    if (isSplit) {
-      const other = state.panes.find((pane) => pane.id !== paneId);
-      dispatch({ type: 'CLOSE_PANE', paneId: other?.id });
-      return;
-    }
-    const target = pickSplitTarget(state, session.id);
-    dispatch({ type: 'OPEN_IN_SPLIT', view: target });
-  };
-
-  const focusThisPane = (): void => {
-    if (isSplit && paneId && state.activePaneId !== paneId) {
-      dispatch({ type: 'FOCUS_PANE', paneId });
-    }
-  };
+  const isDiffActive =
+    session.rightPanelOpen && session.activeRightPanelTab === 'diff';
 
   return (
     <div
-      className={
-        isSplit && resolvedIsActive ? 'tw-root is-pane-active' : 'tw-root'
-      }
+      className="tw-root"
       data-motion={state.motion === 'reduce' ? 'reduce' : 'system'}
-      onMouseDownCapture={focusThisPane}
-      onFocusCapture={focusThisPane}
     >
       <header className="tw-header">
         <div className="tw-header__lead">
@@ -233,17 +199,44 @@ export function ThreadWorkspace({
             {workspace.branch}
           </span>
 
-          <span
-            className="tw-meta"
+          <label
+            className="tw-env-select"
             title={
-              session.environment === 'worktree' ? '独立工作树环境' : '本地环境'
+              workspace.readOnly
+                ? '只读工作区固定使用本地沙箱'
+                : '切换当前线程执行环境'
             }
           >
             <WsIcon
               name={session.environment === 'worktree' ? 'worktree' : 'laptop'}
             />
-            {session.environment === 'worktree' ? '独立工作树' : '本地'}
-          </span>
+            <select
+              aria-label="顶栏执行环境"
+              value={session.environment}
+              onChange={(event) => {
+                const next = ENVIRONMENTS.find(
+                  (env) => env.id === event.currentTarget.value,
+                );
+                if (next) {
+                  dispatch({
+                    type: 'SET_ENVIRONMENT',
+                    environment: next.id,
+                    sessionId: session.id,
+                  });
+                }
+              }}
+            >
+              {ENVIRONMENTS.map((env) => (
+                <option
+                  key={env.id}
+                  value={env.id}
+                  disabled={workspace.readOnly && env.id !== 'local'}
+                >
+                  {env.label}
+                </option>
+              ))}
+            </select>
+          </label>
 
           {workspace.readOnly ? (
             <span className="tw-meta tw-meta--lock" title="只读工作区">
@@ -259,9 +252,8 @@ export function ThreadWorkspace({
               title={`跳回父线程：${origin.title}`}
               onClick={() => {
                 dispatch({
-                  type: 'OPEN_VIEW',
-                  view: origin.sessionId,
-                  paneId,
+                  type: 'OPEN_THREAD',
+                  sessionId: origin.sessionId,
                 });
               }}
             >
@@ -279,42 +271,99 @@ export function ThreadWorkspace({
         </div>
 
         <div className="tw-header__actions">
-          <button
-            type="button"
-            className="tw-hbtn"
-            aria-pressed={isSplit}
-            aria-label={isSplit ? '退出分屏' : '分屏'}
-            title={isSplit ? '退出双栏分屏' : '在分屏打开对比线程'}
-            onClick={handleSplitClick}
-          >
-            <WsIcon name="split" />
-            <span className="tw-hbtn__label">分屏</span>
-          </button>
+          {session.triageState === 'active' ? (
+            <>
+              <button
+                type="button"
+                className="tw-hbtn"
+                aria-label="暂缓线程"
+                title="暂缓线程 (1 小时后提醒)"
+                onClick={() => {
+                  dispatch({
+                    type: 'SNOOZE_SESSION',
+                    sessionId: session.id,
+                    snoozeLabel: '1 小时后',
+                  });
+                }}
+              >
+                <WsIcon name="clock" />
+                <span className="tw-hbtn__label">暂缓</span>
+              </button>
+              <button
+                type="button"
+                className="tw-hbtn"
+                aria-label="收尾线程"
+                title="标记该线程已收尾"
+                onClick={() => {
+                  dispatch({
+                    type: 'SETTLE_SESSION',
+                    sessionId: session.id,
+                  });
+                }}
+              >
+                <WsIcon name="archive" />
+                <span className="tw-hbtn__label">收尾</span>
+              </button>
+            </>
+          ) : session.triageState === 'snoozed' ? (
+            <button
+              type="button"
+              className="tw-hbtn"
+              aria-label="恢复活跃"
+              title={`已暂缓 (${session.snoozeLabel ?? '1 小时后'}) · 点击唤醒`}
+              onClick={() => {
+                dispatch({
+                  type: 'UNSNOOZE_SESSION',
+                  sessionId: session.id,
+                });
+              }}
+            >
+              <WsIcon name="clock" />
+              <span className="tw-hbtn__label">唤醒</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="tw-hbtn"
+              aria-label="重新打开线程"
+              title="重新打开此已收尾线程"
+              onClick={() => {
+                dispatch({
+                  type: 'UNSETTLE_SESSION',
+                  sessionId: session.id,
+                });
+              }}
+            >
+              <WsIcon name="archive" />
+              <span className="tw-hbtn__label">重开</span>
+            </button>
+          )}
+
+          <span className="tw-hsep" aria-hidden="true" />
 
           <button
             type="button"
             className="tw-hbtn"
-            aria-pressed={
-              session.inspectorOpen && session.inspectorTab === 'changes'
-            }
+            aria-pressed={isDiffActive}
             aria-label="改动"
-            title="查看改动 Diff"
+            title="开关改动 Diff 面板"
             onClick={() => {
               dispatch({
-                type: 'TOGGLE_INSPECTOR',
-                tab: 'changes',
+                type: 'TOGGLE_RIGHT_PANEL',
+                surface: 'diff',
                 sessionId: session.id,
               });
             }}
           >
             <WsIcon name="diff" />
-            <span className="tw-hbtn__label">改动</span>
             {session.diffFiles.length > 0 ? (
               <span className="tw-hbtn__stat">
                 <span className="tw-add">+{String(additions)}</span>{' '}
                 <span className="tw-del">-{String(deletions)}</span>
               </span>
-            ) : null}
+            ) : (
+              <span className="tw-hbtn__label">改动</span>
+            )}
           </button>
 
           <button
@@ -334,43 +383,49 @@ export function ThreadWorkspace({
           <button
             type="button"
             className="tw-hbtn"
-            aria-pressed={session.inspectorOpen}
+            aria-pressed={session.rightPanelOpen}
             aria-label="检查器"
-            title="切换右侧检查器"
+            title="开关右侧检查器 (Ctrl+I)"
             onClick={() => {
-              dispatch({ type: 'TOGGLE_INSPECTOR', sessionId: session.id });
+              dispatch({ type: 'TOGGLE_RIGHT_PANEL', sessionId: session.id });
             }}
           >
             <WsIcon name="inspector" />
             <span className="tw-hbtn__label">检查器</span>
           </button>
 
-          {isSplit ? (
-            <>
-              <span className="tw-hsep" aria-hidden="true" />
-              <button
-                type="button"
-                className="tw-hbtn tw-hbtn--close"
-                aria-label="关闭当前窗格"
-                title="关闭当前窗格"
-                onClick={() => {
-                  dispatch({ type: 'CLOSE_PANE', paneId });
-                }}
-              >
-                <WsIcon name="close" />
-              </button>
-            </>
-          ) : null}
+          <button
+            type="button"
+            className="tw-hbtn"
+            data-testid="open-in-new-window"
+            aria-label="新窗口打开"
+            title="在独立窗口打开此线程"
+            onClick={() => {
+              onOpenInNewWindow?.({
+                view: 'thread',
+                sessionId: session.id,
+              });
+            }}
+          >
+            <WsIcon name="newWindow" />
+            <span className="tw-hbtn__label">新窗口</span>
+          </button>
         </div>
       </header>
 
-      <div className="tw-body" ref={bodyRef}>
+      <div
+        className={
+          session.rightPanelOpen && session.rightPanelMaximized
+            ? 'tw-body is-right-max'
+            : 'tw-body'
+        }
+        ref={bodyRef}
+      >
         <div className="tw-main">
           <div className="tw-stage">
             <ConversationStream
               session={session}
               workspace={workspace}
-              isActivePane={resolvedIsActive}
               dispatch={dispatch}
             />
             <FloatingComposer
@@ -378,7 +433,6 @@ export function ThreadWorkspace({
               state={state}
               session={session}
               workspace={workspace}
-              paneId={paneId}
               dispatch={dispatch}
               onComposerFocusChange={onComposerFocusChange}
             />
@@ -388,16 +442,16 @@ export function ThreadWorkspace({
           ) : null}
         </div>
 
-        {session.inspectorOpen ? (
+        {session.rightPanelOpen ? (
           <>
             <div
               role="separator"
               aria-label="调整检查器宽度"
               aria-orientation="vertical"
-              aria-valuemin={28}
-              aria-valuemax={58}
-              aria-valuenow={session.inspectorWidth}
-              aria-valuetext={`${String(Math.round(session.inspectorWidth))}%`}
+              aria-valuemin={340}
+              aria-valuemax={680}
+              aria-valuenow={session.rightPanelWidth}
+              aria-valuetext={`${String(Math.round(session.rightPanelWidth))} 像素`}
               tabIndex={0}
               className={
                 draggingInspector
@@ -429,18 +483,18 @@ export function ThreadWorkspace({
                 setDraggingInspector(false);
               }}
               onKeyDown={(event) => {
-                const step = event.shiftKey ? 6 : 2;
+                const step = event.shiftKey ? 40 : 16;
                 let next: number | null = null;
                 if (event.key === 'ArrowLeft')
-                  next = session.inspectorWidth + step;
+                  next = session.rightPanelWidth + step;
                 else if (event.key === 'ArrowRight')
-                  next = session.inspectorWidth - step;
-                else if (event.key === 'Home') next = 58;
-                else if (event.key === 'End') next = 28;
+                  next = session.rightPanelWidth - step;
+                else if (event.key === 'Home') next = 680;
+                else if (event.key === 'End') next = 340;
                 if (next === null) return;
                 event.preventDefault();
                 dispatch({
-                  type: 'SET_INSPECTOR_WIDTH',
+                  type: 'SET_RIGHT_PANEL_WIDTH',
                   width: next,
                   sessionId: session.id,
                 });

@@ -15,7 +15,6 @@ import { ApprovalCard, WsIcon } from './ApprovalCard';
 export interface ConversationStreamProps {
   session: DemoSession;
   workspace: DemoWorkspace;
-  isActivePane: boolean;
   dispatch: Dispatch<DemoAction>;
 }
 
@@ -93,7 +92,6 @@ function formatRunSummary(block: DemoRunBlock): {
 export function ConversationStream({
   session,
   workspace,
-  isActivePane,
   dispatch,
 }: ConversationStreamProps): React.JSX.Element {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -208,8 +206,8 @@ export function ConversationStream({
                     onClick={() => {
                       const target = resolveChipPath(session.diffFiles, chip);
                       dispatch({
-                        type: 'OPEN_INSPECTOR',
-                        tab: 'changes',
+                        type: 'OPEN_RIGHT_SURFACE',
+                        surface: 'diff',
                         sessionId: session.id,
                       });
                       if (target !== null) {
@@ -286,7 +284,7 @@ export function ConversationStream({
             <ApprovalCard
               block={block}
               dispatch={dispatch}
-              keyboardActive={isActivePane && session.phase === 'permission'}
+              keyboardActive={session.phase === 'permission'}
               sessionId={session.id}
             />
           </li>
@@ -299,8 +297,11 @@ export function ConversationStream({
             className={`tw-notice tw-notice--${block.tone}`}
             role={block.tone === 'bad' ? 'alert' : undefined}
           >
-            <strong>{block.title}</strong>
-            <p>{block.text}</p>
+            <span className="tw-notice__dot" aria-hidden="true" />
+            <div className="tw-notice__body">
+              <strong>{block.title}</strong>
+              <p>{block.text}</p>
+            </div>
           </li>
         );
 
