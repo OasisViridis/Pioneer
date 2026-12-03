@@ -43,7 +43,7 @@ const config = {
             js: './src/renderer/exhibition-index.tsx',
             name: 'main_window',
             preload: {
-              js: './src/preload/index.ts',
+              js: './src/preload/exhibition-index.ts',
             },
           },
         ],
