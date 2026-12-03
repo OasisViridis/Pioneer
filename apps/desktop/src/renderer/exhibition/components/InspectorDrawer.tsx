@@ -209,10 +209,12 @@ function PreviewPanel({
             <div className="tw-bar-row" key={row.metric}>
               <span className="tw-bar-row__label">{row.metric}</span>
               <div className="tw-bar-row__track">
-                <span
-                  className="tw-bar tw-bar--base"
-                  style={{ width: `${String(percentOf(row.baseline))}%` }}
-                />
+                {percentOf(row.baseline) > 0 ? (
+                  <span
+                    className="tw-bar tw-bar--base"
+                    style={{ width: `${String(percentOf(row.baseline))}%` }}
+                  />
+                ) : null}
                 <span
                   className="tw-bar tw-bar--pioneer"
                   style={{

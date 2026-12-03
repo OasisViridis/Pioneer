@@ -11,7 +11,7 @@
   --tw-canvas: var(--hazel-canvas, #f6f5f1);
   --tw-ink: var(--hazel-ink, #2c3547);
   --tw-ink-2: var(--hazel-secondary, #64696f);
-  --tw-ink-3: #8a8f94;
+  --tw-ink-3: #686d75;
   --tw-hair: rgb(44 53 71 / 0.09);
   --tw-hair-strong: rgb(44 53 71 / 0.14);
   --tw-wash: rgb(44 53 71 / 0.035);
@@ -377,6 +377,7 @@
 }
 
 .tw-main {
+  container: tw-stage / inline-size;
   position: relative;
   display: flex;
   flex: 1 1 auto;
@@ -1421,6 +1422,7 @@
 /* ------------------------------------------------------------------ */
 
 .tw-inspector {
+  container: tw-insp / inline-size;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -1434,18 +1436,20 @@
   flex: none;
   align-items: center;
   gap: 4px;
-  min-height: 44px;
-  padding: 6px 8px 6px 10px;
+  height: 44px;
+  padding: 0 8px 0 10px;
   border-bottom: 1px solid var(--tw-hair);
 }
 
 .tw-seg {
   display: flex;
   flex: 1;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .tw-seg__item {
@@ -2330,7 +2334,7 @@
 
 .tw-term__stamp {
   margin-left: auto;
-  color: #5d6577;
+  color: var(--tw-term-dim);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2373,7 +2377,7 @@
 }
 
 .tw-term__input::placeholder {
-  color: #5d6577;
+  color: var(--tw-term-dim);
 }
 
 .tw-term :focus-visible {
@@ -2400,13 +2404,32 @@
   }
 }
 
+@container tw-pane (max-width: 920px) {
+  .tw-header {
+    gap: 8px;
+    padding: 0 8px 0 12px;
+  }
+
+  .tw-header__lead {
+    gap: 6px;
+  }
+
+  .tw-crumb,
+  .tw-crumb-sep {
+    display: none;
+  }
+
+  .tw-hbtn {
+    gap: 4px;
+    padding: 0 7px;
+  }
+}
+
 @container tw-pane (max-width: 720px) {
   .tw-hbtn__label {
     display: none;
   }
 
-  .tw-crumb,
-  .tw-crumb-sep,
   .tw-meta--branch {
     display: none;
   }
@@ -2416,7 +2439,23 @@
   container: tw-pane / inline-size;
 }
 
-@container tw-pane (max-width: 560px) {
+@container tw-insp (max-width: 420px) {
+  .tw-inspector__bar {
+    padding: 0 6px;
+  }
+
+  .tw-seg__item {
+    gap: 3px;
+    padding: 0 4.5px;
+    font-size: 11.5px;
+  }
+
+  .tw-seg__count {
+    font-size: 10.5px;
+  }
+}
+
+@container tw-stage (max-width: 560px) {
   .tw-composer__left .tw-select--env,
   .tw-replay__label,
   .tw-ctx__label {
