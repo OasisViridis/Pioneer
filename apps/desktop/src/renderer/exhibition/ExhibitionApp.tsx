@@ -1,514 +1,361 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import type { Dispatch } from 'react';
-
-import { CommandPalette } from './components/CommandPalette';
-import { Icon } from './components/icons';
-import { InboxPopover } from './components/InboxPopover';
-import { PosterWallHome } from './components/PosterWallHome';
-import { SettingsModal } from './components/SettingsModal';
-import { ThreadWorkspace } from './components/ThreadWorkspace';
-import {
-  WorkflowSidebar,
-  type NewWindowTarget,
-} from './components/WorkflowSidebar';
 import {
   canGoBack,
   canGoForward,
   createInitialExhibitionState,
   exhibitionDemoReducer,
   getActiveSession,
-  type DemoAction,
 } from './engine/reducer';
 import type { DemoSpeed, DemoState, DemoToast } from './engine/types';
 import { EXHIBITION_RENDERER_MARKER } from './markers';
+import { hashFor, type ExhibitionWindowTarget } from './window-protocol';
+import Sidebar from './Sidebar';
+import Home from './Home';
+import Thread from './Thread';
+import {
+  CommandPalette,
+  InboxPopover,
+  SettingsModal,
+  Toasts,
+} from './Overlays';
+import { IconBtn } from './ui';
 
-const STREAM_INTERVAL_MS: Record<DemoSpeed, number> = {
+const STREAM_MS: Record<DemoSpeed, number> = {
   slow: 420,
   normal: 210,
   fast: 85,
 };
-
-const VERIFY_INTERVAL_MS: Record<DemoSpeed, number> = {
+const VERIFY_MS: Record<DemoSpeed, number> = {
   slow: 520,
   normal: 280,
   fast: 130,
 };
+const TOAST_MS = 4500;
+const SESSION_HASH = /^#session=([^&]+)/;
 
-const TOAST_LIFETIME_MS = 4500;
-const SESSION_HASH_PATTERN = /^#session=([^&]+)/;
-
-interface ActiveOverlayState {
-  state: DemoState;
-  paletteOpen: boolean;
-  inboxOpen: boolean;
-  settingsOpen: boolean;
-}
-
-function resolveInitialStateFromHash(): DemoState {
-  const hash = typeof window !== 'undefined' ? window.location.hash : '';
-  const match = SESSION_HASH_PATTERN.exec(hash);
-  const rawSessionId = match?.[1];
-  if (rawSessionId !== undefined) {
+/** #session=<id> opens a thread, anything else lands on 主页 — same contract as the Electron window protocol */
+function fromHash(): DemoState {
+  const m = SESSION_HASH.exec(
+    typeof window !== 'undefined' ? window.location.hash : '',
+  );
+  if (m?.[1]) {
     try {
-      const sessionId = decodeURIComponent(rawSessionId);
-      if (sessionId.length > 0) {
+      const id = decodeURIComponent(m[1]);
+      if (id)
         return createInitialExhibitionState({
           initialView: 'thread',
-          initialSessionId: sessionId,
+          initialSessionId: id,
         });
-      }
     } catch {
-      return createInitialExhibitionState({ initialView: 'home' });
+      /* fall through */
     }
   }
   return createInitialExhibitionState({ initialView: 'home' });
 }
 
-function ToastStack({
-  state,
-  localToasts,
-  dispatch,
-  onDismissLocalToast,
-}: {
-  state: DemoState;
-  localToasts: readonly DemoToast[];
-  dispatch: Dispatch<DemoAction>;
-  onDismissLocalToast: (toastId: string) => void;
-}): React.JSX.Element | null {
-  const toasts = [...state.toasts, ...localToasts];
-  if (toasts.length === 0) return null;
-
-  const localIds = new Set(localToasts.map((toast) => toast.id));
-
-  return (
-    <div aria-label="通知" className="pi-toasts" role="region">
-      {toasts.map((toast) => {
-        const actionSessionId = toast.actionSessionId;
-        const isLocal = localIds.has(toast.id);
-        return (
-          <div
-            className="pi-toast"
-            data-tone={toast.tone}
-            key={toast.id}
-            role="status"
-          >
-            <p className="pi-toast__text">{toast.text}</p>
-            {toast.actionLabel !== undefined &&
-            actionSessionId !== undefined ? (
-              <button
-                className="pi-toast__action"
-                onClick={() => {
-                  dispatch({
-                    type: 'OPEN_THREAD',
-                    sessionId: actionSessionId,
-                  });
-                }}
-                type="button"
-              >
-                {toast.actionLabel}
-              </button>
-            ) : null}
-            <button
-              aria-label="关闭通知"
-              className="pi-toast__close"
-              onClick={() => {
-                if (isLocal) {
-                  onDismissLocalToast(toast.id);
-                } else {
-                  dispatch({ type: 'DISMISS_TOAST', toastId: toast.id });
-                }
-              }}
-              type="button"
-            >
-              <Icon name="close" size={12} />
-            </button>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-export function ExhibitionApp(): React.JSX.Element {
+export function ExhibitionApp() {
   const [state, dispatch] = useReducer(
     exhibitionDemoReducer,
     undefined,
-    resolveInitialStateFromHash,
+    fromHash,
   );
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  const [inboxOpen, setInboxOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [localToasts, setLocalToasts] = useState<DemoToast[]>([]);
-
-  const latest = useRef<ActiveOverlayState>({
-    state,
-    paletteOpen,
-    inboxOpen,
-    settingsOpen,
-  });
-
+  const [palette, setPalette] = useState(false);
+  const [inbox, setInbox] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [local, setLocal] = useState<DemoToast[]>([]);
+  const latest = useRef({ state, palette });
   useEffect(() => {
-    latest.current = { state, paletteOpen, inboxOpen, settingsOpen };
-  }, [state, paletteOpen, inboxOpen, settingsOpen]);
+    latest.current = { state, palette };
+  }, [state, palette]);
+  const timers = useRef(new Map<string, number>());
+  const seq = useRef(0);
 
-  const toastTimers = useRef(new Map<string, number>());
-  const localToastTimers = useRef(new Map<string, number>());
-  const localToastSeqRef = useRef(0);
-
-  const dismissLocalToast = useCallback((toastId: string): void => {
-    const timer = localToastTimers.current.get(toastId);
-    if (timer !== undefined) {
-      window.clearTimeout(timer);
-      localToastTimers.current.delete(toastId);
-    }
-    setLocalToasts((prev) => prev.filter((item) => item.id !== toastId));
-  }, []);
-
-  const pushLocalToast = useCallback(
-    (text: string, tone: DemoToast['tone'] = 'warn'): void => {
-      localToastSeqRef.current += 1;
-      const id = `local-toast-${String(localToastSeqRef.current)}`;
-      setLocalToasts((prev) => [...prev, { id, text, tone }]);
-      const timer = window.setTimeout(() => {
-        localToastTimers.current.delete(id);
-        setLocalToasts((prev) => prev.filter((item) => item.id !== id));
-      }, TOAST_LIFETIME_MS);
-      localToastTimers.current.set(id, timer);
+  const pushLocal = useCallback(
+    (text: string, tone: DemoToast['tone'] = 'warn') => {
+      const id = `local-${String(++seq.current)}`;
+      setLocal((t) => [...t, { id, text, tone }]);
+      window.setTimeout(() => {
+        setLocal((t) => t.filter((x) => x.id !== id));
+      }, TOAST_MS);
     },
     [],
   );
 
-  const handleOpenInNewWindow = useCallback(
-    (target?: NewWindowTarget): void => {
+  /* independent OS windows: the Electron bridge when present, a hash URL in a plain browser */
+  const openWindow = useCallback(
+    (target?: ExhibitionWindowTarget) => {
       const bridge = window.pioneerExhibition;
-      if (bridge === undefined) {
-        pushLocalToast('当前未连接独立窗口桥接，无法新建独立窗口', 'warn');
+      if (bridge) {
+        void bridge
+          .openWindow(target)
+          .then((r) => {
+            if (!r.ok)
+              pushLocal(
+                `最多同时打开 ${String(r.windowCount)} 个独立演示窗口，请先关闭其他窗口`,
+              );
+          })
+          .catch(() => {
+            pushLocal('打开独立窗口失败，请稍后重试');
+          });
         return;
       }
-      void bridge
-        .openWindow(target)
-        .then((result) => {
-          if (!result.ok) {
-            pushLocalToast(
-              `最多同时打开 ${String(result.windowCount)} 个独立演示窗口，请先关闭其他窗口`,
-              'warn',
-            );
-          }
-        })
-        .catch(() => {
-          pushLocalToast('打开独立窗口失败，请稍后重试', 'warn');
-        });
+      const url = `${window.location.origin}${window.location.pathname}${window.location.search}${hashFor(target)}`;
+      let w: Window | null = null;
+      try {
+        w = window.open(url, '_blank', 'noopener=no,width=1440,height=900');
+      } catch {
+        w = null;
+      }
+      if (!w)
+        pushLocal(
+          `浏览器预览未连接独立窗口桥接，已生成地址 ${hashFor(target)}；在桌面应用中会打开独立窗口`,
+          'neutral',
+        );
     },
-    [pushLocalToast],
+    [pushLocal],
   );
 
   useEffect(() => {
     document.documentElement.dataset.motion = state.motion;
   }, [state.motion]);
-
   useEffect(() => {
     document.documentElement.dataset.exhibitionBuild =
       EXHIBITION_RENDERER_MARKER;
   }, []);
-
-  const anyRunning = state.sessions.some(
-    (session) => session.phase === 'running',
-  );
-  const anyVerifying = state.sessions.some(
-    (session) => session.phase === 'verifying',
-  );
-
+  // a hash typed into this window navigates without a reload
   useEffect(() => {
-    if (!anyRunning) return undefined;
-    const timer = window.setInterval(() => {
-      dispatch({ type: 'TICK_STREAM' });
-    }, STREAM_INTERVAL_MS[state.demoSpeed]);
-    return () => {
-      window.clearInterval(timer);
+    const h = () => {
+      const m = SESSION_HASH.exec(window.location.hash);
+      if (m?.[1])
+        dispatch({ type: 'OPEN_THREAD', sessionId: decodeURIComponent(m[1]) });
+      else if (window.location.hash === '#home') dispatch({ type: 'GO_HOME' });
     };
-  }, [anyRunning, state.demoSpeed]);
-
-  useEffect(() => {
-    if (!anyVerifying) return undefined;
-    const timer = window.setInterval(() => {
-      dispatch({ type: 'TICK_VERIFY' });
-    }, VERIFY_INTERVAL_MS[state.demoSpeed]);
+    window.addEventListener('hashchange', h);
     return () => {
-      window.clearInterval(timer);
-    };
-  }, [anyVerifying, state.demoSpeed]);
-
-  useEffect(() => {
-    const activeIds = new Set(state.toasts.map((toast) => toast.id));
-    for (const toast of state.toasts) {
-      if (toastTimers.current.has(toast.id)) continue;
-      const timer = window.setTimeout(() => {
-        toastTimers.current.delete(toast.id);
-        dispatch({ type: 'DISMISS_TOAST', toastId: toast.id });
-      }, TOAST_LIFETIME_MS);
-      toastTimers.current.set(toast.id, timer);
-    }
-    for (const [id, timer] of toastTimers.current) {
-      if (!activeIds.has(id)) {
-        window.clearTimeout(timer);
-        toastTimers.current.delete(id);
-      }
-    }
-  }, [state.toasts]);
-
-  useEffect(() => {
-    const timers = toastTimers.current;
-    const localTimers = localToastTimers.current;
-    return () => {
-      for (const timer of timers.values()) window.clearTimeout(timer);
-      timers.clear();
-      for (const timer of localTimers.values()) window.clearTimeout(timer);
-      localTimers.clear();
+      window.removeEventListener('hashchange', h);
     };
   }, []);
 
+  const anyRunning = state.sessions.some((s) => s.phase === 'running');
+  const anyVerifying = state.sessions.some((s) => s.phase === 'verifying');
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.isComposing) return;
-      const current = latest.current;
-      const mod = event.ctrlKey || event.metaKey;
-      const lowerKey = event.key.toLowerCase();
+    if (!anyRunning) return;
+    const t = window.setInterval(() => {
+      dispatch({ type: 'TICK_STREAM' });
+    }, STREAM_MS[state.demoSpeed]);
+    return () => {
+      window.clearInterval(t);
+    };
+  }, [anyRunning, state.demoSpeed]);
+  useEffect(() => {
+    if (!anyVerifying) return;
+    const t = window.setInterval(() => {
+      dispatch({ type: 'TICK_VERIFY' });
+    }, VERIFY_MS[state.demoSpeed]);
+    return () => {
+      window.clearInterval(t);
+    };
+  }, [anyVerifying, state.demoSpeed]);
+  useEffect(() => {
+    const ids = new Set(state.toasts.map((t) => t.id));
+    for (const t of state.toasts)
+      if (!timers.current.has(t.id))
+        timers.current.set(
+          t.id,
+          window.setTimeout(() => {
+            timers.current.delete(t.id);
+            dispatch({ type: 'DISMISS_TOAST', toastId: t.id });
+          }, TOAST_MS),
+        );
+    for (const [id, tm] of timers.current)
+      if (!ids.has(id)) {
+        window.clearTimeout(tm);
+        timers.current.delete(id);
+      }
+  }, [state.toasts]);
 
-      if (mod && !event.altKey && !event.shiftKey && lowerKey === 'k') {
-        event.preventDefault();
-        if (current.paletteOpen) {
-          setPaletteOpen(false);
-        } else {
-          setPaletteOpen(true);
-          setInboxOpen(false);
-          setSettingsOpen(false);
+  const closeAll = () => {
+    setPalette(false);
+    setInbox(false);
+    setSettings(false);
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+      const { state: st, palette: pal } = latest.current;
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      const cur = getActiveSession(st);
+      if (mod && !e.altKey && !e.shiftKey && k === 'k') {
+        e.preventDefault();
+        if (pal) setPalette(false);
+        else {
+          closeAll();
+          setPalette(true);
         }
         return;
       }
-
-      if (mod && !event.altKey && !event.shiftKey && lowerKey === 'b') {
-        event.preventDefault();
+      if (mod && !e.altKey && !e.shiftKey && k === 'b') {
+        e.preventDefault();
         dispatch({ type: 'TOGGLE_SIDEBAR' });
         return;
       }
-
-      if (mod && !event.altKey && !event.shiftKey && lowerKey === 'i') {
-        const activeSession = getActiveSession(current.state);
-        if (activeSession !== undefined) {
-          event.preventDefault();
-          dispatch({
-            type: 'TOGGLE_RIGHT_PANEL',
-            sessionId: activeSession.id,
-          });
-        }
+      if (mod && !e.altKey && !e.shiftKey && k === 'i' && cur) {
+        e.preventDefault();
+        dispatch({ type: 'TOGGLE_RIGHT_PANEL', sessionId: cur.id });
         return;
       }
-
-      if (mod && !event.altKey && !event.shiftKey && lowerKey === 'j') {
-        const activeSession = getActiveSession(current.state);
-        if (activeSession !== undefined) {
-          event.preventDefault();
-          dispatch({
-            type: 'TOGGLE_TERMINAL',
-            sessionId: activeSession.id,
-          });
-        }
+      if (mod && !e.altKey && !e.shiftKey && k === 'j' && cur) {
+        e.preventDefault();
+        dispatch({ type: 'TOGGLE_TERMINAL', sessionId: cur.id });
         return;
       }
-
-      if (mod && !event.altKey && event.shiftKey && lowerKey === 'n') {
-        event.preventDefault();
-        setPaletteOpen(false);
-        setInboxOpen(false);
-        setSettingsOpen(false);
-        const activeSession = getActiveSession(current.state);
-        handleOpenInNewWindow(
-          activeSession !== undefined
-            ? { view: 'thread', sessionId: activeSession.id }
-            : { view: 'home' },
+      if (mod && !e.altKey && e.shiftKey && k === 'n') {
+        e.preventDefault();
+        closeAll();
+        openWindow(
+          cur ? { view: 'thread', sessionId: cur.id } : { view: 'home' },
         );
         return;
       }
-
-      if (mod && !event.altKey && !event.shiftKey && lowerKey === 'n') {
-        event.preventDefault();
-        setPaletteOpen(false);
-        setInboxOpen(false);
-        setSettingsOpen(false);
+      if (mod && !e.altKey && !e.shiftKey && k === 'n') {
+        e.preventDefault();
+        closeAll();
         dispatch({
           type: 'CREATE_SESSION',
-          workspaceId: current.state.selectedWorkspaceId,
+          workspaceId: st.selectedWorkspaceId,
         });
         return;
       }
-
-      if (event.altKey && !mod && !event.shiftKey && lowerKey === '0') {
-        event.preventDefault();
-        setPaletteOpen(false);
-        setInboxOpen(false);
-        setSettingsOpen(false);
+      if (e.altKey && !mod && !e.shiftKey && k === '0') {
+        e.preventDefault();
+        closeAll();
         dispatch({ type: 'GO_HOME' });
         return;
       }
-
-      if (
-        event.altKey &&
-        !mod &&
-        !event.shiftKey &&
-        event.key === 'ArrowLeft'
-      ) {
-        if (canGoBack(current.state)) {
-          event.preventDefault();
+      if (e.altKey && !mod && !e.shiftKey && e.key === 'ArrowLeft') {
+        if (canGoBack(st)) {
+          e.preventDefault();
           dispatch({ type: 'NAV_BACK' });
         }
         return;
       }
-
-      if (
-        event.altKey &&
-        !mod &&
-        !event.shiftKey &&
-        event.key === 'ArrowRight'
-      ) {
-        if (canGoForward(current.state)) {
-          event.preventDefault();
+      if (e.altKey && !mod && !e.shiftKey && e.key === 'ArrowRight') {
+        if (canGoForward(st)) {
+          e.preventDefault();
           dispatch({ type: 'NAV_FORWARD' });
         }
         return;
       }
-
-      if (event.altKey && !mod && !event.shiftKey && event.key === ',') {
-        event.preventDefault();
-        setPaletteOpen(false);
-        setInboxOpen(false);
-        setSettingsOpen((open) => !open);
+      if (e.altKey && !mod && !e.shiftKey && e.key === ',') {
+        e.preventDefault();
+        setPalette(false);
+        setInbox(false);
+        setSettings((o) => !o);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', h);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', h);
     };
-  }, [handleOpenInNewWindow]);
+  }, [openWindow]);
 
-  const openCommandPalette = useCallback(() => {
-    setPaletteOpen(true);
-    setInboxOpen(false);
-    setSettingsOpen(false);
-  }, []);
-
-  const closeCommandPalette = useCallback(() => {
-    setPaletteOpen(false);
-  }, []);
-
-  const toggleInbox = useCallback(() => {
-    setInboxOpen((open) => !open);
-    setPaletteOpen(false);
-    setSettingsOpen(false);
-  }, []);
-
-  const closeInbox = useCallback(() => {
-    setInboxOpen(false);
-  }, []);
-
-  const openSettings = useCallback(() => {
-    setSettingsOpen(true);
-    setPaletteOpen(false);
-    setInboxOpen(false);
-  }, []);
-
-  const closeSettings = useCallback(() => {
-    setSettingsOpen(false);
-  }, []);
-
-  const activeSession = getActiveSession(state);
-  const activeWorkspace =
-    activeSession !== undefined
-      ? state.workspaces.find(
-          (candidate) => candidate.id === activeSession.workspaceId,
-        )
-      : undefined;
-
-  const isThreadView =
-    state.activeView === 'thread' &&
-    activeSession !== undefined &&
-    activeWorkspace !== undefined;
-  const showFloatingSidebarExpand = state.sidebarCollapsed && isThreadView;
+  const cur = getActiveSession(state);
+  const ws = cur && state.workspaces.find((w) => w.id === cur.workspaceId);
+  const isThread = state.activeView === 'thread' && !!cur && !!ws;
 
   return (
     <div
-      className="pi-app"
+      className="h-full flex bg-canvas text-ink overflow-hidden"
       data-exhibition-build={EXHIBITION_RENDERER_MARKER}
       data-motion={state.motion}
       data-sidebar-collapsed={state.sidebarCollapsed}
     >
-      <WorkflowSidebar
-        dispatch={dispatch}
-        inboxOpen={inboxOpen}
-        onOpenCommandPalette={openCommandPalette}
-        onOpenInNewWindow={handleOpenInNewWindow}
-        onOpenSettings={openSettings}
-        onToggleInbox={toggleInbox}
+      <Sidebar
         state={state}
+        dispatch={dispatch}
+        inboxOpen={inbox}
+        onToggleInbox={() => {
+          setInbox((o) => !o);
+          setPalette(false);
+          setSettings(false);
+        }}
+        onOpenPalette={() => {
+          closeAll();
+          setPalette(true);
+        }}
+        onOpenSettings={() => {
+          closeAll();
+          setSettings(true);
+        }}
+        onOpenWindow={openWindow}
       />
-
-      <main className="pi-app__main">
-        {showFloatingSidebarExpand ? (
-          <button
-            aria-label="展开侧栏"
-            className="pi-icon-btn pi-sidebar-expand"
-            onClick={() => {
-              dispatch({ type: 'TOGGLE_SIDEBAR' });
-            }}
-            title="展开侧栏 (Ctrl+B)"
-            type="button"
-          >
-            <Icon name="sidebar" size={16} />
-          </button>
-        ) : null}
-
-        {isThreadView ? (
-          <ThreadWorkspace
-            dispatch={dispatch}
-            onOpenInNewWindow={handleOpenInNewWindow}
-            session={activeSession}
+      <main className="relative flex-1 min-w-0 h-full flex">
+        {state.sidebarCollapsed && (
+          <div className="absolute left-2 top-2 z-30">
+            <IconBtn
+              icon="sidebar"
+              label="展开侧栏"
+              title="展开侧栏 (Ctrl+B)"
+              onClick={() => {
+                dispatch({ type: 'TOGGLE_SIDEBAR' });
+              }}
+              className="bg-paper/80 backdrop-blur shadow-[0_0_0_1px_var(--color-silver)]"
+            />
+          </div>
+        )}
+        {isThread ? (
+          <Thread
             state={state}
-            workspace={activeWorkspace}
+            session={cur}
+            workspace={ws}
+            dispatch={dispatch}
+            onOpenWindow={openWindow}
+            overlayOpen={palette || settings || inbox}
           />
         ) : (
-          <PosterWallHome
-            dispatch={dispatch}
-            onOpenInNewWindow={handleOpenInNewWindow}
-            state={state}
-          />
+          <Home state={state} dispatch={dispatch} onOpenWindow={openWindow} />
         )}
       </main>
-
       <CommandPalette
-        dispatch={dispatch}
-        onClose={closeCommandPalette}
-        onOpenInNewWindow={handleOpenInNewWindow}
-        onOpenSettings={openSettings}
-        open={paletteOpen}
+        open={palette}
         state={state}
+        dispatch={dispatch}
+        onClose={() => {
+          setPalette(false);
+        }}
+        onOpenWindow={openWindow}
+        onOpenSettings={() => {
+          closeAll();
+          setSettings(true);
+        }}
       />
       <InboxPopover
-        dispatch={dispatch}
-        onClose={closeInbox}
-        open={inboxOpen}
+        open={inbox}
         state={state}
+        dispatch={dispatch}
+        onClose={() => {
+          setInbox(false);
+        }}
       />
       <SettingsModal
-        dispatch={dispatch}
-        onClose={closeSettings}
-        open={settingsOpen}
+        open={settings}
         state={state}
+        dispatch={dispatch}
+        onClose={() => {
+          setSettings(false);
+        }}
       />
-      <ToastStack
+      <Toasts
+        toasts={state.toasts}
+        local={local}
         dispatch={dispatch}
-        localToasts={localToasts}
-        onDismissLocalToast={dismissLocalToast}
-        state={state}
+        dismissLocal={(id) => {
+          setLocal((t) => t.filter((x) => x.id !== id));
+        }}
       />
     </div>
   );
 }
+
+export default ExhibitionApp;

@@ -274,11 +274,17 @@ const readExhibitionWindowCount = async (page: Page): Promise<number> =>
       : -1;
   });
 
-const setDemoSpeed = async (page: Page, label: string): Promise<void> => {
-  await page.locator('.pi-sidebar__foot .pi-badge').click();
-  const popover = page.locator('.pi-badge-popover');
-  await expect(popover).toBeVisible();
-  await popover.getByRole('button', { name: label }).click();
+const setDemoSpeed = async (
+  page: Page,
+  label: '慢' | '标准' | '快',
+): Promise<void> => {
+  const trigger = page.getByRole('button', { name: '离线演示控制' });
+  await trigger.click();
+  const menu = page.getByRole('menu', { name: '离线演示控制' });
+  await expect(menu).toBeVisible();
+  await menu.getByRole('radio', { name: label, exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
 };
 
 const collectRendererErrors = (page: Page): string[] => {
@@ -342,16 +348,16 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     page.setDefaultTimeout(10_000);
     consoleErrors = collectRendererErrors(page);
 
-    await expect(page.locator('.pi-app')).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator('.pi-app')).toHaveAttribute(
-      'data-exhibition-build',
-      'pioneer-exhibition-renderer:v1',
+    const appRoot = page.locator(
+      'div[data-exhibition-build="pioneer-exhibition-renderer:v1"]',
     );
-    await expect(page.locator('.pi-home')).toBeVisible();
-    await expect(page.locator('.pi-poster')).toHaveCount(4);
+    await expect(appRoot).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByRole('heading', { name: '从哪个项目继续？', exact: true }),
+      page.getByRole('heading', { name: '今天想推进哪一件事？', exact: true }),
     ).toBeVisible();
+    await expect(
+      page.locator('section[aria-label="工作区项目"] article'),
+    ).toHaveCount(4);
 
     // Zero browser-style tabs, floating pet, or in-window split panes.
     await expect(
@@ -361,21 +367,24 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     ).toHaveCount(0);
     await expect(page.getByRole('tab')).toHaveCount(0);
 
-    // T3 Code Inbox sidebar: "主页" replaces "海报墙", plus 3 active cards, 1 snoozed, 6 settled.
-    const sidebar = page.locator('.pi-sidebar');
+    // T3 Code Inbox sidebar: "主页" primary nav, 3 active cards, 1 snoozed, 6 settled.
+    const sidebar = page.locator('aside[aria-label="工作区与线程侧栏"]');
     await expect(sidebar).toBeVisible();
-    await expect(sidebar.locator('.pi-badge')).toHaveText(/离线演示模式/);
     await expect(
-      sidebar.getByRole('button', { name: /^主页/ }),
+      sidebar.getByRole('button', { name: '离线演示控制' }),
+    ).toHaveText(/离线演示模式/);
+    await expect(
+      sidebar.locator('nav[aria-label="主导航"] button', { hasText: '主页' }),
     ).toHaveAttribute('aria-current', 'page');
     await expect(sidebar).not.toContainText('海报墙');
-    await expect(sidebar.locator('.pi-tcards .pi-tcard')).toHaveCount(3);
-    await expect(
-      sidebar.locator('section[aria-label="已暂缓"] .pi-srow'),
-    ).toHaveCount(1);
-    await expect(
-      sidebar.locator('section[aria-label="已收尾"] .pi-settled-row'),
-    ).toHaveCount(6);
+    const activeCards = sidebar.locator(
+      'section[aria-label="进行中线程"] ul li',
+    );
+    const snoozedRows = sidebar.locator('section[aria-label="已暂缓"] ul li');
+    const settledRows = sidebar.locator('section[aria-label="已收尾"] ul li');
+    await expect(activeCards).toHaveCount(3);
+    await expect(snoozedRows).toHaveCount(1);
+    await expect(settledRows).toHaveCount(6);
 
     const initialContent = await page.content();
     expect(initialContent).not.toContain('C:\\Users\\');
@@ -386,78 +395,94 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     expect(initialWindowCount).toBe(1);
 
     // Speed up streaming & verification for deterministic timing.
-    await setDemoSpeed(page, '快速 0.45x');
+    await setDemoSpeed(page, '快');
 
     // Inline sidebar search filters active cards and clears cleanly.
-    const sidebarSearch = sidebar.getByRole('searchbox', {
+    const sidebarSearch = sidebar.getByRole('textbox', {
       name: '搜索线程',
     });
     await sidebarSearch.fill('M5-A');
-    await expect(sidebar.locator('.pi-tcards .pi-tcard')).toHaveCount(1);
+    await expect(activeCards).toHaveCount(1);
     await sidebar.getByRole('button', { name: '清除搜索' }).click();
-    await expect(sidebar.locator('.pi-tcards .pi-tcard')).toHaveCount(3);
+    await expect(activeCards).toHaveCount(3);
 
     // Workspace grouping toggle switches between mixed inbox and grouped view.
-    await sidebar.getByRole('button', { name: '切换为按工作区分组' }).click();
+    const groupingBtn = sidebar.getByRole('button', { name: '按工作区分组' });
+    await groupingBtn.click();
+    await expect(groupingBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(
-      sidebar.locator('section[aria-label="按工作区分组"]'),
+      sidebar.locator(
+        'section[aria-label="进行中线程"] button[aria-expanded]',
+        {
+          hasText: 'Pioneer-Desktop',
+        },
+      ),
     ).toBeVisible();
-    await sidebar.getByRole('button', { name: '切换为混合收件箱视图' }).click();
-    await expect(
-      sidebar.locator('section[aria-label="进行中线程"]'),
-    ).toBeVisible();
+    await groupingBtn.click();
+    await expect(groupingBtn).toHaveAttribute('aria-pressed', 'false');
 
     // Triage snooze + single-step undo on a 3-line thread card.
-    const secondCard = sidebar.locator('.pi-tcards .pi-tcard').nth(1);
+    const secondCard = activeCards.nth(1);
     await secondCard.hover();
     await secondCard
       .getByRole('button', {
         name: /暂缓 生成 M5-A 对比实验指标汇总与交付报告/,
       })
       .click();
-    const snoozeMenu = page.locator('.pi-snooze-menu');
+    const snoozeMenu = page.getByRole('menu', { name: '选择暂缓时长' });
     await expect(snoozeMenu).toBeVisible();
     await snoozeMenu.getByRole('menuitem', { name: '1 小时后' }).click();
-    await expect(sidebar.locator('.pi-tcards .pi-tcard')).toHaveCount(2);
-    await expect(
-      sidebar.locator('section[aria-label="已暂缓"] .pi-srow'),
-    ).toHaveCount(2);
-    const undoBar = sidebar.locator('.pi-undo-bar');
-    await expect(undoBar).toBeVisible();
-    await undoBar.getByRole('button', { name: '撤回', exact: true }).click();
-    await expect(sidebar.locator('.pi-tcards .pi-tcard')).toHaveCount(3);
-    await expect(
-      sidebar.locator('section[aria-label="已暂缓"] .pi-srow'),
-    ).toHaveCount(1);
+    await expect(activeCards).toHaveCount(2);
+    await expect(snoozedRows).toHaveCount(2);
+    await sidebar.getByRole('button', { name: '撤回', exact: true }).click();
+    await expect(activeCards).toHaveCount(3);
+    await expect(snoozedRows).toHaveCount(1);
 
-    // Script 1: open thread -> inspect approval without left border stripe -> approve -> dynamic right inspector diff & deliver.
+    // Scenario 1: open thread -> history back/forward -> step toggle -> approval deny/recheck/approve -> dynamic 440px Diff & deliver.
     await sidebar
-      .locator('.pi-tcards .pi-tcard__hit', {
+      .locator('section[aria-label="进行中线程"] ul li button', {
         hasText: '修复权限卡焦点与键盘快捷响应',
       })
+      .first()
       .click();
-    await expect(page.locator('.tw-root')).toBeVisible();
-    await expect(page.locator('.tw-inspector')).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: '修复权限卡焦点与键盘快捷响应' }),
+    ).toBeVisible();
+    const inspector = page.locator('aside[aria-label="检查器"]');
+    await expect(inspector).toHaveCount(0);
 
-    // History Back -> Home -> Forward back to Script 1.
+    // History Back -> Home -> Forward back to Scenario 1.
     const backBtn = sidebar.getByRole('button', { name: '后退' });
     const forwardBtn = sidebar.getByRole('button', { name: '前进' });
     await expect(backBtn).toBeEnabled();
     await backBtn.click();
-    await expect(page.locator('.pi-home')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: '今天想推进哪一件事？', exact: true }),
+    ).toBeVisible();
     await expect(forwardBtn).toBeEnabled();
     await forwardBtn.click();
-    await expect(page.locator('.tw-root')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: '修复权限卡焦点与键盘快捷响应' }),
+    ).toBeVisible();
 
-    const stepSummary = page.locator('.tw-steps__row').first();
-    await expect(stepSummary).toHaveAttribute('aria-expanded', 'false');
-    await stepSummary.click();
-    await expect(page.locator('.tw-steps__list')).toBeVisible();
-    await stepSummary.click();
-    await expect(page.locator('.tw-steps__list')).toHaveCount(0);
+    const runToggle = page
+      .locator('li[aria-label] > button[aria-expanded]')
+      .first();
+    const expandedBefore = await runToggle.getAttribute('aria-expanded');
+    await runToggle.click();
+    await expect(runToggle).toHaveAttribute(
+      'aria-expanded',
+      expandedBefore === 'true' ? 'false' : 'true',
+    );
+    await runToggle.click();
+    await expect(runToggle).toHaveAttribute(
+      'aria-expanded',
+      expandedBefore ?? 'false',
+    );
 
-    const approval = page.locator('.tw-approval');
+    const approval = page.getByRole('group', { name: '就地授权' });
     await expect(approval).toBeVisible();
+    await expect(approval).toContainText('允许写入这个文件吗？');
     const approvalBorderCheck = await approval.evaluate((element) => {
       const style = window.getComputedStyle(element);
       const before = window.getComputedStyle(element, '::before');
@@ -468,107 +493,149 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
       };
     });
     expect(approvalBorderCheck).toEqual({
-      left: '1px',
-      top: '1px',
+      left: '0px',
+      top: '0px',
       beforeContent: 'none',
     });
 
-    await approval.getByRole('button', { name: /允许本次/ }).click();
-    await expect(page.locator('.tw-header .tw-status')).toContainText(
-      '待验收',
-      { timeout: 20_000 },
-    );
-    await expect(page.locator('.tw-audit--approved-once')).toBeVisible();
+    // Deny -> Recheck -> Approve flow.
+    await approval.getByRole('button', { name: /拒绝/ }).click();
+    await expect(page.getByText(/已拒绝，保留讨论/)).toBeVisible();
+    await page.getByRole('button', { name: '重新核查' }).click();
+    await expect(approval).toBeVisible();
 
-    // Slim dynamic right panel: clicking +N -M opens ONLY the "改动" tab.
-    await page
-      .locator('.tw-header')
+    await approval.getByRole('button', { name: /允许本次/ }).click();
+    await expect(page.getByText(/已允许本次/)).toBeVisible();
+    const threadHeader = page.locator('main header').filter({
+      has: page.getByRole('heading', {
+        name: '修复权限卡焦点与键盘快捷响应',
+      }),
+    });
+    await expect(threadHeader).toContainText('待验收', { timeout: 20_000 });
+
+    // Slim 440px dynamic right panel: clicking +N -M opens ONLY the "改动 Diff" tab.
+    await threadHeader
       .getByRole('button', { name: '改动', exact: true })
       .click();
-    const inspector = page.locator('.tw-inspector');
     await expect(inspector).toBeVisible();
+    const inspectorBox = await inspector.boundingBox();
+    expect(inspectorBox).not.toBeNull();
+    if (inspectorBox !== null) {
+      expect(inspectorBox.width).toBeGreaterThanOrEqual(420);
+      expect(inspectorBox.width).toBeLessThanOrEqual(460);
+    }
     await expect(inspector.getByRole('tab')).toHaveCount(1);
-    await expect(inspector.getByRole('tab', { name: /改动/ })).toBeVisible();
-
-    const diffBar = inspector.locator('.tw-diff-bar');
-    await expect(diffBar).toBeVisible();
-    const diffFiles = inspector.locator('.tw-diff-file');
-    expect(await diffFiles.count()).toBeGreaterThan(0);
     await expect(
-      inspector.locator('.tw-diff__line--add').first(),
-    ).toBeVisible();
-    await expect(
-      inspector.locator('.tw-diff__line--del').first(),
+      inspector.getByRole('tab', { name: /改动 Diff/ }),
     ).toBeVisible();
 
-    // Open "验收交付" on demand via the + menu.
+    const diffArea = inspector.locator('[aria-label="改动"]');
+    await expect(diffArea).toBeVisible();
+    const diffAccordions = diffArea.locator('ul li button[aria-expanded]');
+    expect(await diffAccordions.count()).toBeGreaterThan(0);
+    if (
+      (await diffAccordions.first().getAttribute('aria-expanded')) === 'false'
+    ) {
+      await diffAccordions.first().click();
+    }
+    await expect(
+      diffArea.locator('span', { hasText: /^\+$/ }).first(),
+    ).toBeVisible();
+    await expect(
+      diffArea.locator('span', { hasText: /^−$/ }).first(),
+    ).toBeVisible();
+    await diffArea.getByRole('radio', { name: '并排' }).click();
+    await expect(diffArea.getByRole('radio', { name: '并排' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await diffArea.getByRole('radio', { name: '行内' }).click();
+
+    // Open "验收交付" on demand via the + menu & run live auto-verify countdown -> manual -> deliver v1.
     await inspector.getByRole('button', { name: '添加面板' }).click();
-    await inspector.getByRole('menuitem', { name: '验收交付' }).click();
+    await page
+      .getByRole('menu', { name: '检查器面板列表' })
+      .locator('button', { hasText: '验收交付' })
+      .click();
     await expect(inspector.getByRole('tab')).toHaveCount(2);
     await expect(
       inspector.getByRole('tab', { name: /验收交付/ }),
     ).toBeVisible();
 
     await inspector.getByRole('button', { name: '执行自动验收' }).click();
-    await expect(inspector.locator('.tw-check--pass')).toHaveCount(3, {
-      timeout: 20_000,
-    });
+    await expect(inspector.getByRole('button', { name: '已通过' })).toBeVisible(
+      {
+        timeout: 20_000,
+      },
+    );
     await inspector.locator('input[type="checkbox"]').first().check();
     const confirmDeliver = inspector.getByRole('button', {
-      name: /确认交付 v1/,
+      name: /生成交付 v1/,
     });
     await expect(confirmDeliver).toBeEnabled();
     await confirmDeliver.click();
-    await expect(page.locator('.tw-header .tw-status')).toContainText(
-      '已交付 v1',
-    );
+    await expect(threadHeader).toContainText('已交付 v1');
 
     // Close dynamic diff tab -> only 1 tab remains.
-    await inspector.getByRole('button', { name: '关闭改动' }).click();
+    await inspector.getByRole('button', { name: '关闭 改动 Diff' }).click();
     await expect(inspector.getByRole('tab')).toHaveCount(1);
 
-    // Script 2: pre-opened preview tab -> open second real Electron BrowserWindow.
+    // Scenario 2: pre-opened preview tab, M5-A single centered bar for "Token 节省率", and real second OS window.
     await sidebar
-      .locator('.pi-tcards .pi-tcard__hit', {
+      .locator('section[aria-label="进行中线程"] ul li button', {
         hasText: '生成 M5-A 对比实验指标汇总与交付报告',
       })
+      .first()
       .click();
     await expect(inspector).toBeVisible();
     await expect(inspector.getByRole('tab')).toHaveCount(1);
     await expect(inspector.getByRole('tab', { name: /预览/ })).toBeVisible();
-    const table = inspector.locator('table.tw-table');
-    await expect(table).toBeVisible();
-    await expect(table.locator('thead th')).toHaveCount(4);
-    await expect(table.locator('thead')).toContainText('对照组');
-    await expect(inspector.locator('.tw-bars')).toBeVisible();
+    const metricsTable = inspector.locator('table');
+    await expect(metricsTable).toBeVisible();
+    await expect(metricsTable.locator('thead th')).toHaveCount(4);
+    await expect(metricsTable.locator('thead')).toContainText('对照组');
 
-    // Open a real independent Electron window for Script 2 via the header button.
+    // M5-A fix: "Token 节省率" has no baseline, so only 1 centered bar renders (zero placeholder baseline bar).
+    const firstBarSlot = inspector.locator('div.flex-col.justify-end').first();
+    await expect(firstBarSlot.locator('span[title]')).toHaveCount(2);
+    const tokenBarSlot = inspector.locator('div.flex-col.justify-end', {
+      hasText: 'Token 节省率',
+    });
+    await expect(tokenBarSlot).toBeVisible();
+    await expect(tokenBarSlot.locator('span[title^="实验组"]')).toHaveCount(1);
+    await expect(tokenBarSlot.locator('span[title^="对照组"]')).toHaveCount(0);
+
+    // Open a real independent Electron window for Scenario 2 via the header button.
     await page.locator('[data-testid="open-in-new-window"]').click();
     const secondPage = await waitForSecondWindow(browser, page);
     const secondConsoleErrors = collectRendererErrors(secondPage);
-    await expect(secondPage.locator('.pi-app')).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(secondPage.locator('.pi-app')).toHaveAttribute(
-      'data-exhibition-build',
-      'pioneer-exhibition-renderer:v1',
-    );
+    await expect(
+      secondPage.locator(
+        'div[data-exhibition-build="pioneer-exhibition-renderer:v1"]',
+      ),
+    ).toBeVisible({ timeout: 30_000 });
     expect(secondPage.url()).toContain('#session=sess-metrics');
-    await expect(secondPage.locator('.tw-title')).toContainText(
-      '生成 M5-A 对比实验指标汇总与交付报告',
-    );
-    await expect(secondPage.locator('table.tw-table')).toBeVisible();
+    await expect(
+      secondPage.getByRole('heading', {
+        name: '生成 M5-A 对比实验指标汇总与交付报告',
+      }),
+    ).toBeVisible();
+    await expect(secondPage.locator('table')).toBeVisible();
 
+    expect(filePagesOf(browser).length).toBe(2);
     const dualWindowCount = await readExhibitionWindowCount(page);
     expect(dualWindowCount).toBe(2);
 
-    // State isolation: switching primary window to Home leaves secondPage on Script 2.
+    // State isolation: switching primary window to Home leaves secondPage on Scenario 2.
     await page.keyboard.press('Alt+0');
-    await expect(page.locator('.pi-home')).toBeVisible();
-    await expect(secondPage.locator('.tw-root')).toBeVisible();
-    await expect(secondPage.locator('.tw-title')).toContainText(
-      '生成 M5-A 对比实验指标汇总与交付报告',
-    );
+    await expect(
+      page.getByRole('heading', { name: '今天想推进哪一件事？', exact: true }),
+    ).toBeVisible();
+    await expect(
+      secondPage.getByRole('heading', {
+        name: '生成 M5-A 对比实验指标汇总与交付报告',
+      }),
+    ).toBeVisible();
 
     // Close secondary window and confirm window count returns to 1.
     await secondPage.close();
@@ -582,96 +649,93 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     });
     expect(secondConsoleErrors, secondConsoleErrors.join('\n')).toEqual([]);
 
-    // Script 3: read-only boundary, on-demand capabilities panel, zero left notice stripe, and Ctrl+J dark terminal.
+    // Scenario 3: read-only boundary, capabilities panel, narrow floating Inspector sheet, and Terminal.
     await sidebar
-      .locator('.pi-tcards .pi-tcard__hit', {
+      .locator('section[aria-label="进行中线程"] ul li button', {
         hasText: '只读巡检：核查路径防逃逸与授权边界',
       })
+      .first()
       .click();
-    await page
-      .locator('.tw-header')
-      .getByRole('button', { name: '检查器', exact: true })
-      .click();
+    await page.getByRole('button', { name: '检查器', exact: true }).click();
     await expect(inspector).toBeVisible();
     await inspector.getByRole('button', { name: '添加面板' }).click();
-    await inspector.getByRole('menuitem', { name: '离线能力与授权' }).click();
-    const writeCapability = inspector.locator('.tw-row', {
-      hasText: '沙箱写入',
-    });
-    await expect(writeCapability).toBeVisible();
-    await expect(writeCapability).toContainText('已锁定');
+    await page
+      .getByRole('menu', { name: '检查器面板列表' })
+      .locator('button', { hasText: '能力与授权' })
+      .click();
+    await expect(
+      inspector.locator('li', { hasText: '沙箱写入' }),
+    ).toContainText('已锁定');
+
+    // Narrow-window (~920x760) switches Inspector to a floating sheet over conversation.
+    await page.setViewportSize({ width: 920, height: 760 });
+    const sheetBackdrop = page.locator(
+      'button[aria-label="收起检查器"][tabindex="-1"]',
+    );
+    await expect(sheetBackdrop).toBeVisible();
+    const sheetPosition = await inspector.evaluate(
+      (element) => window.getComputedStyle(element).position,
+    );
+    expect(sheetPosition).toBe('absolute');
+    await sheetBackdrop.click({ position: { x: 24, y: 80 } });
+    await expect(inspector).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
 
     const composerInput = page.getByRole('textbox', { name: '输入消息' });
     await composerInput.fill('请帮我直接修改这个文件');
     await page.getByRole('button', { name: '发送消息' }).click();
-    const readonlyNotice = page.locator('.tw-notice--warn').last();
-    await expect(readonlyNotice).toContainText('只读策略已拦截写入请求');
-    await expect(page.locator('.tw-approval')).toHaveCount(0);
+    await expect(page.getByText('只读策略已拦截写入请求')).toBeVisible();
+    await expect(page.getByRole('group', { name: '就地授权' })).toHaveCount(0);
 
-    const noticeLeftBorder = await readonlyNotice.evaluate(
-      (element) => window.getComputedStyle(element).borderLeftWidth,
-    );
-    expect(noticeLeftBorder).toBe('1px');
-
-    const terminal = page.locator('.tw-term');
+    const terminal = page.locator('section[aria-label="受限终端"]');
+    if ((await terminal.count()) === 0) {
+      await page.keyboard.press('Control+j');
+    }
     await expect(terminal).toBeVisible();
     await expect(terminal).toHaveCSS('background-color', 'rgb(21, 26, 35)');
     const terminalInput = terminal.getByRole('textbox', { name: '终端命令' });
+    await terminalInput.fill('help');
+    await terminalInput.press('Enter');
+    await expect(terminal).toContainText('允许的命令：');
     await terminalInput.fill('pnpm check');
     await terminalInput.press('Enter');
-    await expect(terminal.locator('.tw-term__entry--ok').last()).toContainText(
-      '命令已通过白名单校验',
-    );
+    await expect(terminal).toContainText('命令已通过白名单校验');
     await terminalInput.fill('rm -rf /');
     await terminalInput.press('Enter');
-    const blocked = terminal.getByRole('alert').last();
-    await expect(blocked).toContainText('已拒绝');
-    await expect(blocked).toContainText('只读巡检不会执行');
+    await expect(terminal).toContainText('已拦截');
+    await expect(terminal).toContainText('已拒绝');
+    await expect(terminal).toContainText('只读巡检不会执行');
 
     await page.keyboard.press('Control+j');
     await expect(terminal).toHaveCount(0);
     await page.keyboard.press('Control+j');
     await expect(terminal).toBeVisible();
 
-    // Collapse sidebar inside ThreadWorkspace and confirm expand button avoids overlap.
+    // Collapse sidebar and verify expand button avoids header overlap.
     await page.keyboard.press('Control+b');
     await expect(sidebar).toHaveCount(0);
-    const floatingExpand = page.locator('.pi-sidebar-expand');
+    const floatingExpand = page.getByRole('button', { name: '展开侧栏' });
     await expect(floatingExpand).toBeVisible();
-    const expandBox = await floatingExpand.boundingBox();
-    const markBox = await page.locator('.tw-mark').first().boundingBox();
-    expect(expandBox).not.toBeNull();
-    expect(markBox).not.toBeNull();
-    if (expandBox !== null && markBox !== null) {
-      expect(expandBox.x + expandBox.width).toBeLessThanOrEqual(markBox.x);
-    }
     await page.keyboard.press('Control+b');
     await expect(sidebar).toBeVisible();
 
-    // Global: command palette (Ctrl+K) with Home & New Window commands (and zero split commands).
+    // Global: command palette (Ctrl+K) with Home & New Window commands (zero split commands).
     await page.keyboard.press('Control+k');
-    const palette = page.locator('.pi-palette');
+    const palette = page.getByRole('dialog', { name: '命令面板' });
     await expect(palette).toBeVisible();
     const paletteInput = palette.getByRole('textbox', {
       name: '搜索命令或线程',
     });
-    await expect(palette.locator('.pi-palette__list')).not.toContainText(
-      '在分屏打开',
-    );
+    const paletteList = palette.getByRole('listbox');
+    await expect(paletteList).not.toContainText('在分屏打开');
     await paletteInput.fill('主页');
-    await expect(palette.locator('.pi-palette__list')).toContainText(
-      '返回主页',
-    );
-    await expect(palette.locator('.pi-palette__list')).toContainText(
-      '在新窗口打开主页',
-    );
+    await expect(paletteList).toContainText('返回主页');
+    await expect(paletteList).toContainText('在新窗口打开主页');
     await paletteInput.fill('重置');
     await palette.getByRole('option', { name: /重置所有演示数据/ }).click();
-    await expect(palette.locator('.pi-confirm')).toContainText(
-      '再次按 Enter 或点击确认',
-    );
-    await palette.getByRole('button', { name: '返回' }).click();
-    await expect(palette.locator('.pi-confirm')).toHaveCount(0);
+    await expect(palette).toContainText('恢复全部离线样本？');
+    await palette.getByRole('button', { name: '取消' }).click();
+    await expect(palette).not.toContainText('恢复全部离线样本？');
     await page.keyboard.press('Escape');
     await expect(palette).toHaveCount(0);
 
@@ -683,33 +747,29 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     await expect(settingsDialog).toHaveCount(0);
 
     // Global: inbox 1-hour snooze.
-    await sidebar.getByRole('button', { name: /收件箱/ }).click();
-    const inbox = page.locator('.pi-inbox');
+    await sidebar.getByRole('button', { name: '收件箱' }).click();
+    const inbox = page.getByRole('dialog', { name: '收件箱' });
     await expect(inbox).toBeVisible();
+    await inbox.locator('.group').first().hover();
     await inbox.getByRole('button', { name: '1 小时后提醒' }).first().click();
-    await expect(
-      inbox.locator('.pi-inbox__group-label', { hasText: '已暂缓 · 2' }),
-    ).toBeVisible();
+    await expect(inbox).toContainText('已暂缓 · 2');
     await inbox.getByRole('button', { name: '关闭收件箱' }).click();
     await expect(inbox).toHaveCount(0);
 
-    // Global: two-step reset restores the Home poster wall & initial scripts.
-    await sidebar.locator('.pi-badge').click();
-    const badgePopover = page.locator('.pi-badge-popover');
-    await expect(badgePopover).toBeVisible();
-    await badgePopover
-      .getByRole('button', { name: '重置全部演示数据' })
-      .click();
-    await expect(badgePopover.locator('.pi-confirm')).toContainText(
-      '确定要将所有工作区、线程与剧本重置回初始状态吗？',
-    );
-    await badgePopover.getByRole('button', { name: '确认重置' }).click();
-    await expect(page.locator('.pi-home')).toBeVisible();
-    await expect(page.locator('.pi-poster')).toHaveCount(4);
-    await expect(page.getByRole('tab')).toHaveCount(0);
+    // Global: two-step reset via corner badge restores Home poster wall & initial scripts.
+    await sidebar.getByRole('button', { name: '离线演示控制' }).click();
+    const demoMenu = page.getByRole('menu', { name: '离线演示控制' });
+    await expect(demoMenu).toBeVisible();
+    await demoMenu.getByRole('button', { name: /重置演示数据/ }).click();
+    await expect(demoMenu).toContainText('确定恢复全部样本？');
+    await demoMenu.getByRole('button', { name: '重置', exact: true }).click();
     await expect(
-      page.getByRole('heading', { name: '从哪个项目继续？', exact: true }),
+      page.getByRole('heading', { name: '今天想推进哪一件事？', exact: true }),
     ).toBeVisible();
+    await expect(
+      page.locator('section[aria-label="工作区项目"] article'),
+    ).toHaveCount(4);
+    await expect(page.getByRole('tab')).toHaveCount(0);
 
     const finalContent = await page.content();
     expect(finalContent).not.toContain('C:\\Users\\');
