@@ -470,8 +470,8 @@
     "apps/desktop/src/renderer/components/Conversation.tsx": "60c59ffbcf19dfee78b6edaab1e3c390c958d865",
     "apps/desktop/src/renderer/styles/app.css": "cfce7cf1c923f3e0b4febc85b49a3d1e96b15658",
     "apps/desktop/src/renderer/styles/session-workbench.css": "0ecc14401585e7938f6ef140329a4789055aeed4",
-    "tests/e2e/design-mappings.e2e.spec.ts": "2f64eadf311312995e3ffa96701b9452188d5558",
-    "tests/e2e/p2-run.e2e.spec.ts": "08363406bd9129bc9891b472a6a95fd3ea952393",
+    "tests/e2e/design-mappings.e2e.spec.ts": "b4a24f51c7bab9f2e798b9c2d3c97c269e647cc3",
+    "tests/e2e/p2-run.e2e.spec.ts": "9b2a3a984c9e96c4b5ad8304fe9fd3983cc3ee73",
     "tests/e2e/design-decoration.e2e.spec.ts": "ee00c34bc7c5699d7c52bbbd1553b73e3b03da58"
   }
 }
