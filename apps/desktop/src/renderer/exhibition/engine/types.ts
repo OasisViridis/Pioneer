@@ -1,15 +1,18 @@
-export type DemoPaneId = 'pane-primary' | 'pane-secondary';
+export type DemoActiveView = 'home' | 'thread';
 
-export type DemoViewTarget =
-  'library' | 'settings' | (string & Record<never, never>);
+export type NavEntry = { view: 'home' } | { view: 'thread'; sessionId: string };
 
-export interface DemoPane {
-  id: DemoPaneId;
-  view: DemoViewTarget;
+export type DemoTriageState = 'active' | 'snoozed' | 'settled';
+
+export interface DemoUndoTriage {
+  label: string;
+  sessionId: string;
+  previousTriage: DemoTriageState;
+  previousSnoozeLabel: string | null;
 }
 
-export type DemoInspectorTab =
-  'changes' | 'preview' | 'deliver' | 'context' | 'log' | 'caps';
+export type RightPanelSurfaceKind =
+  'diff' | 'preview' | 'deliver' | 'context' | 'logs' | 'capabilities';
 
 export type DemoEnvironment = 'local' | 'worktree';
 
@@ -231,9 +234,15 @@ export interface DemoLogEntry {
 export interface DemoSession {
   id: string;
   workspaceId: string;
+  projectCode: string;
+  envHostLabel: string;
   title: string;
   customTitle: boolean;
   branchOrigin?: DemoBranchOrigin | null;
+  triageState: DemoTriageState;
+  snoozedUntil: string | null;
+  snoozeLabel: string | null;
+  updatedAtLabel: string;
   phase: DemoPhase;
   model: DemoModelId;
   permMode: DemoPermissionMode;
@@ -245,9 +254,11 @@ export interface DemoSession {
   totalSteps: number;
   contextUsagePct: number;
   environment: DemoEnvironment;
-  inspectorOpen: boolean;
-  inspectorTab: DemoInspectorTab;
-  inspectorWidth: number;
+  rightPanelOpen: boolean;
+  rightPanelTabs: RightPanelSurfaceKind[];
+  activeRightPanelTab: RightPanelSurfaceKind | null;
+  rightPanelWidth: number;
+  rightPanelMaximized: boolean;
   termOpen: boolean;
   termHeight: number;
   contextItems: DemoContextItem[];
@@ -261,7 +272,6 @@ export interface DemoSession {
   logs: DemoLogEntry[];
   terminalHistory: DemoTerminalEntry[];
   needsYouReason: string | null;
-  snoozedUntil: number | null;
   lastActivityLabel: string;
 }
 
@@ -278,14 +288,18 @@ export interface DemoState {
   selectedWorkspaceId: string;
   libraryQuery: string;
   sessions: DemoSession[];
-  closedSessionIds: string[];
+  activeView: DemoActiveView;
+  activeSessionId: string | null;
+  navHistory: NavEntry[];
+  navHistoryIndex: number;
   sidebarCollapsed: boolean;
   collapsedWorkspaceIds: string[];
-  panes: DemoPane[];
-  activePaneId: DemoPaneId;
-  paneSplitRatio: number;
-  openPageIds: string[];
-  activeView: DemoViewTarget;
+  sidebarSearch: string;
+  sidebarGroupByProject: boolean;
+  snoozedSectionExpanded: boolean;
+  settledSectionExpanded: boolean;
+  settledVisibleLimit: number;
+  undoTriage: DemoUndoTriage | null;
   demoSpeed: DemoSpeed;
   motion: 'system' | 'reduce';
   sendShortcut: 'ctrl-enter' | 'enter';

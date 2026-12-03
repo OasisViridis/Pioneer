@@ -5,12 +5,9 @@ import type {
   DemoDividerBlock,
   DemoEnvironment,
   DemoGrant,
-  DemoInspectorTab,
   DemoLogEntry,
   DemoModelId,
   DemoNoticeBlock,
-  DemoPane,
-  DemoPaneId,
   DemoPermissionBlock,
   DemoPermissionMode,
   DemoRunBlock,
@@ -22,10 +19,11 @@ import type {
   DemoTerminalEntry,
   DemoToast,
   DemoUserBlock,
-  DemoViewTarget,
   DemoWorkspace,
+  NavEntry,
+  RightPanelSurfaceKind,
 } from './types';
-import type { DemoRunbook } from './scenarios';
+import type { DemoRunbook, InitialExhibitionStateOptions } from './scenarios';
 import {
   ALLOWED_TERMINAL_COMMANDS,
   GENERIC_RUNBOOK,
@@ -35,34 +33,68 @@ import {
   clonePreview,
   createBlankRunSteps,
   createChecks,
-  createInitialDemoState,
+  createInitialExhibitionState,
   fullTextFor,
   getRunbook,
+  projectCodeForWorkspace,
+  resolveEnvHostLabel,
   segmentBoundaries,
 } from './scenarios';
 
 export {
   ALLOWED_TERMINAL_COMMANDS,
   SCENARIO_DEFINITIONS,
+  SNOOZE_PRESET_LABELS,
   SUPPORTED_SLASH_COMMANDS,
   createInitialDemoState,
+  createInitialExhibitionState,
+  type InitialExhibitionStateOptions,
 } from './scenarios';
 
 export type DemoAction =
+  | { type: 'GO_HOME' }
+  | { type: 'OPEN_THREAD'; sessionId: string }
+  | { type: 'NAV_BACK' }
+  | { type: 'NAV_FORWARD' }
   | { type: 'TOGGLE_SIDEBAR' }
   | { type: 'TOGGLE_WORKSPACE_COLLAPSE'; workspaceId: string }
-  | { type: 'OPEN_VIEW'; view: DemoViewTarget; paneId?: DemoPaneId }
-  | { type: 'OPEN_IN_SPLIT'; view: DemoViewTarget }
-  | { type: 'FOCUS_PANE'; paneId: DemoPaneId }
-  | { type: 'CLOSE_PANE'; paneId?: DemoPaneId }
-  | { type: 'SWAP_PANES' }
-  | { type: 'SET_PANE_SPLIT_RATIO'; ratio: number }
-  | { type: 'CLOSE_OPEN_PAGE'; pageId: string }
-  | { type: 'OPEN_INSPECTOR'; tab?: DemoInspectorTab; sessionId?: string }
-  | { type: 'CLOSE_INSPECTOR'; sessionId?: string }
-  | { type: 'TOGGLE_INSPECTOR'; tab?: DemoInspectorTab; sessionId?: string }
-  | { type: 'SET_INSPECTOR_TAB'; tab: DemoInspectorTab; sessionId?: string }
-  | { type: 'SET_INSPECTOR_WIDTH'; width: number; sessionId?: string }
+  | { type: 'SET_SIDEBAR_SEARCH'; query: string }
+  | { type: 'TOGGLE_SIDEBAR_GROUPING' }
+  | { type: 'TOGGLE_SNOOZED_SECTION' }
+  | { type: 'TOGGLE_SETTLED_SECTION' }
+  | { type: 'EXPAND_SETTLED_LIST'; step?: number }
+  | {
+      type: 'SNOOZE_SESSION';
+      sessionId?: string;
+      snoozeLabel?: string;
+    }
+  | { type: 'UNSNOOZE_SESSION'; sessionId?: string }
+  | { type: 'SETTLE_SESSION'; sessionId?: string }
+  | { type: 'UNSETTLE_SESSION'; sessionId?: string }
+  | { type: 'UNDO_TRIAGE' }
+  | { type: 'DISMISS_UNDO' }
+  | {
+      type: 'OPEN_RIGHT_SURFACE';
+      surface: RightPanelSurfaceKind;
+      sessionId?: string;
+    }
+  | {
+      type: 'CLOSE_RIGHT_SURFACE';
+      surface: RightPanelSurfaceKind;
+      sessionId?: string;
+    }
+  | {
+      type: 'SET_ACTIVE_RIGHT_SURFACE';
+      surface: RightPanelSurfaceKind;
+      sessionId?: string;
+    }
+  | {
+      type: 'TOGGLE_RIGHT_PANEL';
+      surface?: RightPanelSurfaceKind;
+      sessionId?: string;
+    }
+  | { type: 'TOGGLE_RIGHT_PANEL_MAXIMIZE'; sessionId?: string }
+  | { type: 'SET_RIGHT_PANEL_WIDTH'; width: number; sessionId?: string }
   | { type: 'TOGGLE_TERMINAL'; sessionId?: string }
   | { type: 'SET_TERMINAL_HEIGHT'; height: number; sessionId?: string }
   | {
@@ -89,7 +121,7 @@ export type DemoAction =
   | { type: 'SET_LIBRARY_QUERY'; query: string }
   | { type: 'SEND_MESSAGE'; text: string; sessionId?: string }
   | { type: 'UPDATE_DRAFT'; draft: string; sessionId?: string }
-  | { type: 'PLAY_SCENARIO'; scenarioId: DemoScenarioId; paneId?: DemoPaneId }
+  | { type: 'PLAY_SCENARIO'; scenarioId: DemoScenarioId }
   | { type: 'TICK_STREAM' }
   | {
       type: 'DECIDE_PERMISSION';
@@ -113,21 +145,31 @@ export type DemoAction =
   | { type: 'CONFIRM_DELIVER'; sessionId?: string }
   | { type: 'TOGGLE_RUN_CARD'; blockId: string; sessionId?: string }
   | { type: 'SET_ACTIVE_DIFF_FILE'; path: string | null; sessionId?: string }
-  | { type: 'SNOOZE_INBOX_ITEM'; sessionId?: string }
-  | { type: 'UN_SNOOZE_INBOX_ITEM'; sessionId?: string }
   | { type: 'SET_DEMO_SPEED'; speed: DemoSpeed }
   | { type: 'SET_MOTION'; motion: 'system' | 'reduce' }
   | { type: 'SET_SEND_SHORTCUT'; shortcut: 'ctrl-enter' | 'enter' }
   | { type: 'DISMISS_TOAST'; toastId: string }
-  | { type: 'RESET_ALL' };
+  | { type: 'RESET_ALL'; options?: InitialExhibitionStateOptions };
 
 const DEMO_EPOCH_MS = Date.UTC(2026, 11, 9, 9, 0, 0);
-const SNOOZE_DURATION_MS = 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+const SNOOZE_OFFSETS_MS: Record<string, number> = {
+  '1 小时后': HOUR_MS,
+  '今天 18:00': 9 * HOUR_MS,
+  '明天 09:00': 24 * HOUR_MS,
+  '22 小时': 22 * HOUR_MS,
+};
 
 const timestampFor = (counter: number): string =>
   new Date(DEMO_EPOCH_MS + counter * 1000).toISOString();
 
 const clockFor = (counter: number): number => DEMO_EPOCH_MS + counter * 1000;
+
+const computeSnoozedUntilIso = (counter: number, label: string): string => {
+  const offsetMs = SNOOZE_OFFSETS_MS[label] ?? HOUR_MS;
+  return new Date(clockFor(counter) + offsetMs).toISOString();
+};
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
@@ -144,47 +186,28 @@ const sessionFor = (
 ): DemoSession | undefined =>
   state.sessions.find((session) => session.id === sessionId);
 
-const isSessionView = (state: DemoState, view: DemoViewTarget): boolean =>
-  view !== 'library' &&
-  view !== 'settings' &&
-  sessionFor(state, view) !== undefined;
-
-const isValidViewTarget = (state: DemoState, view: DemoViewTarget): boolean =>
-  view === 'library' ||
-  view === 'settings' ||
-  sessionFor(state, view) !== undefined;
-
-export const getActivePane = (state: DemoState): DemoPane | undefined =>
-  state.panes.find((pane) => pane.id === state.activePaneId) ?? state.panes[0];
-
-export const getActiveView = (state: DemoState): DemoViewTarget =>
-  getActivePane(state)?.view ?? state.activeView;
-
-export const getPaneSession = (
-  state: DemoState,
-  pane: DemoPane,
-): DemoSession | undefined =>
-  isSessionView(state, pane.view) ? sessionFor(state, pane.view) : undefined;
-
 export const getActiveSessionId = (state: DemoState): string | null => {
-  const activePane = getActivePane(state);
-  if (activePane && isSessionView(state, activePane.view)) {
-    return activePane.view;
+  if (
+    state.activeView === 'thread' &&
+    state.activeSessionId !== null &&
+    sessionFor(state, state.activeSessionId) !== undefined
+  ) {
+    return state.activeSessionId;
   }
-  const otherSessionPane = state.panes.find((pane) =>
-    isSessionView(state, pane.view),
-  );
-  if (otherSessionPane) return otherSessionPane.view;
-  const lastOpen = state.openPageIds[state.openPageIds.length - 1];
-  return lastOpen && sessionFor(state, lastOpen) !== undefined
-    ? lastOpen
-    : null;
+  return null;
 };
 
 export const getActiveSession = (state: DemoState): DemoSession | undefined => {
   const id = getActiveSessionId(state);
   return id ? sessionFor(state, id) : undefined;
 };
+
+export const canGoBack = (state: DemoState): boolean =>
+  state.navHistoryIndex > 0;
+
+export const canGoForward = (state: DemoState): boolean =>
+  state.navHistoryIndex >= 0 &&
+  state.navHistoryIndex < state.navHistory.length - 1;
 
 const resolveTargetSession = (
   state: DemoState,
@@ -196,70 +219,61 @@ const resolveTargetSession = (
   return getActiveSession(state);
 };
 
-const syncPaneSelection = (
+const sameNavEntry = (left: NavEntry, right: NavEntry): boolean => {
+  if (left.view !== right.view) return false;
+  if (left.view === 'home') return true;
+  return right.view === 'thread' && left.sessionId === right.sessionId;
+};
+
+const applyNavEntry = (
   state: DemoState,
-  panes: DemoPane[],
-  preferredActivePaneId: DemoPaneId,
+  entry: NavEntry,
+  navHistory: NavEntry[],
+  navHistoryIndex: number,
 ): DemoState => {
-  const normalizedPanes: DemoPane[] =
-    panes.length > 0 ? panes : [{ id: 'pane-primary', view: 'library' }];
-  const activePane =
-    normalizedPanes.find((pane) => pane.id === preferredActivePaneId) ??
-    normalizedPanes[0];
-  const activePaneId = activePane?.id ?? 'pane-primary';
-  const activeView = activePane?.view ?? 'library';
-  const activeSession = isSessionView(state, activeView)
-    ? sessionFor(state, activeView)
-    : undefined;
+  if (entry.view === 'home') {
+    return {
+      ...state,
+      activeView: 'home',
+      activeSessionId: null,
+      navHistory,
+      navHistoryIndex,
+    };
+  }
+  const session = sessionFor(state, entry.sessionId);
+  if (!session) {
+    return {
+      ...state,
+      activeView: 'home',
+      activeSessionId: null,
+      navHistory,
+      navHistoryIndex,
+    };
+  }
   return {
     ...state,
-    panes: normalizedPanes,
-    activePaneId,
-    activeView,
-    selectedWorkspaceId: activeSession
-      ? activeSession.workspaceId
-      : state.selectedWorkspaceId,
+    activeView: 'thread',
+    activeSessionId: session.id,
+    selectedWorkspaceId: session.workspaceId,
+    navHistory,
+    navHistoryIndex,
   };
 };
 
-const recordOpenPage = (
-  state: DemoState,
-  view: DemoViewTarget,
-): Pick<DemoState, 'openPageIds' | 'closedSessionIds'> => {
-  if (!isSessionView(state, view)) {
-    return {
-      openPageIds: state.openPageIds,
-      closedSessionIds: state.closedSessionIds,
-    };
+const pushNavigation = (state: DemoState, entry: NavEntry): DemoState => {
+  if (
+    entry.view === 'thread' &&
+    sessionFor(state, entry.sessionId) === undefined
+  ) {
+    return state;
   }
-  const openPageIds = state.openPageIds.includes(view)
-    ? state.openPageIds
-    : [...state.openPageIds, view];
-  const closedSessionIds = state.closedSessionIds.filter((id) => id !== view);
-  return { openPageIds, closedSessionIds };
-};
-
-const openViewInPane = (
-  state: DemoState,
-  view: DemoViewTarget,
-  targetPaneId?: DemoPaneId,
-): DemoState => {
-  if (!isValidViewTarget(state, view)) return state;
-  const preferredId = targetPaneId ?? state.activePaneId;
-  const targetPane =
-    state.panes.find((pane) => pane.id === preferredId) ?? state.panes[0];
-  const resolvedPaneId: DemoPaneId = targetPane?.id ?? 'pane-primary';
-  const panes: DemoPane[] = targetPane
-    ? state.panes.map((pane) =>
-        pane.id === resolvedPaneId ? { ...pane, view } : pane,
-      )
-    : [{ id: 'pane-primary', view }];
-  const pageTracking = recordOpenPage(state, view);
-  return syncPaneSelection(
-    { ...state, ...pageTracking },
-    panes,
-    resolvedPaneId,
-  );
+  const current = state.navHistory[state.navHistoryIndex];
+  if (current && sameNavEntry(current, entry)) {
+    return applyNavEntry(state, entry, state.navHistory, state.navHistoryIndex);
+  }
+  const truncated = state.navHistory.slice(0, state.navHistoryIndex + 1);
+  const nextHistory = [...truncated, entry];
+  return applyNavEntry(state, entry, nextHistory, nextHistory.length - 1);
 };
 
 const updateSession = (
@@ -301,9 +315,15 @@ const createBlankSession = (
 ): DemoSession => ({
   id,
   workspaceId: workspace.id,
+  projectCode: projectCodeForWorkspace(workspace.id),
+  envHostLabel: resolveEnvHostLabel('local', workspace.readOnly),
   title,
   customTitle: false,
   branchOrigin: null,
+  triageState: 'active',
+  snoozedUntil: null,
+  snoozeLabel: null,
+  updatedAtLabel: '刚刚',
   phase: 'empty',
   model: 'Claude Sonnet 5.5',
   permMode: workspace.readOnly ? 'read' : 'ask',
@@ -314,9 +334,11 @@ const createBlankSession = (
   totalSteps: 0,
   contextUsagePct: 0,
   environment: 'local',
-  inspectorOpen: false,
-  inspectorTab: 'changes',
-  inspectorWidth: 42,
+  rightPanelOpen: false,
+  rightPanelTabs: [],
+  activeRightPanelTab: null,
+  rightPanelWidth: 440,
+  rightPanelMaximized: false,
   termOpen: false,
   termHeight: 220,
   contextItems: [],
@@ -330,7 +352,6 @@ const createBlankSession = (
   logs: [],
   terminalHistory: [],
   needsYouReason: null,
-  snoozedUntil: null,
   lastActivityLabel: '新建会话',
 });
 
@@ -418,9 +439,14 @@ const startScenarioSession = (
   };
   counter += 1;
   const keepReadPerm = workspaceReadOnly || session.permMode === 'read';
+  const environment = workspaceReadOnly ? 'local' : runbook.drawer.environment;
   const nextSession: DemoSession = {
     ...session,
     title: session.customTitle ? session.title : runbook.title,
+    triageState: 'active',
+    snoozedUntil: null,
+    snoozeLabel: null,
+    updatedAtLabel: '刚刚',
     phase: 'running',
     model: runbook.model,
     permMode: keepReadPerm ? 'read' : runbook.permMode,
@@ -432,10 +458,13 @@ const startScenarioSession = (
     stepCursor: 0,
     totalSteps: runbook.steps.length,
     contextUsagePct: 16,
-    environment: workspaceReadOnly ? 'local' : runbook.drawer.environment,
-    inspectorOpen: runbook.drawer.inspectorOpen,
-    inspectorTab: runbook.drawer.inspectorTab,
-    inspectorWidth: runbook.drawer.inspectorWidth,
+    environment,
+    envHostLabel: resolveEnvHostLabel(environment, workspaceReadOnly),
+    rightPanelOpen: runbook.drawer.rightPanelOpen,
+    rightPanelTabs: [...runbook.drawer.rightPanelTabs],
+    activeRightPanelTab: runbook.drawer.activeRightPanelTab,
+    rightPanelWidth: runbook.drawer.rightPanelWidth,
+    rightPanelMaximized: runbook.drawer.rightPanelMaximized,
     termOpen: runbook.drawer.termOpen,
     termHeight: runbook.drawer.termHeight,
     diffFiles: [],
@@ -452,7 +481,6 @@ const startScenarioSession = (
       },
     ],
     needsYouReason: null,
-    snoozedUntil: null,
     lastActivityLabel: '运行中',
   };
   return { session: nextSession, counter };
@@ -666,6 +694,21 @@ const tickSessionVerify = (session: DemoSession): DemoSession => {
   };
 };
 
+const openSurfaceOnSession = (
+  session: DemoSession,
+  surface: RightPanelSurfaceKind,
+): DemoSession => {
+  const rightPanelTabs = session.rightPanelTabs.includes(surface)
+    ? session.rightPanelTabs
+    : [...session.rightPanelTabs, surface];
+  return {
+    ...session,
+    rightPanelOpen: true,
+    rightPanelTabs,
+    activeRightPanelTab: surface,
+  };
+};
+
 const handleSlashCommand = (
   state: DemoState,
   session: DemoSession,
@@ -679,8 +722,8 @@ const handleSlashCommand = (
     case '/改动':
       return clearDraft(
         exhibitionDemoReducer(state, {
-          type: 'OPEN_INSPECTOR',
-          tab: 'changes',
+          type: 'OPEN_RIGHT_SURFACE',
+          surface: 'diff',
           sessionId,
         }),
       );
@@ -688,40 +731,40 @@ const handleSlashCommand = (
     case '/产物':
       return clearDraft(
         exhibitionDemoReducer(state, {
-          type: 'OPEN_INSPECTOR',
-          tab: 'preview',
+          type: 'OPEN_RIGHT_SURFACE',
+          surface: 'preview',
           sessionId,
         }),
       );
     case '/验收':
       return clearDraft(
         exhibitionDemoReducer(state, {
-          type: 'OPEN_INSPECTOR',
-          tab: 'deliver',
+          type: 'OPEN_RIGHT_SURFACE',
+          surface: 'deliver',
           sessionId,
         }),
       );
     case '/日志':
       return clearDraft(
         exhibitionDemoReducer(state, {
-          type: 'OPEN_INSPECTOR',
-          tab: 'log',
+          type: 'OPEN_RIGHT_SURFACE',
+          surface: 'logs',
           sessionId,
         }),
       );
     case '/上下文':
       return clearDraft(
         exhibitionDemoReducer(state, {
-          type: 'OPEN_INSPECTOR',
-          tab: 'context',
+          type: 'OPEN_RIGHT_SURFACE',
+          surface: 'context',
           sessionId,
         }),
       );
     case '/能力':
       return clearDraft(
         exhibitionDemoReducer(state, {
-          type: 'OPEN_INSPECTOR',
-          tab: 'caps',
+          type: 'OPEN_RIGHT_SURFACE',
+          surface: 'capabilities',
           sessionId,
         }),
       );
@@ -782,6 +825,29 @@ export function exhibitionDemoReducer(
   action: DemoAction,
 ): DemoState {
   switch (action.type) {
+    case 'GO_HOME': {
+      return pushNavigation(state, { view: 'home' });
+    }
+    case 'OPEN_THREAD': {
+      return pushNavigation(state, {
+        view: 'thread',
+        sessionId: action.sessionId,
+      });
+    }
+    case 'NAV_BACK': {
+      if (!canGoBack(state)) return state;
+      const nextIndex = state.navHistoryIndex - 1;
+      const entry = state.navHistory[nextIndex];
+      if (!entry) return state;
+      return applyNavEntry(state, entry, state.navHistory, nextIndex);
+    }
+    case 'NAV_FORWARD': {
+      if (!canGoForward(state)) return state;
+      const nextIndex = state.navHistoryIndex + 1;
+      const entry = state.navHistory[nextIndex];
+      if (!entry) return state;
+      return applyNavEntry(state, entry, state.navHistory, nextIndex);
+    }
     case 'TOGGLE_SIDEBAR': {
       return { ...state, sidebarCollapsed: !state.sidebarCollapsed };
     }
@@ -795,168 +861,249 @@ export function exhibitionDemoReducer(
         : [...state.collapsedWorkspaceIds, action.workspaceId];
       return { ...state, collapsedWorkspaceIds };
     }
-    case 'OPEN_VIEW': {
-      return openViewInPane(state, action.view, action.paneId);
+    case 'SET_SIDEBAR_SEARCH': {
+      return { ...state, sidebarSearch: action.query };
     }
-    case 'OPEN_IN_SPLIT': {
-      if (!isValidViewTarget(state, action.view)) return state;
-      const pageTracking = recordOpenPage(state, action.view);
-      const baseState: DemoState = { ...state, ...pageTracking };
-      if (state.panes.length >= 2) {
-        const existing = state.panes.find((pane) => pane.view === action.view);
-        if (existing) {
-          return syncPaneSelection(baseState, state.panes, existing.id);
-        }
-        const updatedPanes: DemoPane[] = [
-          state.panes[0] ?? { id: 'pane-primary', view: 'library' },
-          { id: 'pane-secondary', view: action.view },
-        ];
-        return syncPaneSelection(baseState, updatedPanes, 'pane-secondary');
-      }
-      const primary = state.panes[0] ?? {
-        id: 'pane-primary' as const,
-        view: 'library' as const,
-      };
-      const splitPanes: DemoPane[] = [
-        { id: 'pane-primary', view: primary.view },
-        { id: 'pane-secondary', view: action.view },
-      ];
-      return syncPaneSelection(baseState, splitPanes, 'pane-secondary');
+    case 'TOGGLE_SIDEBAR_GROUPING': {
+      return { ...state, sidebarGroupByProject: !state.sidebarGroupByProject };
     }
-    case 'FOCUS_PANE': {
-      const target = state.panes.find((pane) => pane.id === action.paneId);
-      if (!target) return state;
-      return syncPaneSelection(state, state.panes, target.id);
-    }
-    case 'CLOSE_PANE': {
-      if (state.panes.length <= 1) {
-        return syncPaneSelection(
-          state,
-          [{ id: 'pane-primary', view: 'library' }],
-          'pane-primary',
-        );
-      }
-      const targetId = action.paneId ?? state.activePaneId;
-      const remaining = state.panes.filter((pane) => pane.id !== targetId);
-      if (remaining.length === state.panes.length) return state;
-      const survivor = remaining[0];
-      if (!survivor) {
-        return syncPaneSelection(
-          state,
-          [{ id: 'pane-primary', view: 'library' }],
-          'pane-primary',
-        );
-      }
-      return syncPaneSelection(
-        state,
-        [{ id: 'pane-primary', view: survivor.view }],
-        'pane-primary',
-      );
-    }
-    case 'SWAP_PANES': {
-      if (state.panes.length < 2) return state;
-      const first = state.panes[0];
-      const second = state.panes[1];
-      if (!first || !second) return state;
-      const swapped: DemoPane[] = [
-        { id: 'pane-primary', view: second.view },
-        { id: 'pane-secondary', view: first.view },
-      ];
-      const nextActivePaneId: DemoPaneId =
-        state.activePaneId === 'pane-primary'
-          ? 'pane-secondary'
-          : 'pane-primary';
-      return syncPaneSelection(state, swapped, nextActivePaneId);
-    }
-    case 'SET_PANE_SPLIT_RATIO': {
+    case 'TOGGLE_SNOOZED_SECTION': {
       return {
         ...state,
-        paneSplitRatio: clamp(Math.round(action.ratio), 28, 72),
+        snoozedSectionExpanded: !state.snoozedSectionExpanded,
       };
     }
-    case 'CLOSE_OPEN_PAGE': {
-      if (!state.openPageIds.includes(action.pageId)) return state;
-      const openPageIds = state.openPageIds.filter(
-        (id) => id !== action.pageId,
-      );
-      const isKnownSession = sessionFor(state, action.pageId) !== undefined;
-      const closedSessionIds = isKnownSession
-        ? [
-            ...state.closedSessionIds.filter((id) => id !== action.pageId),
-            action.pageId,
-          ]
-        : state.closedSessionIds;
-
-      const updatedPanes = state.panes.map((pane) => {
-        if (pane.view !== action.pageId) return pane;
-        const otherViews = new Set(
-          state.panes
-            .filter((candidate) => candidate.id !== pane.id)
-            .map((candidate) => candidate.view),
-        );
-        const fallback =
-          [...openPageIds]
-            .reverse()
-            .find((candidateId) => !otherViews.has(candidateId)) ?? 'library';
-        return { ...pane, view: fallback };
-      });
-      return syncPaneSelection(
-        { ...state, openPageIds, closedSessionIds },
-        updatedPanes,
-        state.activePaneId,
-      );
+    case 'TOGGLE_SETTLED_SECTION': {
+      return {
+        ...state,
+        settledSectionExpanded: !state.settledSectionExpanded,
+      };
     }
-    case 'OPEN_INSPECTOR': {
+    case 'EXPAND_SETTLED_LIST': {
+      const step = Math.max(1, action.step ?? 6);
+      return {
+        ...state,
+        settledVisibleLimit: state.settledVisibleLimit + step,
+      };
+    }
+    case 'SNOOZE_SESSION': {
       const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
-      return updateSession(state, session.id, (current) => ({
-        ...current,
-        inspectorOpen: true,
-        inspectorTab: action.tab ?? current.inspectorTab,
-      }));
+      const trimmedLabel = action.snoozeLabel?.trim();
+      const label =
+        trimmedLabel !== undefined && trimmedLabel.length > 0
+          ? trimmedLabel
+          : '1 小时后';
+      const counter = state.nextIdCounter;
+      const snoozedUntil = computeSnoozedUntilIso(counter, label);
+      const undoTriage = {
+        label: `已暂缓（${label}）`,
+        sessionId: session.id,
+        previousTriage: session.triageState,
+        previousSnoozeLabel: session.snoozeLabel,
+      };
+      return updateSession(
+        {
+          ...state,
+          undoTriage,
+          snoozedSectionExpanded: true,
+          nextIdCounter: counter + 1,
+        },
+        session.id,
+        (current) => ({
+          ...current,
+          triageState: 'snoozed',
+          snoozedUntil,
+          snoozeLabel: label,
+          lastActivityLabel: `已暂缓 · ${label}`,
+        }),
+      );
     }
-    case 'CLOSE_INSPECTOR': {
+    case 'UNSNOOZE_SESSION': {
       const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
-      return updateSession(state, session.id, (current) => ({
+      const undoTriage = {
+        label: '已取消暂缓',
+        sessionId: session.id,
+        previousTriage: session.triageState,
+        previousSnoozeLabel: session.snoozeLabel,
+      };
+      return updateSession({ ...state, undoTriage }, session.id, (current) => ({
         ...current,
-        inspectorOpen: false,
+        triageState: 'active',
+        snoozedUntil: null,
+        snoozeLabel: null,
+        lastActivityLabel: '已恢复活跃',
       }));
     }
-    case 'TOGGLE_INSPECTOR': {
+    case 'SETTLE_SESSION': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      const undoTriage = {
+        label: '已收尾归档',
+        sessionId: session.id,
+        previousTriage: session.triageState,
+        previousSnoozeLabel: session.snoozeLabel,
+      };
+      return updateSession({ ...state, undoTriage }, session.id, (current) => ({
+        ...current,
+        triageState: 'settled',
+        snoozedUntil: null,
+        snoozeLabel: null,
+        needsYouReason: null,
+        lastActivityLabel: '已收尾',
+      }));
+    }
+    case 'UNSETTLE_SESSION': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      const undoTriage = {
+        label: '已重新打开',
+        sessionId: session.id,
+        previousTriage: session.triageState,
+        previousSnoozeLabel: session.snoozeLabel,
+      };
+      return updateSession({ ...state, undoTriage }, session.id, (current) => ({
+        ...current,
+        triageState: 'active',
+        snoozedUntil: null,
+        snoozeLabel: null,
+        lastActivityLabel: '已恢复活跃',
+      }));
+    }
+    case 'UNDO_TRIAGE': {
+      const undo = state.undoTriage;
+      if (!undo) return state;
+      const target = sessionFor(state, undo.sessionId);
+      if (!target) return { ...state, undoTriage: null };
+      const counter = state.nextIdCounter;
+      const restoredSnoozedUntil =
+        undo.previousTriage === 'snoozed'
+          ? computeSnoozedUntilIso(
+              counter,
+              undo.previousSnoozeLabel ?? '1 小时后',
+            )
+          : null;
+      return updateSession(
+        {
+          ...state,
+          undoTriage: null,
+          nextIdCounter:
+            undo.previousTriage === 'snoozed' ? counter + 1 : counter,
+        },
+        target.id,
+        (current) => ({
+          ...current,
+          triageState: undo.previousTriage,
+          snoozeLabel: undo.previousSnoozeLabel,
+          snoozedUntil: restoredSnoozedUntil,
+          lastActivityLabel:
+            undo.previousTriage === 'snoozed'
+              ? `已暂缓 · ${undo.previousSnoozeLabel ?? '1 小时后'}`
+              : undo.previousTriage === 'settled'
+                ? '已收尾'
+                : '已恢复',
+        }),
+      );
+    }
+    case 'DISMISS_UNDO': {
+      if (state.undoTriage === null) return state;
+      return { ...state, undoTriage: null };
+    }
+    case 'OPEN_RIGHT_SURFACE': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      return updateSession(state, session.id, (current) =>
+        openSurfaceOnSession(current, action.surface),
+      );
+    }
+    case 'CLOSE_RIGHT_SURFACE': {
       const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       return updateSession(state, session.id, (current) => {
-        if (action.tab !== undefined) {
-          const shouldClose =
-            current.inspectorOpen && current.inspectorTab === action.tab;
+        const nextTabs = current.rightPanelTabs.filter(
+          (tab) => tab !== action.surface,
+        );
+        if (nextTabs.length === 0) {
           return {
             ...current,
-            inspectorOpen: !shouldClose,
-            inspectorTab: action.tab,
+            rightPanelTabs: [],
+            activeRightPanelTab: null,
+            rightPanelOpen: false,
+            rightPanelMaximized: false,
+          };
+        }
+        const nextActive =
+          current.activeRightPanelTab === action.surface
+            ? (nextTabs[nextTabs.length - 1] ?? null)
+            : current.activeRightPanelTab;
+        return {
+          ...current,
+          rightPanelTabs: nextTabs,
+          activeRightPanelTab: nextActive,
+        };
+      });
+    }
+    case 'SET_ACTIVE_RIGHT_SURFACE': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      return updateSession(state, session.id, (current) =>
+        openSurfaceOnSession(current, action.surface),
+      );
+    }
+    case 'TOGGLE_RIGHT_PANEL': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      return updateSession(state, session.id, (current) => {
+        if (action.surface !== undefined) {
+          const shouldClose =
+            current.rightPanelOpen &&
+            current.activeRightPanelTab === action.surface;
+          if (shouldClose) {
+            return {
+              ...current,
+              rightPanelOpen: false,
+              rightPanelMaximized: false,
+            };
+          }
+          return openSurfaceOnSession(current, action.surface);
+        }
+        if (current.rightPanelOpen) {
+          return {
+            ...current,
+            rightPanelOpen: false,
+            rightPanelMaximized: false,
+          };
+        }
+        const surface =
+          current.activeRightPanelTab ?? current.rightPanelTabs[0] ?? 'diff';
+        return openSurfaceOnSession(current, surface);
+      });
+    }
+    case 'TOGGLE_RIGHT_PANEL_MAXIMIZE': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      return updateSession(state, session.id, (current) => {
+        if (!current.rightPanelOpen) {
+          const surface =
+            current.activeRightPanelTab ?? current.rightPanelTabs[0] ?? 'diff';
+          return {
+            ...openSurfaceOnSession(current, surface),
+            rightPanelMaximized: true,
           };
         }
         return {
           ...current,
-          inspectorOpen: !current.inspectorOpen,
+          rightPanelMaximized: !current.rightPanelMaximized,
         };
       });
     }
-    case 'SET_INSPECTOR_TAB': {
+    case 'SET_RIGHT_PANEL_WIDTH': {
       const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       return updateSession(state, session.id, (current) => ({
         ...current,
-        inspectorOpen: true,
-        inspectorTab: action.tab,
-      }));
-    }
-    case 'SET_INSPECTOR_WIDTH': {
-      const session = resolveTargetSession(state, action.sessionId);
-      if (!session) return state;
-      return updateSession(state, session.id, (current) => ({
-        ...current,
-        inspectorWidth: clamp(Math.round(action.width), 28, 58),
+        rightPanelWidth: clamp(Math.round(action.width), 340, 680),
       }));
     }
     case 'TOGGLE_TERMINAL': {
@@ -979,18 +1126,22 @@ export function exhibitionDemoReducer(
       const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       const workspace = workspaceFor(state, session.workspaceId);
-      if (workspace?.readOnly === true && action.environment !== 'local') {
+      const readOnly = workspace?.readOnly === true;
+      if (readOnly && action.environment !== 'local') {
         return appendToast(
           state,
-          '只读工作区固定使用本地环境，不支持切换为独立工作树。',
+          '只读工作区固定使用本地沙箱，不支持切换为独立工作树。',
           'warn',
         );
       }
       return updateSession(state, session.id, (current) => ({
         ...current,
         environment: action.environment,
+        envHostLabel: resolveEnvHostLabel(action.environment, readOnly),
         lastActivityLabel:
-          action.environment === 'worktree' ? '环境：独立工作树' : '环境：本地',
+          action.environment === 'worktree'
+            ? '环境：独立工作树'
+            : '环境：本地沙箱',
       }));
     }
     case 'CREATE_SESSION': {
@@ -1021,13 +1172,13 @@ export function exhibitionDemoReducer(
         created = started.session;
         counter = started.counter;
       }
-      return openViewInPane(
+      return pushNavigation(
         {
           ...state,
           sessions: [...state.sessions, created],
           nextIdCounter: counter,
         },
-        id,
+        { view: 'thread', sessionId: id },
       );
     }
     case 'RENAME_SESSION': {
@@ -1065,12 +1216,20 @@ export function exhibitionDemoReducer(
           title: source.title,
           messageIndex: action.messageIndex,
         },
+        triageState: 'active',
+        snoozedUntil: null,
+        snoozeLabel: null,
+        updatedAtLabel: '刚刚',
         phase: 'stopped',
         scenarioId: undefined,
         blocks: [...inherited],
         draft: '',
         queuedFollowUps: [],
-        inspectorOpen: false,
+        rightPanelOpen: false,
+        rightPanelTabs: [],
+        activeRightPanelTab: null,
+        rightPanelWidth: 440,
+        rightPanelMaximized: false,
         termOpen: false,
         diffFiles: [],
         activeDiffPath: null,
@@ -1079,7 +1238,6 @@ export function exhibitionDemoReducer(
         manualConfirmed: false,
         deliveredVersion: 0,
         needsYouReason: null,
-        snoozedUntil: null,
         lastActivityLabel: '分支会话',
         logs: [
           ...source.logs,
@@ -1090,13 +1248,13 @@ export function exhibitionDemoReducer(
           },
         ],
       };
-      return openViewInPane(
+      return pushNavigation(
         {
           ...state,
           sessions: [...state.sessions, fork],
           nextIdCounter: counter + 1,
         },
-        id,
+        { view: 'thread', sessionId: id },
       );
     }
     case 'SELECT_WORKSPACE': {
@@ -1122,18 +1280,17 @@ export function exhibitionDemoReducer(
       const toggled = workspaces.find(
         (workspace) => workspace.id === action.workspaceId,
       );
-      const sessions =
-        toggled?.readOnly === true
-          ? state.sessions.map((session) =>
-              session.workspaceId === action.workspaceId
-                ? {
-                    ...session,
-                    permMode: 'read' as const,
-                    environment: 'local' as const,
-                  }
-                : session,
-            )
-          : state.sessions;
+      const isReadOnly = toggled?.readOnly === true;
+      const sessions = state.sessions.map((session) => {
+        if (session.workspaceId !== action.workspaceId) return session;
+        const nextEnv = isReadOnly ? ('local' as const) : session.environment;
+        return {
+          ...session,
+          permMode: isReadOnly ? ('read' as const) : session.permMode,
+          environment: nextEnv,
+          envHostLabel: resolveEnvHostLabel(nextEnv, isReadOnly),
+        };
+      });
       return { ...state, workspaces, sessions };
     }
     case 'SET_LIBRARY_QUERY': {
@@ -1145,13 +1302,10 @@ export function exhibitionDemoReducer(
 
       let working = state;
       let counter = state.nextIdCounter;
-      const activePane = getActivePane(working);
       let session =
         action.sessionId !== undefined
           ? sessionFor(working, action.sessionId)
-          : activePane
-            ? getPaneSession(working, activePane)
-            : undefined;
+          : getActiveSession(working);
 
       if (!session) {
         if (action.sessionId !== undefined) return state;
@@ -1160,13 +1314,13 @@ export function exhibitionDemoReducer(
         const id = `sess-${String(counter)}`;
         const created = createBlankSession(workspace, '新会话', id);
         counter += 1;
-        working = openViewInPane(
+        working = pushNavigation(
           {
             ...working,
             sessions: [...working.sessions, created],
             nextIdCounter: counter,
           },
-          id,
+          { view: 'thread', sessionId: id },
         );
         session = created;
       }
@@ -1198,6 +1352,10 @@ export function exhibitionDemoReducer(
           session.id,
           (current) => ({
             ...current,
+            triageState: 'active',
+            snoozedUntil: null,
+            snoozeLabel: null,
+            updatedAtLabel: '刚刚',
             draft: '',
             queuedFollowUps: [...current.queuedFollowUps, trimmed],
             blocks: [...current.blocks, userBlock, notice],
@@ -1246,6 +1404,10 @@ export function exhibitionDemoReducer(
           session.id,
           (current) => ({
             ...current,
+            triageState: 'active',
+            snoozedUntil: null,
+            snoozeLabel: null,
+            updatedAtLabel: '刚刚',
             phase: current.phase === 'empty' ? 'applied' : current.phase,
             scenarioId: undefined,
             draft: '',
@@ -1296,6 +1458,10 @@ export function exhibitionDemoReducer(
         session.id,
         (current) => ({
           ...current,
+          triageState: 'active',
+          snoozedUntil: null,
+          snoozeLabel: null,
+          updatedAtLabel: '刚刚',
           phase: 'running',
           scenarioId: undefined,
           draft: '',
@@ -1370,22 +1536,17 @@ export function exhibitionDemoReducer(
         started = result.session;
         sessions = [...state.sessions, started];
       }
-      return openViewInPane(
+      return pushNavigation(
         {
           ...state,
           sessions,
           nextIdCounter: counter,
         },
-        started.id,
-        action.paneId,
+        { view: 'thread', sessionId: started.id },
       );
     }
     case 'TICK_STREAM': {
-      const visibleSessionIds = new Set(
-        state.panes
-          .filter((pane) => isSessionView(state, pane.view))
-          .map((pane) => pane.view),
-      );
+      const activeId = getActiveSessionId(state);
       let counter = state.nextIdCounter;
       let toasts = state.toasts;
       const sessions = state.sessions.map((session) => {
@@ -1394,7 +1555,7 @@ export function exhibitionDemoReducer(
         counter = result.counter;
         const next = result.session;
         if (
-          !visibleSessionIds.has(next.id) &&
+          next.id !== activeId &&
           session.needsYouReason === null &&
           next.needsYouReason !== null
         ) {
@@ -1756,6 +1917,7 @@ export function exhibitionDemoReducer(
           deliveredVersion: version,
           needsYouReason: null,
           snoozedUntil: null,
+          snoozeLabel: null,
           lastActivityLabel: `已交付 v${String(version)}`,
           blocks: [...current.blocks, notice],
           logs: [
@@ -1794,31 +1956,6 @@ export function exhibitionDemoReducer(
         activeDiffPath: action.path,
       }));
     }
-    case 'SNOOZE_INBOX_ITEM': {
-      const sessionId = action.sessionId ?? getActiveSessionId(state);
-      if (!sessionId || sessionFor(state, sessionId) === undefined)
-        return state;
-      const counter = state.nextIdCounter;
-      return updateSession(
-        { ...state, nextIdCounter: counter + 1 },
-        sessionId,
-        (current) => ({
-          ...current,
-          snoozedUntil: clockFor(counter) + SNOOZE_DURATION_MS,
-          lastActivityLabel: '稍后提醒',
-        }),
-      );
-    }
-    case 'UN_SNOOZE_INBOX_ITEM': {
-      const sessionId = action.sessionId ?? getActiveSessionId(state);
-      if (!sessionId || sessionFor(state, sessionId) === undefined)
-        return state;
-      return updateSession(state, sessionId, (current) => ({
-        ...current,
-        snoozedUntil: null,
-        lastActivityLabel: '已取消提醒',
-      }));
-    }
     case 'SET_DEMO_SPEED': {
       return { ...state, demoSpeed: action.speed };
     }
@@ -1835,7 +1972,7 @@ export function exhibitionDemoReducer(
       };
     }
     case 'RESET_ALL': {
-      return createInitialDemoState();
+      return createInitialExhibitionState(action.options);
     }
     default:
       return state;
