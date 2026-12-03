@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import type {
-  CSSProperties,
-  Dispatch,
-  KeyboardEvent as ReactKeyboardEvent,
-  PointerEvent as ReactPointerEvent,
-} from 'react';
+import type { Dispatch } from 'react';
 
 import { CommandPalette } from './components/CommandPalette';
 import { Icon } from './components/icons';
@@ -12,15 +7,19 @@ import { InboxPopover } from './components/InboxPopover';
 import { PosterWallHome } from './components/PosterWallHome';
 import { SettingsModal } from './components/SettingsModal';
 import { ThreadWorkspace } from './components/ThreadWorkspace';
-import { WorkflowSidebar } from './components/WorkflowSidebar';
 import {
-  createInitialDemoState,
+  WorkflowSidebar,
+  type NewWindowTarget,
+} from './components/WorkflowSidebar';
+import {
+  canGoBack,
+  canGoForward,
+  createInitialExhibitionState,
   exhibitionDemoReducer,
-  getActivePane,
-  getPaneSession,
+  getActiveSession,
   type DemoAction,
 } from './engine/reducer';
-import type { DemoPane, DemoSpeed, DemoState } from './engine/types';
+import type { DemoSpeed, DemoState, DemoToast } from './engine/types';
 import { EXHIBITION_RENDERER_MARKER } from './markers';
 
 const STREAM_INTERVAL_MS: Record<DemoSpeed, number> = {
@@ -36,6 +35,7 @@ const VERIFY_INTERVAL_MS: Record<DemoSpeed, number> = {
 };
 
 const TOAST_LIFETIME_MS = 4500;
+const SESSION_HASH_PATTERN = /^#session=([^&]+)/;
 
 interface ActiveOverlayState {
   state: DemoState;
@@ -44,18 +44,47 @@ interface ActiveOverlayState {
   settingsOpen: boolean;
 }
 
+function resolveInitialStateFromHash(): DemoState {
+  const hash = typeof window !== 'undefined' ? window.location.hash : '';
+  const match = SESSION_HASH_PATTERN.exec(hash);
+  const rawSessionId = match?.[1];
+  if (rawSessionId !== undefined) {
+    try {
+      const sessionId = decodeURIComponent(rawSessionId);
+      if (sessionId.length > 0) {
+        return createInitialExhibitionState({
+          initialView: 'thread',
+          initialSessionId: sessionId,
+        });
+      }
+    } catch {
+      return createInitialExhibitionState({ initialView: 'home' });
+    }
+  }
+  return createInitialExhibitionState({ initialView: 'home' });
+}
+
 function ToastStack({
   state,
+  localToasts,
   dispatch,
+  onDismissLocalToast,
 }: {
   state: DemoState;
+  localToasts: readonly DemoToast[];
   dispatch: Dispatch<DemoAction>;
+  onDismissLocalToast: (toastId: string) => void;
 }): React.JSX.Element | null {
-  if (state.toasts.length === 0) return null;
+  const toasts = [...state.toasts, ...localToasts];
+  if (toasts.length === 0) return null;
+
+  const localIds = new Set(localToasts.map((toast) => toast.id));
+
   return (
     <div aria-label="通知" className="pi-toasts" role="region">
-      {state.toasts.map((toast) => {
+      {toasts.map((toast) => {
         const actionSessionId = toast.actionSessionId;
+        const isLocal = localIds.has(toast.id);
         return (
           <div
             className="pi-toast"
@@ -70,8 +99,8 @@ function ToastStack({
                 className="pi-toast__action"
                 onClick={() => {
                   dispatch({
-                    type: 'OPEN_VIEW',
-                    view: actionSessionId,
+                    type: 'OPEN_THREAD',
+                    sessionId: actionSessionId,
                   });
                 }}
                 type="button"
@@ -83,7 +112,11 @@ function ToastStack({
               aria-label="关闭通知"
               className="pi-toast__close"
               onClick={() => {
-                dispatch({ type: 'DISMISS_TOAST', toastId: toast.id });
+                if (isLocal) {
+                  onDismissLocalToast(toast.id);
+                } else {
+                  dispatch({ type: 'DISMISS_TOAST', toastId: toast.id });
+                }
               }}
               type="button"
             >
@@ -100,14 +133,12 @@ export function ExhibitionApp(): React.JSX.Element {
   const [state, dispatch] = useReducer(
     exhibitionDemoReducer,
     undefined,
-    createInitialDemoState,
+    resolveInitialStateFromHash,
   );
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-
-  const panesHostRef = useRef<HTMLDivElement>(null);
-  const splitDragRef = useRef<number | null>(null);
+  const [localToasts, setLocalToasts] = useState<DemoToast[]>([]);
 
   const latest = useRef<ActiveOverlayState>({
     state,
@@ -121,6 +152,55 @@ export function ExhibitionApp(): React.JSX.Element {
   }, [state, paletteOpen, inboxOpen, settingsOpen]);
 
   const toastTimers = useRef(new Map<string, number>());
+  const localToastTimers = useRef(new Map<string, number>());
+  const localToastSeqRef = useRef(0);
+
+  const dismissLocalToast = useCallback((toastId: string): void => {
+    const timer = localToastTimers.current.get(toastId);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      localToastTimers.current.delete(toastId);
+    }
+    setLocalToasts((prev) => prev.filter((item) => item.id !== toastId));
+  }, []);
+
+  const pushLocalToast = useCallback(
+    (text: string, tone: DemoToast['tone'] = 'warn'): void => {
+      localToastSeqRef.current += 1;
+      const id = `local-toast-${String(localToastSeqRef.current)}`;
+      setLocalToasts((prev) => [...prev, { id, text, tone }]);
+      const timer = window.setTimeout(() => {
+        localToastTimers.current.delete(id);
+        setLocalToasts((prev) => prev.filter((item) => item.id !== id));
+      }, TOAST_LIFETIME_MS);
+      localToastTimers.current.set(id, timer);
+    },
+    [],
+  );
+
+  const handleOpenInNewWindow = useCallback(
+    (target?: NewWindowTarget): void => {
+      const bridge = window.pioneerExhibition;
+      if (bridge === undefined) {
+        pushLocalToast('当前未连接独立窗口桥接，无法新建独立窗口', 'warn');
+        return;
+      }
+      void bridge
+        .openWindow(target)
+        .then((result) => {
+          if (!result.ok) {
+            pushLocalToast(
+              `最多同时打开 ${String(result.windowCount)} 个独立演示窗口，请先关闭其他窗口`,
+              'warn',
+            );
+          }
+        })
+        .catch(() => {
+          pushLocalToast('打开独立窗口失败，请稍后重试', 'warn');
+        });
+    },
+    [pushLocalToast],
+  );
 
   useEffect(() => {
     document.documentElement.dataset.motion = state.motion;
@@ -178,9 +258,12 @@ export function ExhibitionApp(): React.JSX.Element {
 
   useEffect(() => {
     const timers = toastTimers.current;
+    const localTimers = localToastTimers.current;
     return () => {
       for (const timer of timers.values()) window.clearTimeout(timer);
       timers.clear();
+      for (const timer of localTimers.values()) window.clearTimeout(timer);
+      localTimers.clear();
     };
   }, []);
 
@@ -209,19 +292,41 @@ export function ExhibitionApp(): React.JSX.Element {
         return;
       }
 
-      if (mod && !event.altKey && !event.shiftKey && lowerKey === 'j') {
-        const activePane = getActivePane(current.state);
-        const visibleSession =
-          (activePane
-            ? getPaneSession(current.state, activePane)
-            : undefined) ??
-          current.state.panes
-            .map((pane) => getPaneSession(current.state, pane))
-            .find((session) => session !== undefined);
-        if (visibleSession !== undefined) {
+      if (mod && !event.altKey && !event.shiftKey && lowerKey === 'i') {
+        const activeSession = getActiveSession(current.state);
+        if (activeSession !== undefined) {
           event.preventDefault();
-          dispatch({ type: 'TOGGLE_TERMINAL', sessionId: visibleSession.id });
+          dispatch({
+            type: 'TOGGLE_RIGHT_PANEL',
+            sessionId: activeSession.id,
+          });
         }
+        return;
+      }
+
+      if (mod && !event.altKey && !event.shiftKey && lowerKey === 'j') {
+        const activeSession = getActiveSession(current.state);
+        if (activeSession !== undefined) {
+          event.preventDefault();
+          dispatch({
+            type: 'TOGGLE_TERMINAL',
+            sessionId: activeSession.id,
+          });
+        }
+        return;
+      }
+
+      if (mod && !event.altKey && event.shiftKey && lowerKey === 'n') {
+        event.preventDefault();
+        setPaletteOpen(false);
+        setInboxOpen(false);
+        setSettingsOpen(false);
+        const activeSession = getActiveSession(current.state);
+        handleOpenInNewWindow(
+          activeSession !== undefined
+            ? { view: 'thread', sessionId: activeSession.id }
+            : { view: 'home' },
+        );
         return;
       }
 
@@ -242,7 +347,33 @@ export function ExhibitionApp(): React.JSX.Element {
         setPaletteOpen(false);
         setInboxOpen(false);
         setSettingsOpen(false);
-        dispatch({ type: 'OPEN_VIEW', view: 'library' });
+        dispatch({ type: 'GO_HOME' });
+        return;
+      }
+
+      if (
+        event.altKey &&
+        !mod &&
+        !event.shiftKey &&
+        event.key === 'ArrowLeft'
+      ) {
+        if (canGoBack(current.state)) {
+          event.preventDefault();
+          dispatch({ type: 'NAV_BACK' });
+        }
+        return;
+      }
+
+      if (
+        event.altKey &&
+        !mod &&
+        !event.shiftKey &&
+        event.key === 'ArrowRight'
+      ) {
+        if (canGoForward(current.state)) {
+          event.preventDefault();
+          dispatch({ type: 'NAV_FORWARD' });
+        }
         return;
       }
 
@@ -257,7 +388,7 @@ export function ExhibitionApp(): React.JSX.Element {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, []);
+  }, [handleOpenInNewWindow]);
 
   const openCommandPalette = useCallback(() => {
     setPaletteOpen(true);
@@ -287,133 +418,21 @@ export function ExhibitionApp(): React.JSX.Element {
 
   const closeSettings = useCallback(() => {
     setSettingsOpen(false);
-    for (const pane of latest.current.state.panes) {
-      if (pane.view === 'settings') {
-        dispatch({ type: 'OPEN_VIEW', view: 'library', paneId: pane.id });
-      }
-    }
   }, []);
 
-  const applySplitFromPointer = (clientX: number): void => {
-    const host = panesHostRef.current;
-    if (!host) return;
-    const rect = host.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const ratio = ((clientX - rect.left) / rect.width) * 100;
-    dispatch({ type: 'SET_PANE_SPLIT_RATIO', ratio });
-  };
-
-  const handleSplitterPointerDown = (
-    event: ReactPointerEvent<HTMLDivElement>,
-  ): void => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.currentTarget.focus();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    splitDragRef.current = event.pointerId;
-  };
-
-  const handleSplitterPointerMove = (
-    event: ReactPointerEvent<HTMLDivElement>,
-  ): void => {
-    if (splitDragRef.current === null) return;
-    applySplitFromPointer(event.clientX);
-  };
-
-  const stopSplitterDrag = (): void => {
-    splitDragRef.current = null;
-  };
-
-  const handleSplitterKeyDown = (
-    event: ReactKeyboardEvent<HTMLDivElement>,
-  ): void => {
-    const step = event.shiftKey ? 8 : 3;
-    let next: number | null = null;
-    if (event.key === 'ArrowLeft') next = state.paneSplitRatio - step;
-    else if (event.key === 'ArrowRight') next = state.paneSplitRatio + step;
-    else if (event.key === 'Home') next = 28;
-    else if (event.key === 'End') next = 72;
-    else if (event.key === 'Enter') next = 50;
-    if (next === null) return;
-    event.preventDefault();
-    dispatch({ type: 'SET_PANE_SPLIT_RATIO', ratio: next });
-  };
-
-  const renderPaneContent = (
-    pane: DemoPane,
-    isActivePane: boolean,
-  ): React.JSX.Element => {
-    if (pane.view === 'library' || pane.view === 'settings') {
-      return (
-        <PosterWallHome dispatch={dispatch} paneId={pane.id} state={state} />
-      );
-    }
-    const session = getPaneSession(state, pane);
-    const workspace = session
+  const activeSession = getActiveSession(state);
+  const activeWorkspace =
+    activeSession !== undefined
       ? state.workspaces.find(
-          (candidate) => candidate.id === session.workspaceId,
+          (candidate) => candidate.id === activeSession.workspaceId,
         )
       : undefined;
-    if (session !== undefined && workspace !== undefined) {
-      return (
-        <ThreadWorkspace
-          dispatch={dispatch}
-          isActivePane={isActivePane}
-          paneCount={state.panes.length}
-          paneId={pane.id}
-          session={session}
-          state={state}
-          workspace={workspace}
-        />
-      );
-    }
-    return (
-      <PosterWallHome dispatch={dispatch} paneId={pane.id} state={state} />
-    );
-  };
 
-  const isSplit = state.panes.length === 2;
-  const firstPane = state.panes[0];
-  const secondPane = state.panes[1];
-  const showFloatingSidebarExpand =
-    state.sidebarCollapsed &&
-    firstPane !== undefined &&
-    firstPane.view !== 'library' &&
-    firstPane.view !== 'settings';
-  const effectiveSettingsOpen =
-    settingsOpen || state.panes.some((pane) => pane.view === 'settings');
-
-  const paneStyleFor = (index: number): CSSProperties | undefined => {
-    if (!isSplit) return undefined;
-    const pct = index === 0 ? state.paneSplitRatio : 100 - state.paneSplitRatio;
-    return { flex: `${String(pct)} 1 0%` };
-  };
-
-  const renderPane = (pane: DemoPane, index: number): React.JSX.Element => {
-    const isActivePane = pane.id === state.activePaneId;
-    return (
-      <div
-        className="pi-pane"
-        data-active={isActivePane}
-        data-pane-id={pane.id}
-        data-split={isSplit}
-        key={pane.id}
-        onFocusCapture={() => {
-          if (isSplit && state.activePaneId !== pane.id) {
-            dispatch({ type: 'FOCUS_PANE', paneId: pane.id });
-          }
-        }}
-        onMouseDownCapture={() => {
-          if (isSplit && state.activePaneId !== pane.id) {
-            dispatch({ type: 'FOCUS_PANE', paneId: pane.id });
-          }
-        }}
-        style={paneStyleFor(index)}
-      >
-        {renderPaneContent(pane, isActivePane)}
-      </div>
-    );
-  };
+  const isThreadView =
+    state.activeView === 'thread' &&
+    activeSession !== undefined &&
+    activeWorkspace !== undefined;
+  const showFloatingSidebarExpand = state.sidebarCollapsed && isThreadView;
 
   return (
     <div
@@ -426,6 +445,7 @@ export function ExhibitionApp(): React.JSX.Element {
         dispatch={dispatch}
         inboxOpen={inboxOpen}
         onOpenCommandPalette={openCommandPalette}
+        onOpenInNewWindow={handleOpenInNewWindow}
         onOpenSettings={openSettings}
         onToggleInbox={toggleInbox}
         state={state}
@@ -446,39 +466,27 @@ export function ExhibitionApp(): React.JSX.Element {
           </button>
         ) : null}
 
-        <div className="pi-panes" ref={panesHostRef}>
-          {firstPane !== undefined ? renderPane(firstPane, 0) : null}
-          {isSplit && secondPane !== undefined ? (
-            <>
-              <div
-                aria-label="调整左右分屏比例"
-                aria-orientation="vertical"
-                aria-valuemax={72}
-                aria-valuemin={28}
-                aria-valuenow={state.paneSplitRatio}
-                aria-valuetext={`${String(state.paneSplitRatio)}% / ${String(100 - state.paneSplitRatio)}%`}
-                className="pi-pane__splitter"
-                onDoubleClick={() => {
-                  dispatch({ type: 'SET_PANE_SPLIT_RATIO', ratio: 50 });
-                }}
-                onKeyDown={handleSplitterKeyDown}
-                onLostPointerCapture={stopSplitterDrag}
-                onPointerCancel={stopSplitterDrag}
-                onPointerDown={handleSplitterPointerDown}
-                onPointerMove={handleSplitterPointerMove}
-                onPointerUp={stopSplitterDrag}
-                role="separator"
-                tabIndex={0}
-              />
-              {renderPane(secondPane, 1)}
-            </>
-          ) : null}
-        </div>
+        {isThreadView ? (
+          <ThreadWorkspace
+            dispatch={dispatch}
+            onOpenInNewWindow={handleOpenInNewWindow}
+            session={activeSession}
+            state={state}
+            workspace={activeWorkspace}
+          />
+        ) : (
+          <PosterWallHome
+            dispatch={dispatch}
+            onOpenInNewWindow={handleOpenInNewWindow}
+            state={state}
+          />
+        )}
       </main>
 
       <CommandPalette
         dispatch={dispatch}
         onClose={closeCommandPalette}
+        onOpenInNewWindow={handleOpenInNewWindow}
         onOpenSettings={openSettings}
         open={paletteOpen}
         state={state}
@@ -492,10 +500,15 @@ export function ExhibitionApp(): React.JSX.Element {
       <SettingsModal
         dispatch={dispatch}
         onClose={closeSettings}
-        open={effectiveSettingsOpen}
+        open={settingsOpen}
         state={state}
       />
-      <ToastStack dispatch={dispatch} state={state} />
+      <ToastStack
+        dispatch={dispatch}
+        localToasts={localToasts}
+        onDismissLocalToast={dismissLocalToast}
+        state={state}
+      />
     </div>
   );
 }
