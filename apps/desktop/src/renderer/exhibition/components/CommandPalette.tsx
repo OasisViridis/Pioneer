@@ -3,11 +3,14 @@ import type { Dispatch } from 'react';
 
 import {
   SCENARIO_DEFINITIONS,
+  canGoBack,
+  canGoForward,
   getActiveSession,
   type DemoAction,
 } from '../engine/reducer';
-import type { DemoInspectorTab, DemoState } from '../engine/types';
+import type { DemoState, RightPanelSurfaceKind } from '../engine/types';
 import { Icon, type IconName } from './icons';
+import type { NewWindowTarget } from './WorkflowSidebar';
 
 export interface CommandPaletteProps {
   open: boolean;
@@ -15,6 +18,7 @@ export interface CommandPaletteProps {
   dispatch: Dispatch<DemoAction>;
   onClose: () => void;
   onOpenSettings?: () => void;
+  onOpenInNewWindow?: (target?: NewWindowTarget) => void;
 }
 
 interface PaletteCommand {
@@ -29,17 +33,21 @@ interface PaletteCommand {
   run: () => void;
 }
 
-const INSPECTOR_TABS: readonly {
-  tab: DemoInspectorTab;
+const RIGHT_SURFACES: readonly {
+  surface: RightPanelSurfaceKind;
   icon: IconName;
   label: string;
 }[] = [
-  { tab: 'changes', icon: 'diff', label: '检查器：改动 Diff' },
-  { tab: 'preview', icon: 'preview', label: '检查器：预览' },
-  { tab: 'deliver', icon: 'deliver', label: '检查器：验收交付' },
-  { tab: 'context', icon: 'context', label: '检查器：上下文' },
-  { tab: 'log', icon: 'log', label: '检查器：运行日志' },
-  { tab: 'caps', icon: 'capability', label: '检查器：能力与授权' },
+  { surface: 'diff', icon: 'diff', label: '右侧面板：改动 Diff' },
+  { surface: 'preview', icon: 'preview', label: '右侧面板：预览' },
+  { surface: 'deliver', icon: 'deliver', label: '右侧面板：验收交付' },
+  { surface: 'context', icon: 'context', label: '右侧面板：上下文' },
+  { surface: 'logs', icon: 'log', label: '右侧面板：运行日志' },
+  {
+    surface: 'capabilities',
+    icon: 'capability',
+    label: '右侧面板：能力与授权',
+  },
 ];
 
 function PaletteDialog({
@@ -47,6 +55,7 @@ function PaletteDialog({
   dispatch,
   onClose,
   onOpenSettings,
+  onOpenInNewWindow,
 }: Omit<CommandPaletteProps, 'open'>): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
@@ -90,34 +99,47 @@ function PaletteDialog({
         meta: `${workspace?.name ?? '工作区'} · ${
           session.needsYouReason ?? session.lastActivityLabel
         }`,
-        keywords: `thread session 线程 ${workspace?.name ?? ''}`,
+        keywords: `thread session 线程 ${session.projectCode} ${workspace?.name ?? ''}`,
         run: () => {
-          dispatch({ type: 'OPEN_VIEW', view: session.id });
+          dispatch({ type: 'OPEN_THREAD', sessionId: session.id });
         },
       };
     });
 
-    const splitSwitch: PaletteCommand[] = state.sessions.map((session) => {
-      const workspace = state.workspaces.find(
-        (candidate) => candidate.id === session.workspaceId,
-      );
-      return {
-        id: `split-${session.id}`,
-        group: '分屏并排打开',
-        icon: 'split',
-        label: `在分屏打开 · ${session.title}`,
-        meta: `${workspace?.name ?? '工作区'} · 双栏并排`,
-        keywords: `split 分屏 并排 多开 ${workspace?.name ?? ''}`,
+    const newWindowCommands: PaletteCommand[] = [
+      {
+        id: 'new-window-home',
+        group: '在新窗口打开',
+        icon: 'external',
+        label: '在新窗口打开主页',
+        meta: '独立演示窗口',
+        keywords: 'new window home 主页 新窗口',
         run: () => {
-          dispatch({ type: 'OPEN_IN_SPLIT', view: session.id });
+          onOpenInNewWindow?.({ view: 'home' });
         },
-      };
-    });
+      },
+      ...state.sessions.map<PaletteCommand>((session) => {
+        const workspace = state.workspaces.find(
+          (candidate) => candidate.id === session.workspaceId,
+        );
+        return {
+          id: `window-${session.id}`,
+          group: '在新窗口打开',
+          icon: 'external',
+          label: `在新窗口打开 · ${session.title}`,
+          meta: `${workspace?.name ?? '工作区'} · 独立窗口`,
+          keywords: `new window 新窗口 线程 ${session.projectCode} ${workspace?.name ?? ''}`,
+          run: () => {
+            onOpenInNewWindow?.({ view: 'thread', sessionId: session.id });
+          },
+        };
+      }),
+    ];
 
-    const workspaceControls: PaletteCommand[] = [
+    const navigationCommands: PaletteCommand[] = [
       {
         id: 'toggle-sidebar',
-        group: '视图与分屏',
+        group: '视图与历史',
         icon: 'sidebar',
         label: state.sidebarCollapsed
           ? '展开左侧 Workflow 侧栏'
@@ -130,60 +152,162 @@ function PaletteDialog({
         },
       },
       {
-        id: 'open-posters',
-        group: '视图与分屏',
+        id: 'go-home',
+        group: '视图与历史',
         icon: 'posters',
-        label: '返回海报墙首页',
+        label: '返回主页',
         meta: '项目与工作区总览',
         kbd: ['Alt', '0'],
-        keywords: 'home library 海报墙 首页',
+        keywords: 'home 主页 首页',
         run: () => {
-          dispatch({ type: 'OPEN_VIEW', view: 'library' });
+          dispatch({ type: 'GO_HOME' });
         },
       },
     ];
 
-    if (state.panes.length > 1) {
-      workspaceControls.push(
-        {
-          id: 'swap-panes',
-          group: '视图与分屏',
-          icon: 'swap',
-          label: '交换左右分屏位置',
-          meta: '双栏布局',
-          keywords: 'swap split 交换 分屏',
-          run: () => {
-            dispatch({ type: 'SWAP_PANES' });
-          },
+    if (canGoBack(state)) {
+      navigationCommands.push({
+        id: 'nav-back',
+        group: '视图与历史',
+        icon: 'arrow-left',
+        label: '历史后退',
+        meta: '返回上一个视图',
+        kbd: ['Alt', '←'],
+        keywords: 'back 后退 历史',
+        run: () => {
+          dispatch({ type: 'NAV_BACK' });
         },
-        {
-          id: 'close-pane',
-          group: '视图与分屏',
-          icon: 'close',
-          label: '关闭当前分屏窗格',
-          meta: '恢复单栏，保留线程记录',
-          keywords: 'close pane 关闭 分屏',
-          run: () => {
-            dispatch({ type: 'CLOSE_PANE' });
-          },
-        },
-      );
+      });
     }
 
+    if (canGoForward(state)) {
+      navigationCommands.push({
+        id: 'nav-forward',
+        group: '视图与历史',
+        icon: 'arrow-right',
+        label: '历史前进',
+        meta: '前往下一个视图',
+        kbd: ['Alt', '→'],
+        keywords: 'forward 前进 历史',
+        run: () => {
+          dispatch({ type: 'NAV_FORWARD' });
+        },
+      });
+    }
+
+    const triageCommands: PaletteCommand[] = [
+      {
+        id: 'toggle-grouping',
+        group: '侧栏整理',
+        icon: 'layers',
+        label: state.sidebarGroupByProject
+          ? '切换为混合收件箱列表'
+          : '切换为按工作区分组',
+        meta: state.sidebarGroupByProject ? '当前：按工作区' : '当前：混合视图',
+        keywords: 'group sidebar 分组 收件箱 侧栏整理',
+        run: () => {
+          dispatch({ type: 'TOGGLE_SIDEBAR_GROUPING' });
+        },
+      },
+    ];
+
     if (activeSession !== undefined) {
-      workspaceControls.push(
-        {
-          id: 'toggle-inspector',
-          group: '检查器与终端',
-          icon: 'inspector',
-          label: activeSession.inspectorOpen
-            ? '关闭右侧检查器'
-            : '打开右侧检查器',
+      if (activeSession.triageState === 'snoozed') {
+        triageCommands.push({
+          id: 'unsnooze-current',
+          group: '侧栏整理',
+          icon: 'clock',
+          label: '唤醒当前线程',
           meta: activeSession.title,
-          keywords: 'inspector 检查器 面板',
+          keywords: 'unsnooze wake 唤醒 暂缓',
           run: () => {
             dispatch({
-              type: 'TOGGLE_INSPECTOR',
+              type: 'UNSNOOZE_SESSION',
+              sessionId: activeSession.id,
+            });
+          },
+        });
+      } else {
+        triageCommands.push({
+          id: 'snooze-current',
+          group: '侧栏整理',
+          icon: 'clock',
+          label: '暂缓当前线程（1 小时后）',
+          meta: activeSession.title,
+          keywords: 'snooze 暂缓 提醒',
+          run: () => {
+            dispatch({
+              type: 'SNOOZE_SESSION',
+              sessionId: activeSession.id,
+              snoozeLabel: '1 小时后',
+            });
+          },
+        });
+      }
+
+      if (activeSession.triageState === 'settled') {
+        triageCommands.push({
+          id: 'unsettle-current',
+          group: '侧栏整理',
+          icon: 'reset',
+          label: '重新打开当前线程',
+          meta: activeSession.title,
+          keywords: 'unsettle reopen 重新打开 恢复',
+          run: () => {
+            dispatch({
+              type: 'UNSETTLE_SESSION',
+              sessionId: activeSession.id,
+            });
+          },
+        });
+      } else {
+        triageCommands.push({
+          id: 'settle-current',
+          group: '侧栏整理',
+          icon: 'check',
+          label: '收尾归档当前线程',
+          meta: activeSession.title,
+          keywords: 'settle archive 收尾 归档',
+          run: () => {
+            dispatch({
+              type: 'SETTLE_SESSION',
+              sessionId: activeSession.id,
+            });
+          },
+        });
+      }
+    }
+
+    if (state.undoTriage !== null) {
+      triageCommands.push({
+        id: 'undo-triage',
+        group: '侧栏整理',
+        icon: 'reset',
+        label: `撤回整理 · ${state.undoTriage.label}`,
+        meta: '恢复线程先前状态',
+        keywords: 'undo 撤回',
+        run: () => {
+          dispatch({ type: 'UNDO_TRIAGE' });
+        },
+      });
+    }
+
+    const drawerCommands: PaletteCommand[] = [];
+    if (activeSession !== undefined) {
+      drawerCommands.push(
+        {
+          id: 'toggle-right-panel',
+          group: '检查器与终端',
+          icon: 'inspector',
+          label: activeSession.rightPanelOpen
+            ? '收起右侧检查器'
+            : '展开右侧检查器',
+          meta: activeSession.title,
+          kbd: ['Ctrl', 'I'],
+          keywords: 'inspector panel 检查器 右侧面板',
+          run: () => {
+            dispatch({
+              type: 'TOGGLE_RIGHT_PANEL',
               sessionId: activeSession.id,
             });
           },
@@ -203,17 +327,17 @@ function PaletteDialog({
             });
           },
         },
-        ...INSPECTOR_TABS.map<PaletteCommand>((entry) => ({
-          id: `inspector-${entry.tab}`,
+        ...RIGHT_SURFACES.map<PaletteCommand>((entry) => ({
+          id: `surface-${entry.surface}`,
           group: '检查器与终端',
           icon: entry.icon,
           label: entry.label,
           meta: activeSession.title,
-          keywords: `inspector ${entry.tab} ${entry.label}`,
+          keywords: `inspector ${entry.surface} ${entry.label}`,
           run: () => {
             dispatch({
-              type: 'OPEN_INSPECTOR',
-              tab: entry.tab,
+              type: 'OPEN_RIGHT_SURFACE',
+              surface: entry.surface,
               sessionId: activeSession.id,
             });
           },
@@ -259,8 +383,7 @@ function PaletteDialog({
         kbd: ['Alt', ','],
         keywords: 'settings 设置 偏好',
         run: () => {
-          if (onOpenSettings) onOpenSettings();
-          else dispatch({ type: 'OPEN_VIEW', view: 'settings' });
+          onOpenSettings?.();
         },
       },
       {
@@ -279,13 +402,15 @@ function PaletteDialog({
 
     return [
       ...sessionSwitch,
-      ...splitSwitch,
-      ...workspaceControls,
+      ...newWindowCommands,
+      ...navigationCommands,
+      ...triageCommands,
+      ...drawerCommands,
       ...createCommands,
       ...scenarioCommands,
       ...systemCommands,
     ];
-  }, [activeSession, dispatch, onOpenSettings, state]);
+  }, [activeSession, dispatch, onOpenInNewWindow, onOpenSettings, state]);
 
   const filtered = useMemo(() => {
     const tokens = query
@@ -374,7 +499,7 @@ function PaletteDialog({
               setHighlight(0);
               setConfirmReset(false);
             }}
-            placeholder="搜索线程、分屏打开、检查器、剧本或命令…"
+            placeholder="搜索线程、新窗口打开、侧栏整理、右侧面板或命令…"
             ref={inputRef}
             type="text"
             value={query}
@@ -485,12 +610,14 @@ export function CommandPalette({
   dispatch,
   onClose,
   onOpenSettings,
+  onOpenInNewWindow,
 }: CommandPaletteProps): React.JSX.Element | null {
   if (!open) return null;
   return (
     <PaletteDialog
       dispatch={dispatch}
       onClose={onClose}
+      onOpenInNewWindow={onOpenInNewWindow}
       onOpenSettings={onOpenSettings}
       state={state}
     />

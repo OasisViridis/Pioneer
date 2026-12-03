@@ -20,13 +20,6 @@ function workspaceNameOf(state: DemoState, session: DemoSession): string {
   );
 }
 
-function formatSnoozeTime(until: number): string {
-  return new Intl.DateTimeFormat('zh-CN', {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(until));
-}
-
 function InboxPanel({
   state,
   dispatch,
@@ -58,13 +51,14 @@ function InboxPanel({
 
   const needs = state.sessions.filter(
     (session) =>
-      session.needsYouReason !== null && session.snoozedUntil === null,
+      session.triageState === 'active' && session.needsYouReason !== null,
   );
   const snoozed = state.sessions.filter(
-    (session) => session.snoozedUntil !== null,
+    (session) => session.triageState === 'snoozed',
   );
   const running = state.sessions.filter(
     (session) =>
+      session.triageState === 'active' &&
       (session.phase === 'running' || session.phase === 'verifying') &&
       session.needsYouReason === null,
   );
@@ -72,7 +66,7 @@ function InboxPanel({
   const totalCount = needs.length + snoozed.length + running.length;
 
   const openSession = (sessionId: string): void => {
-    dispatch({ type: 'OPEN_VIEW', view: sessionId });
+    dispatch({ type: 'OPEN_THREAD', sessionId });
     onClose();
   };
 
@@ -141,8 +135,9 @@ function InboxPanel({
                           className="pi-inbox__action"
                           onClick={() => {
                             dispatch({
-                              type: 'SNOOZE_INBOX_ITEM',
+                              type: 'SNOOZE_SESSION',
                               sessionId: session.id,
+                              snoozeLabel: '1 小时后',
                             });
                           }}
                           type="button"
@@ -160,7 +155,7 @@ function InboxPanel({
           {snoozed.length > 0 ? (
             <>
               <div className="pi-inbox__group-label">
-                稍后提醒 · {String(snoozed.length)}
+                已暂缓 · {String(snoozed.length)}
               </div>
               {snoozed.map((session) => {
                 const status = sessionStatusView(session);
@@ -184,21 +179,19 @@ function InboxPanel({
                       <div className="pi-inbox__foot">
                         <span className="pi-inbox__meta">
                           {workspaceNameOf(state, session)} ·{' '}
-                          {session.snoozedUntil !== null
-                            ? `${formatSnoozeTime(session.snoozedUntil)} 提醒`
-                            : '已暂缓'}
+                          {session.snoozeLabel ?? '1 小时后'}
                         </span>
                         <button
                           className="pi-inbox__action"
                           onClick={() => {
                             dispatch({
-                              type: 'UN_SNOOZE_INBOX_ITEM',
+                              type: 'UNSNOOZE_SESSION',
                               sessionId: session.id,
                             });
                           }}
                           type="button"
                         >
-                          立即恢复
+                          立即唤醒
                         </button>
                       </div>
                     </div>

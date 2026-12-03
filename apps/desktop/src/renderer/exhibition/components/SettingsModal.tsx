@@ -21,9 +21,11 @@ const SPEED_OPTIONS: readonly { id: DemoSpeed; label: string }[] = [
 const SHORTCUTS: readonly { keys: string[]; label: string }[] = [
   { keys: ['Ctrl', 'B'], label: '收起/展开侧栏' },
   { keys: ['Ctrl', 'K'], label: '命令面板' },
+  { keys: ['Ctrl', 'I'], label: '右侧检查器' },
   { keys: ['Ctrl', 'J'], label: '底部终端' },
   { keys: ['Ctrl', 'N'], label: '新建线程' },
-  { keys: ['Alt', '0'], label: '海报墙' },
+  { keys: ['Alt', '0'], label: '返回主页' },
+  { keys: ['Alt', '←/→'], label: '后退/前进' },
   { keys: ['Alt', ','], label: '设置' },
 ];
 
