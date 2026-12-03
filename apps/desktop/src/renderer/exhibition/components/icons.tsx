@@ -9,8 +9,7 @@
 
 export type IconName =
   | 'sidebar'
-  | 'split'
-  | 'swap'
+  | 'external'
   | 'diff'
   | 'terminal'
   | 'preview'
@@ -19,6 +18,7 @@ export type IconName =
   | 'log'
   | 'capability'
   | 'inbox'
+  | 'bell'
   | 'search'
   | 'settings'
   | 'lock'
@@ -39,8 +39,11 @@ export type IconName =
   | 'speed'
   | 'folder'
   | 'arrow-up'
+  | 'arrow-left'
+  | 'arrow-right'
   | 'stop'
   | 'check'
+  | 'layers'
   | 'more'
   | 'inspector';
 
@@ -71,22 +74,13 @@ function drawing(name: IconName, filled: boolean): React.JSX.Element {
           ) : null}
         </>
       );
-    case 'split':
+    case 'external':
       return (
         <>
-          <rect height="11" rx="2.25" width="12" x="2" y="2.5" />
-          <path d="M8 2.5v11" />
-          {filled ? (
-            <path
-              d="M8 2.5h3.75A2.25 2.25 0 0 1 14 4.75v6.5a2.25 2.25 0 0 1-2.25 2.25H8z"
-              fill="currentColor"
-            />
-          ) : null}
+          <path d="M9.5 2.5h4v4" />
+          <path d="M7.5 8.5l6-6" />
+          <path d="M13 9.25v3a1.5 1.5 0 0 1-1.5 1.5h-7.75a1.5 1.5 0 0 1-1.5-1.5V4.5A1.5 1.5 0 0 1 3.75 3h3" />
         </>
-      );
-    case 'swap':
-      return (
-        <path d="M3 5.5h9.5M10 3l2.5 2.5L10 8M13 10.5H3.5M6 8l-2.5 2.5L6 13" />
       );
     case 'diff':
       return (
@@ -161,6 +155,17 @@ function drawing(name: IconName, filled: boolean): React.JSX.Element {
         <>
           <path d="M2 9.25l1.75-5.5h8.5L14 9.25v3a1.25 1.25 0 0 1-1.25 1.25h-9.5A1.25 1.25 0 0 1 2 12.25z" />
           <path d="M2 9.25h3.25l.75 1.5h4l.75-1.5H14" />
+        </>
+      );
+    case 'bell':
+      return (
+        <>
+          <path
+            d="M4.25 6.75a3.75 3.75 0 1 1 7.5 0c0 3 1.25 4.25 1.25 4.25H3s1.25-1.25 1.25-4.25"
+            fill={fill}
+            fillOpacity={filled ? 0.16 : 0}
+          />
+          <path d="M6.5 13a1.5 1.5 0 0 0 3 0" />
         </>
       );
     case 'search':
@@ -291,6 +296,10 @@ function drawing(name: IconName, filled: boolean): React.JSX.Element {
       );
     case 'arrow-up':
       return <path d="M8 13V3.5M4 7.25L8 3.25l4 4" />;
+    case 'arrow-left':
+      return <path d="M13 8H3.5M7.25 4L3.25 8l4 4" />;
+    case 'arrow-right':
+      return <path d="M3 8h9.5M8.75 4L12.75 8l-4 4" />;
     case 'stop':
       return (
         <rect
@@ -304,6 +313,17 @@ function drawing(name: IconName, filled: boolean): React.JSX.Element {
       );
     case 'check':
       return <path d="M3.25 8.25l3 3 6.5-6.5" />;
+    case 'layers':
+      return (
+        <>
+          <path
+            d="M2.5 5.25L8 2.5l5.5 2.75L8 8z"
+            fill={fill}
+            fillOpacity={filled ? 0.16 : 0}
+          />
+          <path d="M2.5 8.25L8 11l5.5-2.75M2.5 11L8 13.75 13.5 11" />
+        </>
+      );
     case 'more':
       return (
         <>
@@ -360,8 +380,7 @@ export function Icon({
 /** Every icon name, in display order; used by the palette and contract checks. */
 export const ICON_NAMES: readonly IconName[] = [
   'sidebar',
-  'split',
-  'swap',
+  'external',
   'diff',
   'terminal',
   'preview',
@@ -370,6 +389,7 @@ export const ICON_NAMES: readonly IconName[] = [
   'log',
   'capability',
   'inbox',
+  'bell',
   'search',
   'settings',
   'lock',
@@ -390,8 +410,11 @@ export const ICON_NAMES: readonly IconName[] = [
   'speed',
   'folder',
   'arrow-up',
+  'arrow-left',
+  'arrow-right',
   'stop',
   'check',
+  'layers',
   'more',
   'inspector',
 ];

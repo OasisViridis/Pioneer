@@ -1,21 +1,20 @@
 import { useMemo, useState } from 'react';
-import type { Dispatch, SubmitEvent } from 'react';
+import type { Dispatch, MouseEvent, SubmitEvent } from 'react';
 
 import { SCENARIO_DEFINITIONS, type DemoAction } from '../engine/reducer';
-import type {
-  DemoPaneId,
-  DemoSession,
-  DemoState,
-  DemoWorkspace,
-} from '../engine/types';
+import type { DemoSession, DemoState, DemoWorkspace } from '../engine/types';
 import { CoverArt } from './CoverArt';
 import { Icon } from './icons';
-import { sessionStatusView, sortWorkspacesForDisplay } from './WorkflowSidebar';
+import {
+  sessionStatusView,
+  sortWorkspacesForDisplay,
+  type NewWindowTarget,
+} from './WorkflowSidebar';
 
 export interface PosterWallHomeProps {
   state: DemoState;
   dispatch: Dispatch<DemoAction>;
-  paneId?: DemoPaneId;
+  onOpenInNewWindow?: (target?: NewWindowTarget) => void;
 }
 
 function matchesSearch(text: string, query: string): boolean {
@@ -35,7 +34,7 @@ function priorityOf(session: DemoSession): number {
 export function PosterWallHome({
   state,
   dispatch,
-  paneId,
+  onOpenInNewWindow,
 }: PosterWallHomeProps): React.JSX.Element {
   const [draft, setDraft] = useState('');
   const query = state.libraryQuery;
@@ -71,7 +70,7 @@ export function PosterWallHome({
       state.sessions
         .filter(
           (session) =>
-            session.needsYouReason !== null && session.snoozedUntil === null,
+            session.triageState === 'active' && session.needsYouReason !== null,
         )
         .sort((left, right) => priorityOf(left) - priorityOf(right)),
     [state.sessions],
@@ -87,20 +86,22 @@ export function PosterWallHome({
     workspaces[0] ??
     state.workspaces[0];
 
-  const openLatestOrCreate = (workspace: DemoWorkspace): void => {
+  const openLatestOrCreate = (
+    workspace: DemoWorkspace,
+    event?: MouseEvent<HTMLButtonElement>,
+  ): void => {
     dispatch({ type: 'SELECT_WORKSPACE', workspaceId: workspace.id });
     const sessions = sessionsByWorkspace.get(workspace.id) ?? [];
-    const latest = sessions[sessions.length - 1];
+    const latest =
+      sessions.find((candidate) => candidate.triageState === 'active') ??
+      sessions[sessions.length - 1];
     if (latest) {
-      dispatch({
-        type: 'OPEN_VIEW',
-        view: latest.id,
-        ...(paneId !== undefined ? { paneId } : {}),
-      });
+      if (event?.shiftKey === true && onOpenInNewWindow) {
+        onOpenInNewWindow({ view: 'thread', sessionId: latest.id });
+        return;
+      }
+      dispatch({ type: 'OPEN_THREAD', sessionId: latest.id });
       return;
-    }
-    if (paneId !== undefined && paneId !== state.activePaneId) {
-      dispatch({ type: 'FOCUS_PANE', paneId });
     }
     dispatch({ type: 'CREATE_SESSION', workspaceId: workspace.id });
   };
@@ -109,9 +110,6 @@ export function PosterWallHome({
     event.preventDefault();
     const text = draft.trim();
     if (!text) return;
-    if (paneId !== undefined && paneId !== state.activePaneId) {
-      dispatch({ type: 'FOCUS_PANE', paneId });
-    }
     dispatch({ type: 'SEND_MESSAGE', text });
     setDraft('');
   };
@@ -120,16 +118,13 @@ export function PosterWallHome({
   const topAttentionStatus = topAttention
     ? sessionStatusView(topAttention)
     : null;
-  const showExpandButton =
-    state.sidebarCollapsed &&
-    (paneId === undefined || paneId === state.panes[0]?.id);
 
   return (
     <section aria-labelledby="pi-home-title" className="pi-home">
       <div className="pi-home__inner">
         <header className="pi-home__head">
           <div className="pi-home__title-row">
-            {showExpandButton ? (
+            {state.sidebarCollapsed ? (
               <button
                 aria-label="展开侧栏"
                 className="pi-icon-btn"
@@ -187,11 +182,7 @@ export function PosterWallHome({
           <button
             className="pi-attention"
             onClick={() => {
-              dispatch({
-                type: 'OPEN_VIEW',
-                view: topAttention.id,
-                ...(paneId !== undefined ? { paneId } : {}),
-              });
+              dispatch({ type: 'OPEN_THREAD', sessionId: topAttention.id });
             }}
             type="button"
           >
@@ -211,7 +202,7 @@ export function PosterWallHome({
           </button>
         ) : null}
 
-        <ul aria-label="工作区海报墙" className="pi-wall">
+        <ul aria-label="工作区项目" className="pi-wall">
           {workspaces.length === 0 ? (
             <li className="pi-wall__empty">
               没有匹配「{query.trim()}」的工作区或线程。
@@ -219,7 +210,13 @@ export function PosterWallHome({
           ) : (
             workspaces.map((workspace) => {
               const sessions = sessionsByWorkspace.get(workspace.id) ?? [];
-              const latest = sessions[sessions.length - 1];
+              const activeCount = sessions.filter(
+                (candidate) => candidate.triageState === 'active',
+              ).length;
+              const latest =
+                sessions.find(
+                  (candidate) => candidate.triageState === 'active',
+                ) ?? sessions[sessions.length - 1];
               const latestStatus = latest
                 ? sessionStatusView(latest)
                 : { dot: 'idle' as const, label: '新建线程' };
@@ -238,31 +235,27 @@ export function PosterWallHome({
 
                   <div className="pi-poster__tools">
                     <button
-                      aria-label={`在分屏打开 ${workspace.name}`}
+                      aria-label={`在新窗口打开 ${workspace.name}`}
                       className="pi-icon-btn"
-                      disabled={latest === undefined}
                       onClick={() => {
-                        if (!latest) return;
-                        dispatch({
-                          type: 'OPEN_IN_SPLIT',
-                          view: latest.id,
-                        });
+                        if (latest) {
+                          onOpenInNewWindow?.({
+                            view: 'thread',
+                            sessionId: latest.id,
+                          });
+                        } else {
+                          onOpenInNewWindow?.({ view: 'home' });
+                        }
                       }}
-                      title={latest ? '在分屏打开' : '暂无可分屏线程'}
+                      title="在新窗口打开"
                       type="button"
                     >
-                      <Icon name="split" size={14} />
+                      <Icon name="external" size={14} />
                     </button>
                     <button
                       aria-label={`在 ${workspace.name} 新建线程`}
                       className="pi-icon-btn"
                       onClick={() => {
-                        if (
-                          paneId !== undefined &&
-                          paneId !== state.activePaneId
-                        ) {
-                          dispatch({ type: 'FOCUS_PANE', paneId });
-                        }
                         dispatch({
                           type: 'CREATE_SESSION',
                           workspaceId: workspace.id,
@@ -301,8 +294,8 @@ export function PosterWallHome({
                         : '点击新建线程'
                     }`}
                     className="pi-poster__hit"
-                    onClick={() => {
-                      openLatestOrCreate(workspace);
+                    onClick={(event) => {
+                      openLatestOrCreate(workspace, event);
                     }}
                     type="button"
                   >
@@ -327,9 +320,11 @@ export function PosterWallHome({
                           data-state={latestStatus.dot}
                         />
                         <span>
-                          {sessions.length > 0
-                            ? `${String(sessions.length)} 个线程 · ${latestStatus.label}`
-                            : '点击开始第一个线程'}
+                          {activeCount > 0
+                            ? `${String(activeCount)} 个进行中 · ${latestStatus.label}`
+                            : sessions.length > 0
+                              ? `${String(sessions.length)} 条记录 · ${latestStatus.label}`
+                              : '点击开始第一个线程'}
                         </span>
                       </div>
                     </div>
@@ -393,7 +388,6 @@ export function PosterWallHome({
                   dispatch({
                     type: 'PLAY_SCENARIO',
                     scenarioId: definition.id,
-                    ...(paneId !== undefined ? { paneId } : {}),
                   });
                 }}
                 title={definition.subtitle}

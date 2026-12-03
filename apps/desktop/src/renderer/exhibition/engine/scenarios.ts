@@ -4,7 +4,6 @@ import type {
   DemoDiffFile,
   DemoEnvironment,
   DemoGrant,
-  DemoInspectorTab,
   DemoLogEntry,
   DemoModelId,
   DemoPermissionMode,
@@ -15,6 +14,8 @@ import type {
   DemoState,
   DemoTerminalEntry,
   DemoWorkspace,
+  NavEntry,
+  RightPanelSurfaceKind,
 } from './types';
 
 export interface DemoRunbookStep {
@@ -61,9 +62,11 @@ export interface DemoRunbookNotice {
 
 export interface DemoRunbookDrawer {
   environment: DemoEnvironment;
-  inspectorOpen: boolean;
-  inspectorTab: DemoInspectorTab;
-  inspectorWidth: number;
+  rightPanelOpen: boolean;
+  rightPanelTabs: RightPanelSurfaceKind[];
+  activeRightPanelTab: RightPanelSurfaceKind | null;
+  rightPanelWidth: number;
+  rightPanelMaximized: boolean;
   termOpen: boolean;
   termHeight: number;
 }
@@ -191,7 +194,7 @@ export const createWorkspaces = (): DemoWorkspace[] => [
     readOnly: false,
     starterPrompts: [
       '修复权限卡焦点与键盘快捷响应',
-      '梳理侧栏线程与分屏快捷键的键盘可达性',
+      '梳理侧栏收件箱与多窗口快捷键的可达性',
     ],
   },
   {
@@ -242,9 +245,11 @@ export const PERM_CODE_EDIT_RUNBOOK: DemoRunbook = {
   permMode: 'ask',
   drawer: {
     environment: 'worktree',
-    inspectorOpen: false,
-    inspectorTab: 'changes',
-    inspectorWidth: 42,
+    rightPanelOpen: false,
+    rightPanelTabs: [],
+    activeRightPanelTab: null,
+    rightPanelWidth: 440,
+    rightPanelMaximized: false,
     termOpen: false,
     termHeight: 220,
   },
@@ -473,9 +478,11 @@ export const METRICS_REPORT_RUNBOOK: DemoRunbook = {
   permMode: 'ask',
   drawer: {
     environment: 'local',
-    inspectorOpen: true,
-    inspectorTab: 'preview',
-    inspectorWidth: 42,
+    rightPanelOpen: true,
+    rightPanelTabs: ['preview'],
+    activeRightPanelTab: 'preview',
+    rightPanelWidth: 440,
+    rightPanelMaximized: false,
     termOpen: false,
     termHeight: 220,
   },
@@ -678,9 +685,11 @@ export const READONLY_AUDIT_RUNBOOK: DemoRunbook = {
   permMode: 'read',
   drawer: {
     environment: 'local',
-    inspectorOpen: false,
-    inspectorTab: 'log',
-    inspectorWidth: 42,
+    rightPanelOpen: false,
+    rightPanelTabs: [],
+    activeRightPanelTab: null,
+    rightPanelWidth: 440,
+    rightPanelMaximized: false,
     termOpen: true,
     termHeight: 220,
   },
@@ -780,9 +789,11 @@ export const GENERIC_RUNBOOK: DemoRunbook = {
   permMode: 'ask',
   drawer: {
     environment: 'local',
-    inspectorOpen: false,
-    inspectorTab: 'context',
-    inspectorWidth: 42,
+    rightPanelOpen: false,
+    rightPanelTabs: [],
+    activeRightPanelTab: null,
+    rightPanelWidth: 440,
+    rightPanelMaximized: false,
     termOpen: false,
     termHeight: 220,
   },
@@ -931,6 +942,31 @@ export const SCENARIO_DEFINITIONS: DemoScenarioDefinition[] = [
   },
 ];
 
+export const WORKSPACE_PROJECT_CODES: Record<string, string> = {
+  'ws-pioneer': 'PD',
+  'ws-orbital': 'OA',
+  'ws-lantern': 'LA',
+  'ws-prism': 'PT',
+};
+
+export const projectCodeForWorkspace = (workspaceId: string): string =>
+  WORKSPACE_PROJECT_CODES[workspaceId] ?? 'WS';
+
+export const resolveEnvHostLabel = (
+  environment: DemoEnvironment,
+  readOnly: boolean,
+): string => {
+  if (readOnly) return '只读归档';
+  return environment === 'worktree' ? '独立工作树' : '本地沙箱';
+};
+
+export const SNOOZE_PRESET_LABELS = [
+  '1 小时后',
+  '今天 18:00',
+  '明天 09:00',
+  '22 小时',
+] as const;
+
 export const ALLOWED_TERMINAL_COMMANDS: string[] = [
   'pnpm check',
   'pnpm exhibition:verify',
@@ -1048,9 +1084,15 @@ const createPermSeedSession = (): DemoSession => {
   return {
     id: 'sess-perm-fix',
     workspaceId: runbook.workspaceId,
+    projectCode: projectCodeForWorkspace(runbook.workspaceId),
+    envHostLabel: resolveEnvHostLabel(runbook.drawer.environment, false),
     title: runbook.title,
     customTitle: false,
     branchOrigin: null,
+    triageState: 'active',
+    snoozedUntil: null,
+    snoozeLabel: null,
+    updatedAtLabel: '刚刚',
     phase: 'permission',
     model: runbook.model,
     permMode: runbook.permMode,
@@ -1086,9 +1128,11 @@ const createPermSeedSession = (): DemoSession => {
     totalSteps: runbook.steps.length,
     contextUsagePct: 34,
     environment: runbook.drawer.environment,
-    inspectorOpen: runbook.drawer.inspectorOpen,
-    inspectorTab: runbook.drawer.inspectorTab,
-    inspectorWidth: runbook.drawer.inspectorWidth,
+    rightPanelOpen: runbook.drawer.rightPanelOpen,
+    rightPanelTabs: [...runbook.drawer.rightPanelTabs],
+    activeRightPanelTab: runbook.drawer.activeRightPanelTab,
+    rightPanelWidth: runbook.drawer.rightPanelWidth,
+    rightPanelMaximized: runbook.drawer.rightPanelMaximized,
     termOpen: runbook.drawer.termOpen,
     termHeight: runbook.drawer.termHeight,
     contextItems: seedContextItems(),
@@ -1102,7 +1146,6 @@ const createPermSeedSession = (): DemoSession => {
     logs: createLogs(runbook).slice(0, 3),
     terminalHistory: [],
     needsYouReason: '等待你批准写入 PermissionCard.tsx',
-    snoozedUntil: null,
     lastActivityLabel: '等待授权',
   };
 };
@@ -1120,9 +1163,15 @@ const createMetricsSeedSession = (): DemoSession => {
   return {
     id: 'sess-metrics',
     workspaceId: runbook.workspaceId,
+    projectCode: projectCodeForWorkspace(runbook.workspaceId),
+    envHostLabel: resolveEnvHostLabel(runbook.drawer.environment, false),
     title: runbook.title,
     customTitle: false,
     branchOrigin: null,
+    triageState: 'active',
+    snoozedUntil: null,
+    snoozeLabel: null,
+    updatedAtLabel: '11 分钟',
     phase: 'applied',
     model: runbook.model,
     permMode: runbook.permMode,
@@ -1157,9 +1206,11 @@ const createMetricsSeedSession = (): DemoSession => {
     totalSteps: runbook.steps.length,
     contextUsagePct: 61,
     environment: runbook.drawer.environment,
-    inspectorOpen: runbook.drawer.inspectorOpen,
-    inspectorTab: runbook.drawer.inspectorTab,
-    inspectorWidth: runbook.drawer.inspectorWidth,
+    rightPanelOpen: runbook.drawer.rightPanelOpen,
+    rightPanelTabs: [...runbook.drawer.rightPanelTabs],
+    activeRightPanelTab: runbook.drawer.activeRightPanelTab,
+    rightPanelWidth: runbook.drawer.rightPanelWidth,
+    rightPanelMaximized: runbook.drawer.rightPanelMaximized,
     termOpen: runbook.drawer.termOpen,
     termHeight: runbook.drawer.termHeight,
     contextItems: seedContextItems(),
@@ -1173,7 +1224,6 @@ const createMetricsSeedSession = (): DemoSession => {
     logs: createLogs(runbook),
     terminalHistory: [],
     needsYouReason: '实验报表已生成，等待验收交付',
-    snoozedUntil: null,
     lastActivityLabel: '待验收',
   };
 };
@@ -1237,9 +1287,15 @@ const createReadonlySeedSession = (): DemoSession => {
   return {
     id: 'sess-readonly',
     workspaceId: runbook.workspaceId,
+    projectCode: projectCodeForWorkspace(runbook.workspaceId),
+    envHostLabel: resolveEnvHostLabel(runbook.drawer.environment, true),
     title: runbook.title,
     customTitle: false,
     branchOrigin: null,
+    triageState: 'active',
+    snoozedUntil: null,
+    snoozeLabel: null,
+    updatedAtLabel: '24 分钟',
     phase: 'applied',
     model: runbook.model,
     permMode: runbook.permMode,
@@ -1251,9 +1307,11 @@ const createReadonlySeedSession = (): DemoSession => {
     totalSteps: runbook.steps.length,
     contextUsagePct: 42,
     environment: runbook.drawer.environment,
-    inspectorOpen: runbook.drawer.inspectorOpen,
-    inspectorTab: runbook.drawer.inspectorTab,
-    inspectorWidth: runbook.drawer.inspectorWidth,
+    rightPanelOpen: runbook.drawer.rightPanelOpen,
+    rightPanelTabs: [...runbook.drawer.rightPanelTabs],
+    activeRightPanelTab: runbook.drawer.activeRightPanelTab,
+    rightPanelWidth: runbook.drawer.rightPanelWidth,
+    rightPanelMaximized: runbook.drawer.rightPanelMaximized,
     termOpen: runbook.drawer.termOpen,
     termHeight: runbook.drawer.termHeight,
     contextItems: seedContextItems(),
@@ -1267,34 +1325,341 @@ const createReadonlySeedSession = (): DemoSession => {
     logs: createLogs(runbook),
     terminalHistory,
     needsYouReason: '只读巡检已完成，等待人工复核',
-    snoozedUntil: null,
     lastActivityLabel: '待复核',
   };
 };
 
-export const createInitialDemoState = (): DemoState => ({
-  workspaces: createWorkspaces(),
-  selectedWorkspaceId: 'ws-pioneer',
-  libraryQuery: '',
-  sessions: [
+const createSnoozedSeedSession = (): DemoSession => ({
+  id: 'sess-snoozed-tokens',
+  workspaceId: 'ws-prism',
+  projectCode: projectCodeForWorkspace('ws-prism'),
+  envHostLabel: resolveEnvHostLabel('local', false),
+  title: '整理展板暗色变量映射表',
+  customTitle: false,
+  branchOrigin: null,
+  triageState: 'snoozed',
+  snoozedUntil: '2026-12-10T07:00:00.000Z',
+  snoozeLabel: '22 小时',
+  updatedAtLabel: '42 分钟',
+  phase: 'stopped',
+  model: 'Claude Sonnet 5.5',
+  permMode: 'ask',
+  blocks: [
+    {
+      id: 'snoozed-tokens-user',
+      kind: 'user',
+      text: '把终端区与代码预览区的暗色对比度映射成一张离线变量表，稍后和主画布 token 一起核对。',
+      createdAt: '2026-12-09T08:18:00.000Z',
+    },
+    {
+      id: 'snoozed-tokens-agent',
+      kind: 'agent',
+      model: 'Claude Sonnet 5.5',
+      text: '已先梳理出 `--tw-term (#151a23)` 与辅助文字阶梯 `--tw-term-dim` 的对比度基线（均 ≥ 4.5:1），待主色调盘冻结后再合并写入正式清单。',
+      fullText:
+        '已先梳理出 `--tw-term (#151a23)` 与辅助文字阶梯 `--tw-term-dim` 的对比度基线（均 ≥ 4.5:1），待主色调盘冻结后再合并写入正式清单。',
+      streaming: false,
+      fileChips: ['pioneer.tokens.json'],
+      createdAt: '2026-12-09T08:19:00.000Z',
+    },
+    {
+      id: 'snoozed-tokens-run',
+      kind: 'run',
+      runId: 'snoozed-tokens-run',
+      title: '梳理暗色对比度映射',
+      collapsed: true,
+      steps: [
+        {
+          id: 'snoozed-step-1',
+          title: '读取设计令牌表',
+          tool: 'read_file',
+          target: 'design/tokens/pioneer.tokens.json',
+          status: 'done',
+          detail: '核对终端深色背景与前景墨色阶梯。',
+          durationMs: 420,
+        },
+      ],
+    },
+  ],
+  draft: '',
+  queuedFollowUps: [],
+  stepCursor: 1,
+  totalSteps: 1,
+  contextUsagePct: 22,
+  environment: 'local',
+  rightPanelOpen: false,
+  rightPanelTabs: [],
+  activeRightPanelTab: null,
+  rightPanelWidth: 440,
+  rightPanelMaximized: false,
+  termOpen: false,
+  termHeight: 220,
+  contextItems: seedContextItems(),
+  grants: [],
+  diffFiles: [],
+  activeDiffPath: null,
+  preview: null,
+  checks: [],
+  manualConfirmed: false,
+  deliveredVersion: 0,
+  logs: [
+    {
+      time: '08:19',
+      level: 'info',
+      text: '对比度映射草稿已暂存，等待后续合并',
+    },
+  ],
+  terminalHistory: [],
+  needsYouReason: null,
+  lastActivityLabel: '已暂缓',
+});
+
+interface SettledSeedSpec {
+  id: string;
+  workspaceId: string;
+  title: string;
+  updatedAtLabel: string;
+  model: DemoModelId;
+  environment: DemoEnvironment;
+  readOnly: boolean;
+  deliveredVersion: number;
+  prompt: string;
+  summary: string;
+  chip: string;
+}
+
+const SETTLED_SEED_SPECS: readonly SettledSeedSpec[] = [
+  {
+    id: 'sess-settled-ipc',
+    workspaceId: 'ws-pioneer',
+    title: '收敛 IPC 信道白名单与载荷校验',
+    updatedAtLabel: '1 小时',
+    model: 'Claude Opus 5.5',
+    environment: 'worktree',
+    readOnly: false,
+    deliveredVersion: 1,
+    prompt:
+      '复核主进程与渲染进程之间的 IPC 信道清单，收紧未知字段与路径载荷校验。',
+    summary:
+      '已完成全部 IPC 信道 schema 校验加固，契约测试 14 项全绿并生成 v1 交付记录。',
+    chip: 'ipc-schema.ts',
+  },
+  {
+    id: 'sess-settled-blind',
+    workspaceId: 'ws-orbital',
+    title: '补齐 M5-A 盲评样本交叉校验脚本',
+    updatedAtLabel: '2 小时',
+    model: 'DeepSeek V4.1',
+    environment: 'local',
+    readOnly: false,
+    deliveredVersion: 2,
+    prompt: '检查 M5-A 数据集的盲评配对完整性，补上重复样本与空字段拦截。',
+    summary:
+      '已补充双盲配对完整性检查并重跑样本汇总，无缺失或错位条目，交付 v2 记录。',
+    chip: 'analyze.mjs',
+  },
+  {
+    id: 'sess-settled-path',
+    workspaceId: 'ws-lantern',
+    title: '核对归档索引路径防逃逸边界用例',
+    updatedAtLabel: '4 小时',
+    model: 'Qwen3-Coder 32B',
+    environment: 'local',
+    readOnly: true,
+    deliveredVersion: 0,
+    prompt: '对只读归档目录补充多级相对路径与符号链接的边界核查记录。',
+    summary:
+      '只读核查通过：所有越界路径均在工作区策略层安全拒绝，未触发写操作。',
+    chip: 'path-policy.ts',
+  },
+  {
+    id: 'sess-settled-contrast',
+    workspaceId: 'ws-prism',
+    title: '校准暖纸与朱砂高对比文字 Token',
+    updatedAtLabel: '6 小时',
+    model: 'Claude Sonnet 5.5',
+    environment: 'local',
+    readOnly: false,
+    deliveredVersion: 1,
+    prompt: '校验暖纸背景与次级灰文字的 WCAG AA 对比度，确保小字号清晰可读。',
+    summary:
+      '已将辅助文字阶梯对齐至 >= 4.5:1 对比度并通过设计令牌校验，已交付 v1。',
+    chip: 'tokens.css',
+  },
+  {
+    id: 'sess-settled-focus',
+    workspaceId: 'ws-pioneer',
+    title: '清理渲染层冗余样式与焦点环偏移',
+    updatedAtLabel: '15 小时',
+    model: 'Claude Sonnet 5.5',
+    environment: 'local',
+    readOnly: false,
+    deliveredVersion: 1,
+    prompt:
+      '统一卡片与按钮的同心圆角与 `:focus-visible` 焦点外环，去掉多余边框。',
+    summary: '已收敛卡片层圆角阶梯并统一键盘焦点环样式，视觉基线复核通过。',
+    chip: 'shell.css',
+  },
+  {
+    id: 'sess-settled-notes',
+    workspaceId: 'ws-orbital',
+    title: '整理答辩演示开场语与离线数据脱敏清单',
+    updatedAtLabel: '1 天',
+    model: 'DeepSeek V4.1',
+    environment: 'local',
+    readOnly: false,
+    deliveredVersion: 0,
+    prompt: '核查所有演示文案与示例数据，确认零本机路径、零真实个人敏感字段。',
+    summary: '全部示例路径已统一替换为 `~/` 虚拟工作区前缀，脱敏清单核验完成。',
+    chip: 'exhibition-notes.md',
+  },
+];
+
+const createSettledSeedSessions = (): DemoSession[] =>
+  SETTLED_SEED_SPECS.map((spec) => ({
+    id: spec.id,
+    workspaceId: spec.workspaceId,
+    projectCode: projectCodeForWorkspace(spec.workspaceId),
+    envHostLabel: resolveEnvHostLabel(spec.environment, spec.readOnly),
+    title: spec.title,
+    customTitle: false,
+    branchOrigin: null,
+    triageState: 'settled',
+    snoozedUntil: null,
+    snoozeLabel: null,
+    updatedAtLabel: spec.updatedAtLabel,
+    phase: spec.deliveredVersion > 0 ? 'delivered' : 'verified',
+    model: spec.model,
+    permMode: spec.readOnly ? 'read' : 'ask',
+    blocks: [
+      {
+        id: `${spec.id}-user`,
+        kind: 'user',
+        text: spec.prompt,
+        createdAt: '2026-12-08T16:00:00.000Z',
+      },
+      {
+        id: `${spec.id}-agent`,
+        kind: 'agent',
+        model: spec.model,
+        text: spec.summary,
+        fullText: spec.summary,
+        streaming: false,
+        fileChips: [spec.chip],
+        createdAt: '2026-12-08T16:02:00.000Z',
+      },
+      {
+        id: `${spec.id}-notice`,
+        kind: 'notice',
+        tone: 'ok',
+        title: spec.deliveredVersion > 0 ? '已完成交付归档' : '已复核并收尾',
+        text:
+          spec.deliveredVersion > 0
+            ? `v${String(spec.deliveredVersion)} 交付记录已归档，可随时重新打开继续讨论。`
+            : '全部核查项通过并已收尾归档。',
+        createdAt: '2026-12-08T16:04:00.000Z',
+      },
+    ],
+    draft: '',
+    queuedFollowUps: [],
+    stepCursor: 1,
+    totalSteps: 1,
+    contextUsagePct: 28,
+    environment: spec.environment,
+    rightPanelOpen: false,
+    rightPanelTabs: [],
+    activeRightPanelTab: null,
+    rightPanelWidth: 440,
+    rightPanelMaximized: false,
+    termOpen: false,
+    termHeight: 220,
+    contextItems: seedContextItems(),
+    grants: [],
+    diffFiles: [],
+    activeDiffPath: null,
+    preview: null,
+    checks: [
+      {
+        id: `${spec.id}-check`,
+        label: '完结复核',
+        kind: 'auto',
+        status: 'pass',
+        detail: spec.summary,
+      },
+    ],
+    manualConfirmed: true,
+    deliveredVersion: spec.deliveredVersion,
+    logs: [{ time: '16:04', level: 'ok', text: spec.summary }],
+    terminalHistory: [],
+    needsYouReason: null,
+    lastActivityLabel:
+      spec.deliveredVersion > 0
+        ? `已交付 v${String(spec.deliveredVersion)}`
+        : '已收尾',
+  }));
+
+export interface InitialExhibitionStateOptions {
+  initialView?: 'home' | 'thread';
+  initialSessionId?: string | null;
+}
+
+export const createInitialExhibitionState = (
+  options?: InitialExhibitionStateOptions,
+): DemoState => {
+  const sessions: DemoSession[] = [
     createPermSeedSession(),
     createMetricsSeedSession(),
     createReadonlySeedSession(),
-  ],
-  closedSessionIds: [],
-  sidebarCollapsed: false,
-  collapsedWorkspaceIds: [],
-  panes: [{ id: 'pane-primary', view: 'library' }],
-  activePaneId: 'pane-primary',
-  paneSplitRatio: 50,
-  openPageIds: [],
-  activeView: 'library',
-  demoSpeed: 'normal',
-  motion: 'system',
-  sendShortcut: 'ctrl-enter',
-  toasts: [],
-  nextIdCounter: 100,
-});
+    createSnoozedSeedSession(),
+    ...createSettledSeedSessions(),
+  ];
+
+  const requestedSessionId = options?.initialSessionId ?? null;
+  const shouldHydrateThread =
+    options?.initialView === 'thread' ||
+    (options?.initialView === undefined &&
+      typeof requestedSessionId === 'string' &&
+      requestedSessionId.length > 0);
+
+  const hydratedSession =
+    shouldHydrateThread && requestedSessionId
+      ? sessions.find((session) => session.id === requestedSessionId)
+      : undefined;
+
+  const activeView = hydratedSession ? 'thread' : 'home';
+  const activeSessionId = hydratedSession ? hydratedSession.id : null;
+  const navHistory: NavEntry[] = hydratedSession
+    ? [{ view: 'thread', sessionId: hydratedSession.id }]
+    : [{ view: 'home' }];
+
+  return {
+    workspaces: createWorkspaces(),
+    selectedWorkspaceId: hydratedSession
+      ? hydratedSession.workspaceId
+      : 'ws-pioneer',
+    libraryQuery: '',
+    sessions,
+    activeView,
+    activeSessionId,
+    navHistory,
+    navHistoryIndex: 0,
+    sidebarCollapsed: false,
+    collapsedWorkspaceIds: [],
+    sidebarSearch: '',
+    sidebarGroupByProject: false,
+    snoozedSectionExpanded: true,
+    settledSectionExpanded: true,
+    settledVisibleLimit: 6,
+    undoTriage: null,
+    demoSpeed: 'normal',
+    motion: 'system',
+    sendShortcut: 'ctrl-enter',
+    toasts: [],
+    nextIdCounter: 100,
+  };
+};
+
+export const createInitialDemoState = createInitialExhibitionState;
 
 export const createBlankRunSteps = (runbook: DemoRunbook): DemoRunStep[] =>
   createCleanRunSteps(runbook);
