@@ -1,4 +1,10 @@
-import { mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import { createDockLayout } from '../../shared/docking';
@@ -199,14 +205,16 @@ export function writeExhibitionSeed(userDataPath: string): void {
   }
   utimesSync(workspaceRoot, SEED_ROOT_TIMESTAMP, SEED_ROOT_TIMESTAMP);
 
+  const canonicalWorkspaceRoot = realpathSync.native(workspaceRoot);
+
   writeFileSync(
     join(userDataPath, 'pioneer-settings.json'),
-    `${JSON.stringify({ rootPath: workspaceRoot })}\n`,
+    `${JSON.stringify({ rootPath: canonicalWorkspaceRoot })}\n`,
     'utf8',
   );
   const record = SessionStateRecordSchema.parse({
     version: SESSION_STATE_VERSION,
-    state: buildExhibitionSeedState(workspaceRoot),
+    state: buildExhibitionSeedState(canonicalWorkspaceRoot),
   });
   writeFileSync(
     join(userDataPath, 'pioneer-session-state.json'),

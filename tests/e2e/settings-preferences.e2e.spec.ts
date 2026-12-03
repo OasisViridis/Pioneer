@@ -116,10 +116,12 @@ test('persists real preferences across an Electron restart', async ({}, testInfo
       restarted.getByRole('tab', { name: '新会话', exact: true }),
     ).toHaveCount(0);
     await expect(
-      restarted.getByRole('button', {
-        name: '打开会话 新会话',
-        exact: true,
-      }),
+      restarted
+        .getByRole('complementary', { name: '最近' })
+        .getByRole('button', {
+          name: '打开会话 新会话',
+          exact: true,
+        }),
     ).toBeVisible();
     await openSettings(restarted);
 

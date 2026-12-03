@@ -176,6 +176,7 @@ test('S1 session and dock compositions preserve selection, focus and close seman
       page.getByRole('tab', { name: 'Library', exact: true }),
     ).toHaveAttribute('aria-selected', 'true');
     await page
+      .getByRole('complementary', { name: '最近' })
       .getByRole('button', { name: '打开会话 alpha-app', exact: true })
       .click();
     await expect(draft).toHaveValue('S1 映射不改变草稿或 Run');

@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, screen } from 'electron';
 import type { LaunchWindowOptions } from './launch-profile';
 import { secureMainWindow } from './security';
 
@@ -27,10 +27,23 @@ export const createMainWindow = ({
   window,
 }: MainWindowOptions): BrowserWindow => {
   const background = usesBackgroundE2EWindow();
+  const workArea =
+    window === undefined
+      ? undefined
+      : (screen as typeof screen | undefined)?.getPrimaryDisplay().workAreaSize;
+  const width =
+    window === undefined
+      ? 1200
+      : Math.min(window.width, workArea?.width ?? window.width);
+  const height =
+    window === undefined
+      ? 800
+      : Math.min(window.height, workArea?.height ?? window.height);
   const mainWindow = new BrowserWindow({
-    height: window?.height ?? 800,
-    width: window?.width ?? 1200,
+    height,
+    width,
     ...(window === undefined ? {} : { title: window.title }),
+    ...(window?.icon === undefined ? {} : { icon: window.icon }),
     ...(background ? { focusable: false, opacity: 0, skipTaskbar: true } : {}),
     show: false,
     webPreferences: {

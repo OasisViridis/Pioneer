@@ -26,6 +26,8 @@ export default [
       'node_modules/**',
       'out/**',
       '**/out/**',
+      'out-exhibition/**',
+      '**/out-exhibition/**',
       '.webpack/**',
       '**/.webpack/**',
       'coverage/**',

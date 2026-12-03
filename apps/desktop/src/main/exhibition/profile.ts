@@ -6,12 +6,14 @@ import { writeExhibitionSeed } from './seed-data';
 
 export function createExhibitionLaunchProfile(
   userDataPath: string,
+  iconPath?: string,
 ): LaunchProfile {
   return {
     window: {
       width: 1920,
       height: 1080,
       title: EXHIBITION_WINDOW_TITLE,
+      ...(iconPath === undefined ? {} : { icon: iconPath }),
     },
     adapterFactory: createControlledAdapterFactory(EXHIBITION_DEMO_SCRIPT),
     adapterLabel: EXHIBITION_ADAPTER_LABEL,

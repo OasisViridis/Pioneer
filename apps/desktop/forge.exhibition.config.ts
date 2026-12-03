@@ -1,8 +1,9 @@
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { WebpackPlugin } from '@electron-forge/plugin-webpack';
+import path from 'node:path';
 
 import mainConfig from './webpack.main.exhibition.config';
-import rendererConfig from './webpack.renderer.config';
+import rendererConfig from './webpack.renderer.exhibition.config';
 
 import productConfig from './forge.config';
 
@@ -19,6 +20,7 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses') as {
 };
 
 const basePackagerConfig = productConfig.packagerConfig;
+const exhibitionIconPath = path.resolve(__dirname, 'build-exhibition/icon.ico');
 
 const config = {
   outDir: 'out-exhibition',
@@ -26,6 +28,8 @@ const config = {
     ...basePackagerConfig,
     name: 'Pioneer Exhibition',
     executableName: 'PioneerExhibition',
+    icon: exhibitionIconPath,
+    extraResource: [exhibitionIconPath],
   },
   plugins: [
     new WebpackPlugin({
@@ -36,10 +40,10 @@ const config = {
         entryPoints: [
           {
             html: './src/renderer/index.html',
-            js: './src/renderer/index.tsx',
+            js: './src/renderer/exhibition-index.tsx',
             name: 'main_window',
             preload: {
-              js: './src/preload/index.ts',
+              js: './src/preload/exhibition-index.ts',
             },
           },
         ],
