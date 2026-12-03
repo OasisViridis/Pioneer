@@ -6,8 +6,8 @@ import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/motion.css';
-import './exhibition/styles/exhibition.css';
-import './exhibition/styles/workbench.css';
+import './exhibition/styles/shell.css';
+import './exhibition/styles/workspace.css';
 
 declare const PIONEER_EXHIBITION_BUILD: boolean;
 

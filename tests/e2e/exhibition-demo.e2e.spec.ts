@@ -243,15 +243,11 @@ const findExhibitionWindow = (browser: Browser): Promise<Page> =>
     },
   });
 
-const openSpeedMenu = async (page: Page) => {
-  const corner = page.locator('.exhibition-statusbar__corner');
-  await corner.locator('summary').click();
-  return corner.locator('.exhibition-menu');
-};
-
 const setDemoSpeed = async (page: Page, label: string): Promise<void> => {
-  const menu = await openSpeedMenu(page);
-  await menu.locator('.exhibition-menu__item', { hasText: label }).click();
+  await page.locator('.pi-sidebar__foot .pi-badge').click();
+  const popover = page.locator('.pi-badge-popover');
+  await expect(popover).toBeVisible();
+  await popover.getByRole('button', { name: label }).click();
 };
 
 const collectRendererErrors = (page: Page): string[] => {
@@ -286,7 +282,7 @@ const attachScreenshot = async (
   await testInfo.attach(name, { body: screenshot, contentType: 'image/png' });
 };
 
-test('packaged exhibition demo completes the three scripted flows and global interactions', async ({}, testInfo) => {
+test('packaged exhibition demo completes the T3 Code redesign flows, split panes, and global interactions', async ({}, testInfo) => {
   expect(
     existsSync(exhibitionExecutablePath),
     `missing packaged executable: ${exhibitionExecutablePath}. Run \`pnpm exhibition:portable\` first.`,
@@ -315,123 +311,185 @@ test('packaged exhibition demo completes the three scripted flows and global int
     page.setDefaultTimeout(10_000);
     consoleErrors = collectRendererErrors(page);
 
-    await expect(page.locator('.exhibition-library')).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(page.locator('.exhibition-poster')).toHaveCount(4);
+    await expect(page.locator('.pi-app')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.pi-app')).toHaveAttribute(
+      'data-exhibition-build',
+      'pioneer-exhibition-renderer:v1',
+    );
+    await expect(page.locator('.pi-home')).toBeVisible();
+    await expect(page.locator('.pi-poster')).toHaveCount(4);
     await expect(
-      page.getByRole('heading', { name: '此刻', exact: true }),
+      page.getByRole('heading', { name: '从哪个项目继续？', exact: true }),
     ).toBeVisible();
 
-    const statusbar = page.locator('.exhibition-statusbar');
-    await expect(statusbar.locator('.exhibition-statusbar__badge')).toHaveText(
-      /离线演示模式/,
-    );
-    const statusBox = await statusbar.boundingBox();
-    expect(statusBox).not.toBeNull();
-    if (statusBox !== null) {
-      const viewport = page.viewportSize() ?? { height: 1080, width: 1920 };
-      expect(statusBox.y).toBeGreaterThan(viewport.height / 2);
-    }
-    const pageContent = await page.content();
-    expect(pageContent).not.toContain('C:\\Users\\');
-    expect(pageContent).not.toContain('D:\\Project\\');
+    // T3 Code layout: no browser-style top tab strip, statusbar, or floating pet.
+    await expect(page.locator('.tab-strip')).toHaveCount(0);
+    await expect(page.locator('.exhibition-tabs')).toHaveCount(0);
+    await expect(page.locator('.exhibition-titlebar')).toHaveCount(0);
+    await expect(page.locator('.exhibition-statusbar')).toHaveCount(0);
+    await expect(page.locator('.exhibition-pet')).toHaveCount(0);
+    await expect(page.getByRole('tab')).toHaveCount(0);
 
-    // Faster streaming keeps the three scripted flows inside the 120 s budget.
-    // The pet stays visible for every status-bar and composer interaction so
-    // this suite proves the demo has no pointer-blocking overlay.
-    await expect(page.locator('.exhibition-pet')).toBeVisible();
+    const sidebar = page.locator('.pi-sidebar');
+    await expect(sidebar).toBeVisible();
+    await expect(sidebar.locator('.pi-badge')).toHaveText(/离线演示模式/);
+
+    const initialContent = await page.content();
+    expect(initialContent).not.toContain('C:\\Users\\');
+    expect(initialContent).not.toContain('D:\\Project\\');
+
+    // Speed up streaming & verification for deterministic timing.
     await setDemoSpeed(page, '快速 0.45x');
 
-    // Script 1: permission -> stream -> diff -> verify -> deliver.
-    await page
-      .getByRole('tab', { name: /修复权限卡焦点与键盘快捷响应/ })
+    // Workflow sidebar collapse & expand via Ctrl+B and inline button.
+    await page.keyboard.press('Control+b');
+    await expect(sidebar).toHaveCount(0);
+    const inlineExpand = page.getByRole('button', { name: '展开侧栏' });
+    await expect(inlineExpand).toBeVisible();
+    await inlineExpand.click();
+    await expect(sidebar).toBeVisible();
+
+    // Script 1: inline permission -> streaming -> inspector diff -> verify -> deliver v1.
+    await sidebar
+      .locator('.pi-threads .pi-thread__open', {
+        hasText: '修复权限卡焦点与键盘快捷响应',
+      })
       .click();
-    const permission = page.locator('.exb-permission');
-    await expect(permission).toBeVisible();
-    await permission.getByRole('button', { name: /允许本次/ }).click();
-    await expect(page.locator('.exb-topbar .exb-pill')).toContainText(
-      '已应用',
-      {
-        timeout: 20_000,
-      },
+    await expect(page.locator('.tw-root')).toBeVisible();
+
+    const stepSummary = page.locator('.tw-steps__row').first();
+    await expect(stepSummary).toHaveAttribute('aria-expanded', 'false');
+    await stepSummary.click();
+    await expect(page.locator('.tw-steps__list')).toBeVisible();
+    await stepSummary.click();
+    await expect(page.locator('.tw-steps__list')).toHaveCount(0);
+
+    const approval = page.locator('.tw-approval');
+    await expect(approval).toBeVisible();
+    await approval.getByRole('button', { name: /允许本次/ }).click();
+    await expect(page.locator('.tw-header .tw-status')).toContainText(
+      '待验收',
+      { timeout: 20_000 },
     );
+    await expect(page.locator('.tw-audit--approved-once')).toBeVisible();
 
-    const modulesPanel = page.locator('.exb-modules-panel');
-    await modulesPanel.getByRole('tab', { name: '改动', exact: true }).click();
-    const diff = page.locator('.exb-diff');
+    await page
+      .locator('.tw-header')
+      .getByRole('button', { name: '改动' })
+      .click();
+    const inspector = page.locator('.tw-inspector');
+    await expect(inspector).toBeVisible();
+    const diff = inspector.locator('.tw-diff');
     await expect(diff).toBeVisible();
-    await expect(diff.locator('.exb-diff__line--add').first()).toBeVisible();
-    await expect(diff.locator('.exb-diff__line--del').first()).toBeVisible();
+    await expect(diff.locator('.tw-diff__line--add').first()).toBeVisible();
+    await expect(diff.locator('.tw-diff__line--del').first()).toBeVisible();
 
-    const acceptanceToggle = page.locator('.exb-module-toggle', {
-      hasText: '验收',
-    });
-    await acceptanceToggle.click();
-    await modulesPanel.getByRole('tab', { name: '验收', exact: true }).click();
-    const deliver = page.locator('.exb-deliver');
-    await expect(deliver).toBeVisible();
-    await deliver.getByRole('button', { name: '执行自动验收' }).click();
-    await expect(page.locator('.exb-check--pass')).toHaveCount(3, {
+    await inspector.getByRole('tab', { name: /验收交付/ }).click();
+    await inspector.getByRole('button', { name: '执行自动验收' }).click();
+    await expect(inspector.locator('.tw-check--pass')).toHaveCount(3, {
       timeout: 20_000,
     });
-    await deliver
-      .locator('.exb-check--manual input[type="checkbox"]')
-      .first()
-      .check();
-    const confirm = deliver.getByRole('button', { name: /确认交付 v1/ });
-    await expect(confirm).toBeEnabled();
-    await confirm.click();
-    await expect(page.locator('.exb-topbar .exb-pill')).toContainText(
+    await inspector.locator('input[type="checkbox"]').first().check();
+    const confirmDeliver = inspector.getByRole('button', {
+      name: /确认交付 v1/,
+    });
+    await expect(confirmDeliver).toBeEnabled();
+    await confirmDeliver.click();
+    await expect(page.locator('.tw-header .tw-status')).toContainText(
       '已交付 v1',
     );
 
     // Script 2: metrics report preview table and dark execution log.
-    await page
-      .getByRole('tab', { name: /生成 M5-A 对比实验指标汇总与交付报告/ })
+    await sidebar
+      .locator('.pi-threads .pi-thread__open', {
+        hasText: '生成 M5-A 对比实验指标汇总与交付报告',
+      })
       .click();
-    const metricsModules = page.locator('.exb-modules-panel');
-    await metricsModules
-      .getByRole('tab', { name: '产物', exact: true })
-      .click();
-    const preview = page.locator('.exb-preview');
-    await expect(preview).toBeVisible();
-    const table = preview.locator('table.exb-table');
+    await expect(inspector).toBeVisible();
+    const table = inspector.locator('table.tw-table');
     await expect(table).toBeVisible();
     await expect(table.locator('thead th')).toHaveCount(4);
     await expect(table.locator('thead')).toContainText('对照组');
     await expect(table.locator('tbody tr').first()).toBeVisible();
+    await expect(inspector.locator('.tw-bars')).toBeVisible();
 
-    await page.locator('.exb-module-toggle', { hasText: '日志' }).click();
-    await metricsModules
-      .getByRole('tab', { name: '日志', exact: true })
-      .click();
-    const log = page.locator('.exb-log');
+    await inspector.getByRole('tab', { name: /日志/ }).click();
+    const log = inspector.locator('.tw-log');
     await expect(log).toBeVisible();
-    await expect(log.locator('.exb-log__line').first()).toBeVisible();
+    await expect(log.locator('.tw-log__text').first()).toBeVisible();
     await expect(log).toHaveCSS('background-color', 'rgb(21, 26, 35)');
 
-    // Script 3: read-only capabilities and the restricted terminal.
-    await page
-      .getByRole('tab', { name: /只读巡检：核查路径防逃逸与授权边界/ })
+    // Multi-pane split screen: open Script 1 side-by-side in pane-secondary.
+    const permThreadRow = sidebar.locator('.pi-threads .pi-thread', {
+      hasText: '修复权限卡焦点与键盘快捷响应',
+    });
+    await permThreadRow.hover();
+    await permThreadRow
+      .getByRole('button', { name: '在分屏打开 修复权限卡焦点与键盘快捷响应' })
       .click();
-    await page.locator('.exb-module-toggle', { hasText: '能力' }).click();
-    await page
-      .locator('.exb-modules-panel')
-      .getByRole('tab', { name: '能力', exact: true })
+
+    await expect(page.locator('.pi-pane')).toHaveCount(2);
+    const primaryPane = page.locator('[data-pane-id="pane-primary"]');
+    const secondaryPane = page.locator('[data-pane-id="pane-secondary"]');
+    await expect(primaryPane.locator('.tw-title')).toContainText(
+      '生成 M5-A 对比实验指标汇总与交付报告',
+    );
+    await expect(secondaryPane.locator('.tw-title')).toContainText(
+      '修复权限卡焦点与键盘快捷响应',
+    );
+
+    const splitter = page.locator('.pi-pane__splitter');
+    await expect(splitter).toBeVisible();
+    await expect(splitter).toHaveAttribute('aria-valuenow', '50');
+    await splitter.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(splitter).toHaveAttribute('aria-valuenow', '53');
+    await page.keyboard.press('Enter');
+    await expect(splitter).toHaveAttribute('aria-valuenow', '50');
+
+    const openPagesRegion = sidebar.locator('section[aria-label="已打开页面"]');
+    await expect(openPagesRegion).toBeVisible();
+    await openPagesRegion.getByRole('button', { name: '交换左右分屏' }).click();
+    await expect(primaryPane.locator('.tw-title')).toContainText(
+      '修复权限卡焦点与键盘快捷响应',
+    );
+
+    await secondaryPane.getByRole('button', { name: '关闭当前窗格' }).click();
+    await expect(page.locator('.pi-pane')).toHaveCount(1);
+
+    // Script 3: read-only boundary, inspector capabilities, and Ctrl+J dark terminal.
+    await sidebar
+      .locator('.pi-threads .pi-thread__open', {
+        hasText: '只读巡检：核查路径防逃逸与授权边界',
+      })
       .click();
-    const writeCapability = page.locator('.exb-caps__item', {
-      hasText: '写入',
+    await page
+      .locator('.tw-header')
+      .getByRole('button', { name: '检查器', exact: true })
+      .click();
+    await expect(inspector).toBeVisible();
+    await inspector.getByRole('tab', { name: /能力/ }).click();
+    const writeCapability = inspector.locator('.tw-row', {
+      hasText: '沙箱写入',
     });
     await expect(writeCapability).toBeVisible();
-    await expect(writeCapability).toContainText('不可用');
+    await expect(writeCapability).toContainText('已锁定');
 
-    const terminal = page.locator('.exb-term');
+    const composerInput = page.getByRole('textbox', { name: '输入消息' });
+    await composerInput.fill('请帮我直接修改这个文件');
+    await page.getByRole('button', { name: '发送消息' }).click();
+    await expect(page.locator('.tw-notice--warn').last()).toContainText(
+      '只读策略已拦截写入请求',
+    );
+    await expect(page.locator('.tw-approval')).toHaveCount(0);
+
+    const terminal = page.locator('.tw-term');
     await expect(terminal).toBeVisible();
+    await expect(terminal).toHaveCSS('background-color', 'rgb(21, 26, 35)');
     const terminalInput = terminal.getByRole('textbox', { name: '终端命令' });
     await terminalInput.fill('pnpm check');
     await terminalInput.press('Enter');
-    await expect(terminal.locator('.exb-term__entry--ok').last()).toContainText(
+    await expect(terminal.locator('.tw-term__entry--ok').last()).toContainText(
       '命令已通过白名单校验',
     );
     await terminalInput.fill('rm -rf /');
@@ -440,92 +498,87 @@ test('packaged exhibition demo completes the three scripted flows and global int
     await expect(blocked).toContainText('已拒绝');
     await expect(blocked).toContainText('只读巡检不会执行');
 
-    // Single-column focus layout: the pet stays visible while the composer
-    // send button is used directly.
-    await page.locator('.exb-workbench').click({ position: { x: 5, y: 5 } });
-    await page.keyboard.press('Alt+1');
-    await expect(page.locator('.exb-modules')).toHaveCount(0);
-    await expect(page.locator('.exhibition-pet')).toBeVisible();
-    const composerInput = page.getByRole('textbox', { name: '输入消息' });
-    await composerInput.fill('现场演示：确认单栏发送按钮可用');
-    await page.getByRole('button', { name: '发送', exact: true }).click();
-    await expect(page.locator('.exb-bubble--user').last()).toContainText(
-      '现场演示：确认单栏发送按钮可用',
-    );
+    await page.keyboard.press('Control+j');
+    await expect(terminal).toHaveCount(0);
+    await page.keyboard.press('Control+j');
+    await expect(terminal).toBeVisible();
 
-    // Global: command palette.
+    // Collapse sidebar inside ThreadWorkspace and confirm expand button avoids overlap.
+    await page.keyboard.press('Control+b');
+    await expect(sidebar).toHaveCount(0);
+    const floatingExpand = page.locator('.pi-sidebar-expand');
+    await expect(floatingExpand).toBeVisible();
+    const expandBox = await floatingExpand.boundingBox();
+    const markBox = await page.locator('.tw-mark').first().boundingBox();
+    expect(expandBox).not.toBeNull();
+    expect(markBox).not.toBeNull();
+    if (expandBox !== null && markBox !== null) {
+      expect(expandBox.x + expandBox.width).toBeLessThanOrEqual(markBox.x);
+    }
+    await page.keyboard.press('Control+b');
+    await expect(sidebar).toBeVisible();
+
+    // Global: command palette (Ctrl+K) and Settings modal (Alt+,).
     await page.keyboard.press('Control+k');
-    const palette = page.locator('.exhibition-palette');
+    const palette = page.locator('.pi-palette');
     await expect(palette).toBeVisible();
-    await palette.getByRole('textbox', { name: '搜索命令' }).fill('设置');
-    await expect(palette.locator('.exhibition-palette__list')).toContainText(
+    const paletteInput = palette.getByRole('textbox', {
+      name: '搜索命令或线程',
+    });
+    await paletteInput.fill('设置');
+    await expect(palette.locator('.pi-palette__list')).toContainText(
       '打开设置',
     );
-    await palette.getByRole('textbox', { name: '搜索命令' }).fill('重置');
-    await palette.getByRole('button', { name: /一键重置演示数据/ }).click();
-    await expect(palette).toContainText(
-      '再次按 Enter 或点击确认重置所有演示数据',
+    await paletteInput.fill('重置');
+    await palette.getByRole('option', { name: /重置所有演示数据/ }).click();
+    await expect(palette.locator('.pi-confirm')).toContainText(
+      '再次按 Enter 或点击确认',
     );
     await palette.getByRole('button', { name: '返回' }).click();
-    await expect(palette).not.toContainText(
-      '再次按 Enter 或点击确认重置所有演示数据',
-    );
+    await expect(palette.locator('.pi-confirm')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(palette).toHaveCount(0);
 
-    // Global: inbox snooze.
-    await page.getByRole('button', { name: /收件箱/ }).click();
-    const inbox = page.locator('.exhibition-inbox');
+    await page.keyboard.press('Alt+,');
+    const settingsDialog = page.getByRole('dialog', { name: '设置' });
+    await expect(settingsDialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(settingsDialog).toHaveCount(0);
+
+    // Global: inbox 1-hour snooze.
+    await sidebar.getByRole('button', { name: /收件箱/ }).click();
+    const inbox = page.locator('.pi-inbox');
     await expect(inbox).toBeVisible();
     await inbox.getByRole('button', { name: '1 小时后提醒' }).first().click();
     await expect(
-      inbox.locator('.exhibition-inbox__group', { hasText: '稍后提醒' }),
+      inbox.locator('.pi-inbox__group-label', { hasText: '稍后提醒' }),
     ).toBeVisible();
     await inbox.getByRole('button', { name: '关闭收件箱' }).click();
     await expect(inbox).toHaveCount(0);
 
-    // Global: pet bubble stays clickable while the composer is unfocused.
-    await page.locator('.exb-workbench').click({ position: { x: 5, y: 5 } });
-    const pet = page.getByRole('button', {
-      name: 'Hazel 桌宠，单击说话，双击收起',
-    });
-    // The idle breathing animation makes the button permanently unstable for
-    // Playwright's actionability check; honor the reviewed reduced-motion path
-    // instead of bypassing the click with force.
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(pet).toBeVisible();
-    await pet.click();
-    const bubble = page.locator('.exhibition-pet__bubble');
-    await expect(bubble).toBeVisible();
-    const bubbleText = (await bubble.innerText()).trim();
-    expect(bubbleText.length).toBeGreaterThan(0);
-    expect(bubbleText).toContain('。');
-
-    // Global: speed switch through the status bar while the pet is visible.
-    await expect(page.locator('.exhibition-pet')).toBeVisible();
-    await setDemoSpeed(page, '慢速 2.2x');
-    const speedMenu = await openSpeedMenu(page);
-    await expect(
-      speedMenu.locator('.exhibition-menu__item', { hasText: '慢速 2.2x' }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    await statusbar.locator('.exhibition-statusbar__badge').click();
-
-    // Global: reset requires the in-menu second confirmation and restores the
-    // initial state, still with the pet visible.
-    await expect(page.locator('.exhibition-pet')).toBeVisible();
-    const resetMenu = await openSpeedMenu(page);
-    await resetMenu
-      .locator('.exhibition-menu__item', { hasText: '一键重置初始剧本' })
+    // Global: two-step reset restores the poster wall home & initial scripts.
+    await sidebar.locator('.pi-badge').click();
+    const badgePopover = page.locator('.pi-badge-popover');
+    await expect(badgePopover).toBeVisible();
+    await badgePopover
+      .getByRole('button', { name: '重置全部演示数据' })
       .click();
-    await expect(resetMenu).toContainText('确定要重置全部演示进度吗？');
-    await resetMenu.getByRole('button', { name: '确认重置' }).click();
-    await expect(page.locator('.exhibition-library')).toBeVisible();
-    await expect(page.locator('.exhibition-poster')).toHaveCount(4);
+    await expect(badgePopover.locator('.pi-confirm')).toContainText(
+      '确定要将所有工作区、线程与剧本重置回初始状态吗？',
+    );
+    await badgePopover.getByRole('button', { name: '确认重置' }).click();
+    await expect(page.locator('.pi-home')).toBeVisible();
+    await expect(page.locator('.pi-poster')).toHaveCount(4);
+    await expect(page.locator('.pi-pane')).toHaveCount(1);
     await expect(
-      page.getByRole('heading', { name: '此刻', exact: true }),
+      page.getByRole('heading', { name: '从哪个项目继续？', exact: true }),
     ).toBeVisible();
 
-    await attachScreenshot(testInfo, page, 'exhibition-library.png');
+    const finalContent = await page.content();
+    expect(finalContent).not.toContain('C:\\Users\\');
+    expect(finalContent).not.toContain('D:\\Project\\');
+
+    await attachScreenshot(testInfo, page, 'exhibition-poster-home.png');
 
     expect(consoleErrors, consoleErrors.join('\n')).toEqual([]);
   } finally {

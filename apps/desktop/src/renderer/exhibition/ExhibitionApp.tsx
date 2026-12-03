@@ -1,20 +1,26 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import type { Dispatch } from 'react';
+import type {
+  CSSProperties,
+  Dispatch,
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+} from 'react';
 
-import { ExhibitionCommandPalette } from './components/ExhibitionCommandPalette';
-import { ExhibitionInbox } from './components/ExhibitionInbox';
-import { ExhibitionLibrary } from './components/ExhibitionLibrary';
-import { ExhibitionPet } from './components/ExhibitionPet';
-import { ExhibitionSettings } from './components/ExhibitionSettings';
-import { ExhibitionStatusBar } from './components/ExhibitionStatusBar';
-import { ExhibitionTitleBar } from './components/ExhibitionTitleBar';
-import { ExhibitionWorkbench } from './components/ExhibitionWorkbench';
+import { CommandPalette } from './components/CommandPalette';
+import { Icon } from './components/icons';
+import { InboxPopover } from './components/InboxPopover';
+import { PosterWallHome } from './components/PosterWallHome';
+import { SettingsModal } from './components/SettingsModal';
+import { ThreadWorkspace } from './components/ThreadWorkspace';
+import { WorkflowSidebar } from './components/WorkflowSidebar';
 import {
   createInitialDemoState,
   exhibitionDemoReducer,
+  getActivePane,
+  getPaneSession,
   type DemoAction,
 } from './engine/reducer';
-import type { DemoSpeed, DemoState } from './engine/types';
+import type { DemoPane, DemoSpeed, DemoState } from './engine/types';
 import { EXHIBITION_RENDERER_MARKER } from './markers';
 
 const STREAM_INTERVAL_MS: Record<DemoSpeed, number> = {
@@ -31,31 +37,11 @@ const VERIFY_INTERVAL_MS: Record<DemoSpeed, number> = {
 
 const TOAST_LIFETIME_MS = 4500;
 
-const PRESET_KEYS: readonly {
-  key: string;
-  preset: 'focus' | 'review' | 'deliver' | 'console';
-}[] = [
-  { key: '1', preset: 'focus' },
-  { key: '2', preset: 'review' },
-  { key: '3', preset: 'deliver' },
-  { key: '4', preset: 'console' },
-];
-
-interface ActiveState {
+interface ActiveOverlayState {
   state: DemoState;
   paletteOpen: boolean;
   inboxOpen: boolean;
-}
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  return (
-    tag === 'INPUT' ||
-    tag === 'TEXTAREA' ||
-    tag === 'SELECT' ||
-    target.isContentEditable
-  );
+  settingsOpen: boolean;
 }
 
 function ToastStack({
@@ -67,43 +53,42 @@ function ToastStack({
 }): React.JSX.Element | null {
   if (state.toasts.length === 0) return null;
   return (
-    <div className="exhibition-toasts" aria-label="通知" role="region">
+    <div aria-label="通知" className="pi-toasts" role="region">
       {state.toasts.map((toast) => {
         const actionSessionId = toast.actionSessionId;
         return (
           <div
-            className={`exhibition-toast exhibition-toast--${toast.tone}`}
+            className="pi-toast"
+            data-tone={toast.tone}
             key={toast.id}
             role="status"
           >
-            <p className="exhibition-toast__text">{toast.text}</p>
-            <div className="exhibition-toast__actions">
-              {toast.actionLabel !== undefined &&
-              actionSessionId !== undefined ? (
-                <button
-                  className="exhibition-toast__action"
-                  onClick={() => {
-                    dispatch({
-                      type: 'OPEN_SESSION',
-                      sessionId: actionSessionId,
-                    });
-                  }}
-                  type="button"
-                >
-                  {toast.actionLabel}
-                </button>
-              ) : null}
+            <p className="pi-toast__text">{toast.text}</p>
+            {toast.actionLabel !== undefined &&
+            actionSessionId !== undefined ? (
               <button
-                aria-label="关闭通知"
-                className="exhibition-toast__close"
+                className="pi-toast__action"
                 onClick={() => {
-                  dispatch({ type: 'DISMISS_TOAST', toastId: toast.id });
+                  dispatch({
+                    type: 'OPEN_VIEW',
+                    view: actionSessionId,
+                  });
                 }}
                 type="button"
               >
-                ×
+                {toast.actionLabel}
               </button>
-            </div>
+            ) : null}
+            <button
+              aria-label="关闭通知"
+              className="pi-toast__close"
+              onClick={() => {
+                dispatch({ type: 'DISMISS_TOAST', toastId: toast.id });
+              }}
+              type="button"
+            >
+              <Icon name="close" size={12} />
+            </button>
           </div>
         );
       })}
@@ -119,14 +104,21 @@ export function ExhibitionApp(): React.JSX.Element {
   );
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
-  const [composerFocused, setComposerFocused] = useState(false);
-  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const latest = useRef<ActiveState>({ state, paletteOpen, inboxOpen });
+  const panesHostRef = useRef<HTMLDivElement>(null);
+  const splitDragRef = useRef<number | null>(null);
+
+  const latest = useRef<ActiveOverlayState>({
+    state,
+    paletteOpen,
+    inboxOpen,
+    settingsOpen,
+  });
 
   useEffect(() => {
-    latest.current = { state, paletteOpen, inboxOpen };
-  }, [state, paletteOpen, inboxOpen]);
+    latest.current = { state, paletteOpen, inboxOpen, settingsOpen };
+  }, [state, paletteOpen, inboxOpen, settingsOpen]);
 
   const toastTimers = useRef(new Map<string, number>());
 
@@ -196,84 +188,69 @@ export function ExhibitionApp(): React.JSX.Element {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.isComposing) return;
       const current = latest.current;
-      const editable = isEditableTarget(event.target);
+      const mod = event.ctrlKey || event.metaKey;
+      const lowerKey = event.key.toLowerCase();
 
-      const commandToggle =
-        (event.ctrlKey || event.metaKey) &&
-        !event.altKey &&
-        (event.key === 'k' || event.key === 'K');
-      if (commandToggle) {
+      if (mod && !event.altKey && !event.shiftKey && lowerKey === 'k') {
         event.preventDefault();
         if (current.paletteOpen) {
           setPaletteOpen(false);
         } else {
           setPaletteOpen(true);
           setInboxOpen(false);
+          setSettingsOpen(false);
         }
         return;
       }
 
-      if (event.key === 'Escape') {
-        if (current.paletteOpen) {
+      if (mod && !event.altKey && !event.shiftKey && lowerKey === 'b') {
+        event.preventDefault();
+        dispatch({ type: 'TOGGLE_SIDEBAR' });
+        return;
+      }
+
+      if (mod && !event.altKey && !event.shiftKey && lowerKey === 'j') {
+        const activePane = getActivePane(current.state);
+        const visibleSession =
+          (activePane
+            ? getPaneSession(current.state, activePane)
+            : undefined) ??
+          current.state.panes
+            .map((pane) => getPaneSession(current.state, pane))
+            .find((session) => session !== undefined);
+        if (visibleSession !== undefined) {
           event.preventDefault();
-          setPaletteOpen(false);
-          return;
-        }
-        if (current.inboxOpen) {
-          event.preventDefault();
-          setInboxOpen(false);
+          dispatch({ type: 'TOGGLE_TERMINAL', sessionId: visibleSession.id });
         }
         return;
       }
 
-      if (editable) return;
-      if (!event.altKey || event.ctrlKey || event.metaKey) return;
-
-      const key = event.key.toLowerCase();
-      const isSessionView = current.state.sessions.some(
-        (session) => session.id === current.state.activeView,
-      );
-
-      if (key === '0') {
+      if (mod && !event.altKey && !event.shiftKey && lowerKey === 'n') {
         event.preventDefault();
-        dispatch({ type: 'SET_ACTIVE_VIEW', view: 'library' });
-        return;
-      }
-      if (key === ',') {
-        event.preventDefault();
-        dispatch({ type: 'SET_ACTIVE_VIEW', view: 'settings' });
-        return;
-      }
-
-      const preset = PRESET_KEYS.find((entry) => entry.key === key);
-      if (preset !== undefined) {
-        if (!isSessionView) return;
-        event.preventDefault();
-        dispatch({ type: 'APPLY_LAYOUT_PRESET', preset: preset.preset });
-        return;
-      }
-
-      if (key === 'n' && !event.shiftKey) {
-        event.preventDefault();
+        setPaletteOpen(false);
+        setInboxOpen(false);
+        setSettingsOpen(false);
         dispatch({
           type: 'CREATE_SESSION',
           workspaceId: current.state.selectedWorkspaceId,
         });
         return;
       }
-      if (key === 'w' && !event.shiftKey) {
-        if (current.state.openSessionIds.includes(current.state.activeView)) {
-          event.preventDefault();
-          dispatch({
-            type: 'CLOSE_SESSION_TAB',
-            sessionId: current.state.activeView,
-          });
-        }
+
+      if (event.altKey && !mod && !event.shiftKey && lowerKey === '0') {
+        event.preventDefault();
+        setPaletteOpen(false);
+        setInboxOpen(false);
+        setSettingsOpen(false);
+        dispatch({ type: 'OPEN_VIEW', view: 'library' });
         return;
       }
-      if (key === 't' && event.shiftKey) {
+
+      if (event.altKey && !mod && !event.shiftKey && event.key === ',') {
         event.preventDefault();
-        dispatch({ type: 'REOPEN_LAST_CLOSED' });
+        setPaletteOpen(false);
+        setInboxOpen(false);
+        setSettingsOpen((open) => !open);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -285,85 +262,240 @@ export function ExhibitionApp(): React.JSX.Element {
   const openCommandPalette = useCallback(() => {
     setPaletteOpen(true);
     setInboxOpen(false);
+    setSettingsOpen(false);
   }, []);
+
   const closeCommandPalette = useCallback(() => {
     setPaletteOpen(false);
   }, []);
+
   const toggleInbox = useCallback(() => {
     setInboxOpen((open) => !open);
+    setPaletteOpen(false);
+    setSettingsOpen(false);
   }, []);
+
   const closeInbox = useCallback(() => {
     setInboxOpen(false);
   }, []);
 
-  const activeSession = state.sessions.find(
-    (session) => session.id === state.activeView,
-  );
-  const activeWorkspace = activeSession
-    ? state.workspaces.find(
-        (workspace) => workspace.id === activeSession.workspaceId,
-      )
-    : undefined;
+  const openSettings = useCallback(() => {
+    setSettingsOpen(true);
+    setPaletteOpen(false);
+    setInboxOpen(false);
+  }, []);
 
-  const renderMain = (): React.JSX.Element => {
-    if (state.activeView === 'library') {
-      return <ExhibitionLibrary state={state} dispatch={dispatch} />;
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false);
+    for (const pane of latest.current.state.panes) {
+      if (pane.view === 'settings') {
+        dispatch({ type: 'OPEN_VIEW', view: 'library', paneId: pane.id });
+      }
     }
-    if (state.activeView === 'settings') {
-      return <ExhibitionSettings state={state} dispatch={dispatch} />;
-    }
-    if (activeSession !== undefined && activeWorkspace !== undefined) {
+  }, []);
+
+  const applySplitFromPointer = (clientX: number): void => {
+    const host = panesHostRef.current;
+    if (!host) return;
+    const rect = host.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = ((clientX - rect.left) / rect.width) * 100;
+    dispatch({ type: 'SET_PANE_SPLIT_RATIO', ratio });
+  };
+
+  const handleSplitterPointerDown = (
+    event: ReactPointerEvent<HTMLDivElement>,
+  ): void => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.focus();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    splitDragRef.current = event.pointerId;
+  };
+
+  const handleSplitterPointerMove = (
+    event: ReactPointerEvent<HTMLDivElement>,
+  ): void => {
+    if (splitDragRef.current === null) return;
+    applySplitFromPointer(event.clientX);
+  };
+
+  const stopSplitterDrag = (): void => {
+    splitDragRef.current = null;
+  };
+
+  const handleSplitterKeyDown = (
+    event: ReactKeyboardEvent<HTMLDivElement>,
+  ): void => {
+    const step = event.shiftKey ? 8 : 3;
+    let next: number | null = null;
+    if (event.key === 'ArrowLeft') next = state.paneSplitRatio - step;
+    else if (event.key === 'ArrowRight') next = state.paneSplitRatio + step;
+    else if (event.key === 'Home') next = 28;
+    else if (event.key === 'End') next = 72;
+    else if (event.key === 'Enter') next = 50;
+    if (next === null) return;
+    event.preventDefault();
+    dispatch({ type: 'SET_PANE_SPLIT_RATIO', ratio: next });
+  };
+
+  const renderPaneContent = (
+    pane: DemoPane,
+    isActivePane: boolean,
+  ): React.JSX.Element => {
+    if (pane.view === 'library' || pane.view === 'settings') {
       return (
-        <ExhibitionWorkbench
-          state={state}
-          session={activeSession}
-          workspace={activeWorkspace}
+        <PosterWallHome dispatch={dispatch} paneId={pane.id} state={state} />
+      );
+    }
+    const session = getPaneSession(state, pane);
+    const workspace = session
+      ? state.workspaces.find(
+          (candidate) => candidate.id === session.workspaceId,
+        )
+      : undefined;
+    if (session !== undefined && workspace !== undefined) {
+      return (
+        <ThreadWorkspace
           dispatch={dispatch}
-          onOpenCommandPalette={openCommandPalette}
-          onComposerFocusChange={setComposerFocused}
+          isActivePane={isActivePane}
+          paneCount={state.panes.length}
+          paneId={pane.id}
+          session={session}
+          state={state}
+          workspace={workspace}
         />
       );
     }
-    return <ExhibitionLibrary state={state} dispatch={dispatch} />;
+    return (
+      <PosterWallHome dispatch={dispatch} paneId={pane.id} state={state} />
+    );
+  };
+
+  const isSplit = state.panes.length === 2;
+  const firstPane = state.panes[0];
+  const secondPane = state.panes[1];
+  const showFloatingSidebarExpand =
+    state.sidebarCollapsed &&
+    firstPane !== undefined &&
+    firstPane.view !== 'library' &&
+    firstPane.view !== 'settings';
+  const effectiveSettingsOpen =
+    settingsOpen || state.panes.some((pane) => pane.view === 'settings');
+
+  const paneStyleFor = (index: number): CSSProperties | undefined => {
+    if (!isSplit) return undefined;
+    const pct = index === 0 ? state.paneSplitRatio : 100 - state.paneSplitRatio;
+    return { flex: `${String(pct)} 1 0%` };
+  };
+
+  const renderPane = (pane: DemoPane, index: number): React.JSX.Element => {
+    const isActivePane = pane.id === state.activePaneId;
+    return (
+      <div
+        className="pi-pane"
+        data-active={isActivePane}
+        data-pane-id={pane.id}
+        data-split={isSplit}
+        key={pane.id}
+        onFocusCapture={() => {
+          if (isSplit && state.activePaneId !== pane.id) {
+            dispatch({ type: 'FOCUS_PANE', paneId: pane.id });
+          }
+        }}
+        onMouseDownCapture={() => {
+          if (isSplit && state.activePaneId !== pane.id) {
+            dispatch({ type: 'FOCUS_PANE', paneId: pane.id });
+          }
+        }}
+        style={paneStyleFor(index)}
+      >
+        {renderPaneContent(pane, isActivePane)}
+      </div>
+    );
   };
 
   return (
     <div
-      className="exhibition-app"
+      className="pi-app"
       data-exhibition-build={EXHIBITION_RENDERER_MARKER}
       data-motion={state.motion}
+      data-sidebar-collapsed={state.sidebarCollapsed}
     >
-      <ExhibitionTitleBar
-        state={state}
+      <WorkflowSidebar
         dispatch={dispatch}
         inboxOpen={inboxOpen}
-        onToggleInbox={toggleInbox}
         onOpenCommandPalette={openCommandPalette}
-      />
-      <main className="exhibition-app__main">{renderMain()}</main>
-      <ExhibitionStatusBar
+        onOpenSettings={openSettings}
+        onToggleInbox={toggleInbox}
         state={state}
-        dispatch={dispatch}
-        onMenuOpenChange={setStatusMenuOpen}
       />
-      <ExhibitionCommandPalette
-        open={paletteOpen}
-        state={state}
+
+      <main className="pi-app__main">
+        {showFloatingSidebarExpand ? (
+          <button
+            aria-label="展开侧栏"
+            className="pi-icon-btn pi-sidebar-expand"
+            onClick={() => {
+              dispatch({ type: 'TOGGLE_SIDEBAR' });
+            }}
+            title="展开侧栏 (Ctrl+B)"
+            type="button"
+          >
+            <Icon name="sidebar" size={16} />
+          </button>
+        ) : null}
+
+        <div className="pi-panes" ref={panesHostRef}>
+          {firstPane !== undefined ? renderPane(firstPane, 0) : null}
+          {isSplit && secondPane !== undefined ? (
+            <>
+              <div
+                aria-label="调整左右分屏比例"
+                aria-orientation="vertical"
+                aria-valuemax={72}
+                aria-valuemin={28}
+                aria-valuenow={state.paneSplitRatio}
+                aria-valuetext={`${String(state.paneSplitRatio)}% / ${String(100 - state.paneSplitRatio)}%`}
+                className="pi-pane__splitter"
+                onDoubleClick={() => {
+                  dispatch({ type: 'SET_PANE_SPLIT_RATIO', ratio: 50 });
+                }}
+                onKeyDown={handleSplitterKeyDown}
+                onLostPointerCapture={stopSplitterDrag}
+                onPointerCancel={stopSplitterDrag}
+                onPointerDown={handleSplitterPointerDown}
+                onPointerMove={handleSplitterPointerMove}
+                onPointerUp={stopSplitterDrag}
+                role="separator"
+                tabIndex={0}
+              />
+              {renderPane(secondPane, 1)}
+            </>
+          ) : null}
+        </div>
+      </main>
+
+      <CommandPalette
         dispatch={dispatch}
         onClose={closeCommandPalette}
-      />
-      <ExhibitionInbox
-        open={inboxOpen}
+        onOpenSettings={openSettings}
+        open={paletteOpen}
         state={state}
+      />
+      <InboxPopover
         dispatch={dispatch}
         onClose={closeInbox}
+        open={inboxOpen}
+        state={state}
       />
-      <ExhibitionPet
-        pet={state.pet}
-        dimmed={composerFocused || paletteOpen || inboxOpen || statusMenuOpen}
+      <SettingsModal
         dispatch={dispatch}
+        onClose={closeSettings}
+        open={effectiveSettingsOpen}
+        state={state}
       />
-      <ToastStack state={state} dispatch={dispatch} />
+      <ToastStack dispatch={dispatch} state={state} />
     </div>
   );
 }
