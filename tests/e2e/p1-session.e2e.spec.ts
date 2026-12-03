@@ -271,6 +271,7 @@ test('creates independent sessions, reopens a closed tab and restores draft, mes
     ).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('tab', { name: 'Library', exact: true }).click();
     await page
+      .getByRole('complementary', { name: '最近' })
       .getByRole('button', { name: '打开会话 修复请求缓存', exact: true })
       .click();
     await expect(page.locator('[data-panel-id="context"]')).toBeVisible();
@@ -873,6 +874,7 @@ test('branch tabs reveal real origin on focus and hover and handle changed sourc
     ).toBeFocused();
     await page.getByRole('tab', { name: 'Library', exact: true }).click();
     await page
+      .getByRole('complementary', { name: '最近' })
       .getByRole('button', { name: '打开会话 原会话 分支', exact: true })
       .click();
     await page.mouse.move(0, 0);

@@ -254,6 +254,7 @@ test('stops mid-run and shows 已停止 only after background convergence', asyn
       .getByRole('button', { name: 'Close alpha-app', exact: true })
       .click();
     await page
+      .getByRole('complementary', { name: '最近' })
       .getByRole('button', { name: '打开会话 alpha-app', exact: true })
       .click();
     await page.locator('details.run-log summary').click();
