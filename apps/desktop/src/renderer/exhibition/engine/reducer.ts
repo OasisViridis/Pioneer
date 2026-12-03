@@ -1,33 +1,34 @@
 import type {
+  DemoAgentBlock,
   DemoBlock,
   DemoContextItem,
+  DemoDividerBlock,
+  DemoEnvironment,
   DemoGrant,
-  DemoLayoutPresetId,
+  DemoInspectorTab,
   DemoLogEntry,
   DemoModelId,
-  DemoModuleId,
+  DemoNoticeBlock,
+  DemoPane,
+  DemoPaneId,
+  DemoPermissionBlock,
   DemoPermissionMode,
+  DemoRunBlock,
+  DemoRunStep,
   DemoScenarioId,
   DemoSession,
-  DemoSideModuleId,
   DemoSpeed,
   DemoState,
   DemoTerminalEntry,
   DemoToast,
-  DemoWorkspace,
-  DemoAgentBlock,
-  DemoDividerBlock,
-  DemoNoticeBlock,
-  DemoPermissionBlock,
-  DemoRunBlock,
-  DemoRunStep,
   DemoUserBlock,
+  DemoViewTarget,
+  DemoWorkspace,
 } from './types';
 import type { DemoRunbook } from './scenarios';
 import {
   ALLOWED_TERMINAL_COMMANDS,
   GENERIC_RUNBOOK,
-  PET_BUBBLE_LINES,
   SCENARIO_DEFINITIONS,
   SUPPORTED_SLASH_COMMANDS,
   cloneDiffFiles,
@@ -40,14 +41,35 @@ import {
   segmentBoundaries,
 } from './scenarios';
 
-export { createInitialDemoState } from './scenarios';
-export { SUPPORTED_SLASH_COMMANDS } from './scenarios';
+export {
+  ALLOWED_TERMINAL_COMMANDS,
+  SCENARIO_DEFINITIONS,
+  SUPPORTED_SLASH_COMMANDS,
+  createInitialDemoState,
+} from './scenarios';
 
 export type DemoAction =
-  | { type: 'SET_ACTIVE_VIEW'; view: string }
-  | { type: 'OPEN_SESSION'; sessionId: string }
-  | { type: 'CLOSE_SESSION_TAB'; sessionId: string }
-  | { type: 'REOPEN_LAST_CLOSED' }
+  | { type: 'TOGGLE_SIDEBAR' }
+  | { type: 'TOGGLE_WORKSPACE_COLLAPSE'; workspaceId: string }
+  | { type: 'OPEN_VIEW'; view: DemoViewTarget; paneId?: DemoPaneId }
+  | { type: 'OPEN_IN_SPLIT'; view: DemoViewTarget }
+  | { type: 'FOCUS_PANE'; paneId: DemoPaneId }
+  | { type: 'CLOSE_PANE'; paneId?: DemoPaneId }
+  | { type: 'SWAP_PANES' }
+  | { type: 'SET_PANE_SPLIT_RATIO'; ratio: number }
+  | { type: 'CLOSE_OPEN_PAGE'; pageId: string }
+  | { type: 'OPEN_INSPECTOR'; tab?: DemoInspectorTab; sessionId?: string }
+  | { type: 'CLOSE_INSPECTOR'; sessionId?: string }
+  | { type: 'TOGGLE_INSPECTOR'; tab?: DemoInspectorTab; sessionId?: string }
+  | { type: 'SET_INSPECTOR_TAB'; tab: DemoInspectorTab; sessionId?: string }
+  | { type: 'SET_INSPECTOR_WIDTH'; width: number; sessionId?: string }
+  | { type: 'TOGGLE_TERMINAL'; sessionId?: string }
+  | { type: 'SET_TERMINAL_HEIGHT'; height: number; sessionId?: string }
+  | {
+      type: 'SET_ENVIRONMENT';
+      environment: DemoEnvironment;
+      sessionId?: string;
+    }
   | {
       type: 'CREATE_SESSION';
       workspaceId?: string;
@@ -65,42 +87,34 @@ export type DemoAction =
   | { type: 'TOGGLE_PIN_WORKSPACE'; workspaceId: string }
   | { type: 'TOGGLE_READONLY_WORKSPACE'; workspaceId: string }
   | { type: 'SET_LIBRARY_QUERY'; query: string }
-  | { type: 'SEND_MESSAGE'; text: string }
-  | { type: 'PLAY_SCENARIO'; scenarioId: DemoScenarioId }
+  | { type: 'SEND_MESSAGE'; text: string; sessionId?: string }
+  | { type: 'UPDATE_DRAFT'; draft: string; sessionId?: string }
+  | { type: 'PLAY_SCENARIO'; scenarioId: DemoScenarioId; paneId?: DemoPaneId }
   | { type: 'TICK_STREAM' }
   | {
       type: 'DECIDE_PERMISSION';
       permissionId: string;
       decision: 'once' | 'session' | 'deny' | 'recheck';
+      sessionId?: string;
     }
-  | { type: 'STOP_RUN' }
-  | { type: 'SET_PERMISSION_MODE'; mode: DemoPermissionMode }
-  | { type: 'SET_MODEL'; model: DemoModelId }
-  | { type: 'TOGGLE_MODULE'; module: DemoModuleId }
-  | { type: 'OPEN_MODULE'; module: DemoModuleId }
-  | { type: 'CLOSE_MODULE'; module: DemoSideModuleId }
-  | { type: 'SET_ACTIVE_SIDE_MODULE'; module: DemoSideModuleId | null }
-  | { type: 'APPLY_LAYOUT_PRESET'; preset: DemoLayoutPresetId }
-  | { type: 'SAVE_CUSTOM_LAYOUT' }
-  | { type: 'RESTORE_CUSTOM_LAYOUT' }
-  | { type: 'SET_SPLIT_RATIO'; ratio: number }
-  | { type: 'TOGGLE_TERM_DRAWER' }
-  | { type: 'TOGGLE_CONTEXT_ITEM'; itemId: string }
-  | { type: 'REVOKE_GRANT'; grantId: string }
-  | { type: 'RUN_TERMINAL_COMMAND'; command: string }
-  | { type: 'START_AUTO_VERIFY' }
-  | { type: 'TICK_VERIFY' }
-  | { type: 'TOGGLE_MANUAL_CHECK'; checkId: string }
-  | { type: 'CONFIRM_DELIVER' }
-  | { type: 'TOGGLE_RUN_CARD'; blockId: string }
-  | { type: 'SET_ACTIVE_DIFF_FILE'; path: string | null }
+  | { type: 'STOP_RUN'; sessionId?: string }
+  | {
+      type: 'SET_PERMISSION_MODE';
+      mode: DemoPermissionMode;
+      sessionId?: string;
+    }
+  | { type: 'SET_MODEL'; model: DemoModelId; sessionId?: string }
+  | { type: 'TOGGLE_CONTEXT_ITEM'; itemId: string; sessionId?: string }
+  | { type: 'REVOKE_GRANT'; grantId: string; sessionId?: string }
+  | { type: 'RUN_TERMINAL_COMMAND'; command: string; sessionId?: string }
+  | { type: 'START_AUTO_VERIFY'; sessionId?: string }
+  | { type: 'TICK_VERIFY'; sessionId?: string }
+  | { type: 'TOGGLE_MANUAL_CHECK'; checkId: string; sessionId?: string }
+  | { type: 'CONFIRM_DELIVER'; sessionId?: string }
+  | { type: 'TOGGLE_RUN_CARD'; blockId: string; sessionId?: string }
+  | { type: 'SET_ACTIVE_DIFF_FILE'; path: string | null; sessionId?: string }
   | { type: 'SNOOZE_INBOX_ITEM'; sessionId?: string }
   | { type: 'UN_SNOOZE_INBOX_ITEM'; sessionId?: string }
-  | { type: 'TOGGLE_PET_VISIBLE' }
-  | { type: 'TOGGLE_PET_TUCKED' }
-  | { type: 'CLICK_PET_BUBBLE' }
-  | { type: 'DISMISS_PET_BUBBLE' }
-  | { type: 'SET_PET_POSITION'; xOffset: number; yOffset: number }
   | { type: 'SET_DEMO_SPEED'; speed: DemoSpeed }
   | { type: 'SET_MOTION'; motion: 'system' | 'reduce' }
   | { type: 'SET_SEND_SHORTCUT'; shortcut: 'ctrl-enter' | 'enter' }
@@ -108,6 +122,7 @@ export type DemoAction =
   | { type: 'RESET_ALL' };
 
 const DEMO_EPOCH_MS = Date.UTC(2026, 11, 9, 9, 0, 0);
+const SNOOZE_DURATION_MS = 60 * 60 * 1000;
 
 const timestampFor = (counter: number): string =>
   new Date(DEMO_EPOCH_MS + counter * 1000).toISOString();
@@ -129,22 +144,122 @@ const sessionFor = (
 ): DemoSession | undefined =>
   state.sessions.find((session) => session.id === sessionId);
 
-const activeSessionId = (state: DemoState): string | null => {
-  const view = state.activeView;
-  if (
-    view !== 'library' &&
-    view !== 'settings' &&
-    sessionFor(state, view) !== undefined
-  ) {
-    return view;
+const isSessionView = (state: DemoState, view: DemoViewTarget): boolean =>
+  view !== 'library' &&
+  view !== 'settings' &&
+  sessionFor(state, view) !== undefined;
+
+const isValidViewTarget = (state: DemoState, view: DemoViewTarget): boolean =>
+  view === 'library' ||
+  view === 'settings' ||
+  sessionFor(state, view) !== undefined;
+
+export const getActivePane = (state: DemoState): DemoPane | undefined =>
+  state.panes.find((pane) => pane.id === state.activePaneId) ?? state.panes[0];
+
+export const getActiveView = (state: DemoState): DemoViewTarget =>
+  getActivePane(state)?.view ?? state.activeView;
+
+export const getPaneSession = (
+  state: DemoState,
+  pane: DemoPane,
+): DemoSession | undefined =>
+  isSessionView(state, pane.view) ? sessionFor(state, pane.view) : undefined;
+
+export const getActiveSessionId = (state: DemoState): string | null => {
+  const activePane = getActivePane(state);
+  if (activePane && isSessionView(state, activePane.view)) {
+    return activePane.view;
   }
-  const lastOpen = state.openSessionIds[state.openSessionIds.length - 1];
-  return lastOpen ?? null;
+  const otherSessionPane = state.panes.find((pane) =>
+    isSessionView(state, pane.view),
+  );
+  if (otherSessionPane) return otherSessionPane.view;
+  const lastOpen = state.openPageIds[state.openPageIds.length - 1];
+  return lastOpen && sessionFor(state, lastOpen) !== undefined
+    ? lastOpen
+    : null;
 };
 
-const activeSession = (state: DemoState): DemoSession | undefined => {
-  const id = activeSessionId(state);
+export const getActiveSession = (state: DemoState): DemoSession | undefined => {
+  const id = getActiveSessionId(state);
   return id ? sessionFor(state, id) : undefined;
+};
+
+const resolveTargetSession = (
+  state: DemoState,
+  explicitSessionId?: string,
+): DemoSession | undefined => {
+  if (explicitSessionId !== undefined) {
+    return sessionFor(state, explicitSessionId);
+  }
+  return getActiveSession(state);
+};
+
+const syncPaneSelection = (
+  state: DemoState,
+  panes: DemoPane[],
+  preferredActivePaneId: DemoPaneId,
+): DemoState => {
+  const normalizedPanes: DemoPane[] =
+    panes.length > 0 ? panes : [{ id: 'pane-primary', view: 'library' }];
+  const activePane =
+    normalizedPanes.find((pane) => pane.id === preferredActivePaneId) ??
+    normalizedPanes[0];
+  const activePaneId = activePane?.id ?? 'pane-primary';
+  const activeView = activePane?.view ?? 'library';
+  const activeSession = isSessionView(state, activeView)
+    ? sessionFor(state, activeView)
+    : undefined;
+  return {
+    ...state,
+    panes: normalizedPanes,
+    activePaneId,
+    activeView,
+    selectedWorkspaceId: activeSession
+      ? activeSession.workspaceId
+      : state.selectedWorkspaceId,
+  };
+};
+
+const recordOpenPage = (
+  state: DemoState,
+  view: DemoViewTarget,
+): Pick<DemoState, 'openPageIds' | 'closedSessionIds'> => {
+  if (!isSessionView(state, view)) {
+    return {
+      openPageIds: state.openPageIds,
+      closedSessionIds: state.closedSessionIds,
+    };
+  }
+  const openPageIds = state.openPageIds.includes(view)
+    ? state.openPageIds
+    : [...state.openPageIds, view];
+  const closedSessionIds = state.closedSessionIds.filter((id) => id !== view);
+  return { openPageIds, closedSessionIds };
+};
+
+const openViewInPane = (
+  state: DemoState,
+  view: DemoViewTarget,
+  targetPaneId?: DemoPaneId,
+): DemoState => {
+  if (!isValidViewTarget(state, view)) return state;
+  const preferredId = targetPaneId ?? state.activePaneId;
+  const targetPane =
+    state.panes.find((pane) => pane.id === preferredId) ?? state.panes[0];
+  const resolvedPaneId: DemoPaneId = targetPane?.id ?? 'pane-primary';
+  const panes: DemoPane[] = targetPane
+    ? state.panes.map((pane) =>
+        pane.id === resolvedPaneId ? { ...pane, view } : pane,
+      )
+    : [{ id: 'pane-primary', view }];
+  const pageTracking = recordOpenPage(state, view);
+  return syncPaneSelection(
+    { ...state, ...pageTracking },
+    panes,
+    resolvedPaneId,
+  );
 };
 
 const updateSession = (
@@ -198,12 +313,12 @@ const createBlankSession = (
   stepCursor: 0,
   totalSteps: 0,
   contextUsagePct: 0,
-  sideModules: [],
-  activeSideModule: null,
-  splitRatio: 50,
-  termDrawerOpen: false,
-  layoutPreset: 'focus',
-  savedLayout: null,
+  environment: 'local',
+  inspectorOpen: false,
+  inspectorTab: 'changes',
+  inspectorWidth: 42,
+  termOpen: false,
+  termHeight: 220,
   contextItems: [],
   grants: [],
   diffFiles: [],
@@ -218,20 +333,6 @@ const createBlankSession = (
   snoozedUntil: null,
   lastActivityLabel: '新建会话',
 });
-
-const closeSideModule = (
-  session: DemoSession,
-  module: DemoSideModuleId,
-): DemoSession => {
-  const sideModules = session.sideModules.filter(
-    (candidate) => candidate !== module,
-  );
-  const activeSideModule =
-    session.activeSideModule === module
-      ? (sideModules[sideModules.length - 1] ?? null)
-      : session.activeSideModule;
-  return { ...session, sideModules, activeSideModule };
-};
 
 const isModificationRequest = (text: string): boolean => {
   const pattern =
@@ -285,6 +386,7 @@ const terminalResponse = (
 const startScenarioSession = (
   session: DemoSession,
   runbook: DemoRunbook,
+  workspaceReadOnly: boolean,
   startingCounter: number,
 ): { session: DemoSession; counter: number } => {
   let counter = startingCounter;
@@ -312,28 +414,30 @@ const startScenarioSession = (
     runId: `run-${String(counter)}`,
     title: runbook.title,
     steps: createBlankRunSteps(runbook),
-    collapsed: false,
+    collapsed: true,
   };
   counter += 1;
-  const workspaceReadOnly = session.permMode === 'read';
+  const keepReadPerm = workspaceReadOnly || session.permMode === 'read';
   const nextSession: DemoSession = {
     ...session,
     title: session.customTitle ? session.title : runbook.title,
     phase: 'running',
     model: runbook.model,
-    permMode: workspaceReadOnly ? 'read' : runbook.permMode,
+    permMode: keepReadPerm ? 'read' : runbook.permMode,
     scenarioId:
       runbook.scenarioId === 'generic' ? undefined : runbook.scenarioId,
     blocks: [userBlock, agentBlock, runBlock],
+    draft: '',
     queuedFollowUps: [],
     stepCursor: 0,
     totalSteps: runbook.steps.length,
     contextUsagePct: 16,
-    sideModules: [...runbook.layout.sideModules],
-    activeSideModule: runbook.layout.activeSideModule,
-    splitRatio: runbook.layout.splitRatio,
-    termDrawerOpen: runbook.layout.termDrawerOpen,
-    layoutPreset: runbook.layout.layoutPreset,
+    environment: workspaceReadOnly ? 'local' : runbook.drawer.environment,
+    inspectorOpen: runbook.drawer.inspectorOpen,
+    inspectorTab: runbook.drawer.inspectorTab,
+    inspectorWidth: runbook.drawer.inspectorWidth,
+    termOpen: runbook.drawer.termOpen,
+    termHeight: runbook.drawer.termHeight,
     diffFiles: [],
     activeDiffPath: null,
     preview: null,
@@ -538,44 +642,139 @@ const tickSession = (
   };
 };
 
-const layoutForPreset = (
-  preset: DemoLayoutPresetId,
-): {
-  sideModules: DemoSideModuleId[];
-  activeSideModule: DemoSideModuleId | null;
-  splitRatio: number;
-  termDrawerOpen: boolean;
-} => {
-  if (preset === 'review') {
-    return {
-      sideModules: ['changes', 'log'],
-      activeSideModule: 'changes',
-      splitRatio: 56,
-      termDrawerOpen: false,
-    };
-  }
-  if (preset === 'deliver') {
-    return {
-      sideModules: ['preview', 'deliver'],
-      activeSideModule: 'deliver',
-      splitRatio: 54,
-      termDrawerOpen: false,
-    };
-  }
-  if (preset === 'console') {
-    return {
-      sideModules: ['context', 'caps', 'changes'],
-      activeSideModule: 'context',
-      splitRatio: 56,
-      termDrawerOpen: true,
-    };
-  }
+const tickSessionVerify = (session: DemoSession): DemoSession => {
+  if (session.checks.length === 0) return session;
+  let advanced = false;
+  const checks = session.checks.map((check) => {
+    if (!advanced && check.kind === 'auto' && check.status === 'running') {
+      advanced = true;
+      return { ...check, status: 'pass' as const };
+    }
+    return check;
+  });
+  const allPass = checks.every((check) => check.status === 'pass');
   return {
-    sideModules: [],
-    activeSideModule: null,
-    splitRatio: 50,
-    termDrawerOpen: false,
+    ...session,
+    checks,
+    phase:
+      session.phase === 'delivered'
+        ? session.phase
+        : allPass
+          ? 'verified'
+          : 'verifying',
+    lastActivityLabel: allPass ? '验收通过' : '自动验收中',
   };
+};
+
+const handleSlashCommand = (
+  state: DemoState,
+  session: DemoSession,
+  command: string,
+): DemoState => {
+  const sessionId = session.id;
+  const clearDraft = (next: DemoState): DemoState =>
+    updateSession(next, sessionId, (current) => ({ ...current, draft: '' }));
+
+  switch (command) {
+    case '/改动':
+      return clearDraft(
+        exhibitionDemoReducer(state, {
+          type: 'OPEN_INSPECTOR',
+          tab: 'changes',
+          sessionId,
+        }),
+      );
+    case '/预览':
+    case '/产物':
+      return clearDraft(
+        exhibitionDemoReducer(state, {
+          type: 'OPEN_INSPECTOR',
+          tab: 'preview',
+          sessionId,
+        }),
+      );
+    case '/验收':
+      return clearDraft(
+        exhibitionDemoReducer(state, {
+          type: 'OPEN_INSPECTOR',
+          tab: 'deliver',
+          sessionId,
+        }),
+      );
+    case '/日志':
+      return clearDraft(
+        exhibitionDemoReducer(state, {
+          type: 'OPEN_INSPECTOR',
+          tab: 'log',
+          sessionId,
+        }),
+      );
+    case '/上下文':
+      return clearDraft(
+        exhibitionDemoReducer(state, {
+          type: 'OPEN_INSPECTOR',
+          tab: 'context',
+          sessionId,
+        }),
+      );
+    case '/能力':
+      return clearDraft(
+        exhibitionDemoReducer(state, {
+          type: 'OPEN_INSPECTOR',
+          tab: 'caps',
+          sessionId,
+        }),
+      );
+    case '/终端':
+      return updateSession(state, sessionId, (current) => ({
+        ...current,
+        termOpen: true,
+        draft: '',
+      }));
+    case '/只读':
+      return clearDraft(
+        exhibitionDemoReducer(state, {
+          type: 'SET_PERMISSION_MODE',
+          mode: 'read',
+          sessionId,
+        }),
+      );
+    case '/写入前询问':
+      return clearDraft(
+        exhibitionDemoReducer(state, {
+          type: 'SET_PERMISSION_MODE',
+          mode: 'ask',
+          sessionId,
+        }),
+      );
+    case '/自动':
+      return clearDraft(
+        exhibitionDemoReducer(state, {
+          type: 'SET_PERMISSION_MODE',
+          mode: 'auto',
+          sessionId,
+        }),
+      );
+    case '/分叉': {
+      const lastUserIndex = session.blocks.findLastIndex(
+        (block) => block.kind === 'user',
+      );
+      const messageIndex = lastUserIndex >= 0 ? lastUserIndex : 0;
+      return clearDraft(
+        exhibitionDemoReducer(state, {
+          type: 'FORK_FROM_MESSAGE',
+          sessionId,
+          messageIndex,
+        }),
+      );
+    }
+    default:
+      return appendToast(
+        state,
+        `未识别的命令：${command}。可用命令：${SUPPORTED_SLASH_COMMANDS.join('、')}`,
+        'warn',
+      );
+  }
 };
 
 export function exhibitionDemoReducer(
@@ -583,80 +782,253 @@ export function exhibitionDemoReducer(
   action: DemoAction,
 ): DemoState {
   switch (action.type) {
-    case 'SET_ACTIVE_VIEW': {
-      return { ...state, activeView: action.view };
+    case 'TOGGLE_SIDEBAR': {
+      return { ...state, sidebarCollapsed: !state.sidebarCollapsed };
     }
-    case 'OPEN_SESSION': {
-      const session = sessionFor(state, action.sessionId);
-      if (!session) return state;
-      const openSessionIds = state.openSessionIds.includes(action.sessionId)
-        ? state.openSessionIds
-        : [...state.openSessionIds, action.sessionId];
-      return {
-        ...state,
-        openSessionIds,
-        closedSessionIds: state.closedSessionIds.filter(
-          (id) => id !== action.sessionId,
-        ),
-        activeView: action.sessionId,
-        selectedWorkspaceId: session.workspaceId,
-      };
-    }
-    case 'CLOSE_SESSION_TAB': {
-      if (!state.openSessionIds.includes(action.sessionId)) return state;
-      const openSessionIds = state.openSessionIds.filter(
-        (id) => id !== action.sessionId,
+    case 'TOGGLE_WORKSPACE_COLLAPSE': {
+      if (workspaceFor(state, action.workspaceId) === undefined) return state;
+      const collapsed = state.collapsedWorkspaceIds.includes(
+        action.workspaceId,
       );
-      const closedSessionIds = [...state.closedSessionIds, action.sessionId];
-      const activeView =
-        state.activeView === action.sessionId
-          ? (openSessionIds[openSessionIds.length - 1] ?? 'library')
-          : state.activeView;
-      return { ...state, openSessionIds, closedSessionIds, activeView };
+      const collapsedWorkspaceIds = collapsed
+        ? state.collapsedWorkspaceIds.filter((id) => id !== action.workspaceId)
+        : [...state.collapsedWorkspaceIds, action.workspaceId];
+      return { ...state, collapsedWorkspaceIds };
     }
-    case 'REOPEN_LAST_CLOSED': {
-      const sessionId =
-        state.closedSessionIds[state.closedSessionIds.length - 1];
-      if (!sessionId) return state;
-      const session = sessionFor(state, sessionId);
-      if (!session) {
-        return {
-          ...state,
-          closedSessionIds: state.closedSessionIds.slice(0, -1),
-        };
+    case 'OPEN_VIEW': {
+      return openViewInPane(state, action.view, action.paneId);
+    }
+    case 'OPEN_IN_SPLIT': {
+      if (!isValidViewTarget(state, action.view)) return state;
+      const pageTracking = recordOpenPage(state, action.view);
+      const baseState: DemoState = { ...state, ...pageTracking };
+      if (state.panes.length >= 2) {
+        const existing = state.panes.find((pane) => pane.view === action.view);
+        if (existing) {
+          return syncPaneSelection(baseState, state.panes, existing.id);
+        }
+        const updatedPanes: DemoPane[] = [
+          state.panes[0] ?? { id: 'pane-primary', view: 'library' },
+          { id: 'pane-secondary', view: action.view },
+        ];
+        return syncPaneSelection(baseState, updatedPanes, 'pane-secondary');
       }
+      const primary = state.panes[0] ?? {
+        id: 'pane-primary' as const,
+        view: 'library' as const,
+      };
+      const splitPanes: DemoPane[] = [
+        { id: 'pane-primary', view: primary.view },
+        { id: 'pane-secondary', view: action.view },
+      ];
+      return syncPaneSelection(baseState, splitPanes, 'pane-secondary');
+    }
+    case 'FOCUS_PANE': {
+      const target = state.panes.find((pane) => pane.id === action.paneId);
+      if (!target) return state;
+      return syncPaneSelection(state, state.panes, target.id);
+    }
+    case 'CLOSE_PANE': {
+      if (state.panes.length <= 1) {
+        return syncPaneSelection(
+          state,
+          [{ id: 'pane-primary', view: 'library' }],
+          'pane-primary',
+        );
+      }
+      const targetId = action.paneId ?? state.activePaneId;
+      const remaining = state.panes.filter((pane) => pane.id !== targetId);
+      if (remaining.length === state.panes.length) return state;
+      const survivor = remaining[0];
+      if (!survivor) {
+        return syncPaneSelection(
+          state,
+          [{ id: 'pane-primary', view: 'library' }],
+          'pane-primary',
+        );
+      }
+      return syncPaneSelection(
+        state,
+        [{ id: 'pane-primary', view: survivor.view }],
+        'pane-primary',
+      );
+    }
+    case 'SWAP_PANES': {
+      if (state.panes.length < 2) return state;
+      const first = state.panes[0];
+      const second = state.panes[1];
+      if (!first || !second) return state;
+      const swapped: DemoPane[] = [
+        { id: 'pane-primary', view: second.view },
+        { id: 'pane-secondary', view: first.view },
+      ];
+      const nextActivePaneId: DemoPaneId =
+        state.activePaneId === 'pane-primary'
+          ? 'pane-secondary'
+          : 'pane-primary';
+      return syncPaneSelection(state, swapped, nextActivePaneId);
+    }
+    case 'SET_PANE_SPLIT_RATIO': {
       return {
         ...state,
-        openSessionIds: state.openSessionIds.includes(sessionId)
-          ? state.openSessionIds
-          : [...state.openSessionIds, sessionId],
-        closedSessionIds: state.closedSessionIds.slice(0, -1),
-        activeView: sessionId,
-        selectedWorkspaceId: session.workspaceId,
+        paneSplitRatio: clamp(Math.round(action.ratio), 28, 72),
       };
+    }
+    case 'CLOSE_OPEN_PAGE': {
+      if (!state.openPageIds.includes(action.pageId)) return state;
+      const openPageIds = state.openPageIds.filter(
+        (id) => id !== action.pageId,
+      );
+      const isKnownSession = sessionFor(state, action.pageId) !== undefined;
+      const closedSessionIds = isKnownSession
+        ? [
+            ...state.closedSessionIds.filter((id) => id !== action.pageId),
+            action.pageId,
+          ]
+        : state.closedSessionIds;
+
+      const updatedPanes = state.panes.map((pane) => {
+        if (pane.view !== action.pageId) return pane;
+        const otherViews = new Set(
+          state.panes
+            .filter((candidate) => candidate.id !== pane.id)
+            .map((candidate) => candidate.view),
+        );
+        const fallback =
+          [...openPageIds]
+            .reverse()
+            .find((candidateId) => !otherViews.has(candidateId)) ?? 'library';
+        return { ...pane, view: fallback };
+      });
+      return syncPaneSelection(
+        { ...state, openPageIds, closedSessionIds },
+        updatedPanes,
+        state.activePaneId,
+      );
+    }
+    case 'OPEN_INSPECTOR': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      return updateSession(state, session.id, (current) => ({
+        ...current,
+        inspectorOpen: true,
+        inspectorTab: action.tab ?? current.inspectorTab,
+      }));
+    }
+    case 'CLOSE_INSPECTOR': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      return updateSession(state, session.id, (current) => ({
+        ...current,
+        inspectorOpen: false,
+      }));
+    }
+    case 'TOGGLE_INSPECTOR': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      return updateSession(state, session.id, (current) => {
+        if (action.tab !== undefined) {
+          const shouldClose =
+            current.inspectorOpen && current.inspectorTab === action.tab;
+          return {
+            ...current,
+            inspectorOpen: !shouldClose,
+            inspectorTab: action.tab,
+          };
+        }
+        return {
+          ...current,
+          inspectorOpen: !current.inspectorOpen,
+        };
+      });
+    }
+    case 'SET_INSPECTOR_TAB': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      return updateSession(state, session.id, (current) => ({
+        ...current,
+        inspectorOpen: true,
+        inspectorTab: action.tab,
+      }));
+    }
+    case 'SET_INSPECTOR_WIDTH': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      return updateSession(state, session.id, (current) => ({
+        ...current,
+        inspectorWidth: clamp(Math.round(action.width), 28, 58),
+      }));
+    }
+    case 'TOGGLE_TERMINAL': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      return updateSession(state, session.id, (current) => ({
+        ...current,
+        termOpen: !current.termOpen,
+      }));
+    }
+    case 'SET_TERMINAL_HEIGHT': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      return updateSession(state, session.id, (current) => ({
+        ...current,
+        termHeight: clamp(Math.round(action.height), 160, 360),
+      }));
+    }
+    case 'SET_ENVIRONMENT': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      const workspace = workspaceFor(state, session.workspaceId);
+      if (workspace?.readOnly === true && action.environment !== 'local') {
+        return appendToast(
+          state,
+          '只读工作区固定使用本地环境，不支持切换为独立工作树。',
+          'warn',
+        );
+      }
+      return updateSession(state, session.id, (current) => ({
+        ...current,
+        environment: action.environment,
+        lastActivityLabel:
+          action.environment === 'worktree' ? '环境：独立工作树' : '环境：本地',
+      }));
     }
     case 'CREATE_SESSION': {
       const workspaceId = action.workspaceId ?? state.selectedWorkspaceId;
       const workspace = workspaceFor(state, workspaceId);
       if (!workspace) return state;
-      const counter = state.nextIdCounter;
+      let counter = state.nextIdCounter;
       const id = `sess-${String(counter)}`;
-      const created = createBlankSession(
+      counter += 1;
+      const runbook = action.scenarioId
+        ? getRunbook(action.scenarioId)
+        : undefined;
+      let created = createBlankSession(
         workspace,
-        action.title ?? '新会话',
+        action.title ?? runbook?.title ?? '新会话',
         id,
       );
-      return {
-        ...state,
-        sessions: [...state.sessions, created],
-        openSessionIds: [...state.openSessionIds, id],
-        closedSessionIds: state.closedSessionIds.filter(
-          (closedId) => closedId !== id,
-        ),
-        activeView: id,
-        selectedWorkspaceId: workspaceId,
-        nextIdCounter: counter + 1,
-      };
+      if (action.title !== undefined) {
+        created = { ...created, customTitle: true };
+      }
+      if (runbook) {
+        const started = startScenarioSession(
+          created,
+          runbook,
+          workspace.readOnly,
+          counter,
+        );
+        created = started.session;
+        counter = started.counter;
+      }
+      return openViewInPane(
+        {
+          ...state,
+          sessions: [...state.sessions, created],
+          nextIdCounter: counter,
+        },
+        id,
+      );
     }
     case 'RENAME_SESSION': {
       const title = action.title.trim();
@@ -673,8 +1045,9 @@ export function exhibitionDemoReducer(
       if (
         action.messageIndex < 0 ||
         action.messageIndex >= source.blocks.length
-      )
+      ) {
         return state;
+      }
       const counter = state.nextIdCounter;
       const id = `sess-${String(counter)}`;
       const inherited: DemoBlock[] = source.blocks.slice(
@@ -695,7 +1068,10 @@ export function exhibitionDemoReducer(
         phase: 'stopped',
         scenarioId: undefined,
         blocks: [...inherited],
+        draft: '',
         queuedFollowUps: [],
+        inspectorOpen: false,
+        termOpen: false,
         diffFiles: [],
         activeDiffPath: null,
         preview: null,
@@ -714,16 +1090,14 @@ export function exhibitionDemoReducer(
           },
         ],
       };
-      return {
-        ...state,
-        sessions: [...state.sessions, fork],
-        openSessionIds: [...state.openSessionIds, id],
-        closedSessionIds: state.closedSessionIds.filter(
-          (closedId) => closedId !== id,
-        ),
-        activeView: id,
-        nextIdCounter: counter + 1,
-      };
+      return openViewInPane(
+        {
+          ...state,
+          sessions: [...state.sessions, fork],
+          nextIdCounter: counter + 1,
+        },
+        id,
+      );
     }
     case 'SELECT_WORKSPACE': {
       if (workspaceFor(state, action.workspaceId) === undefined) return state;
@@ -752,7 +1126,11 @@ export function exhibitionDemoReducer(
         toggled?.readOnly === true
           ? state.sessions.map((session) =>
               session.workspaceId === action.workspaceId
-                ? { ...session, permMode: 'read' as const }
+                ? {
+                    ...session,
+                    permMode: 'read' as const,
+                    environment: 'local' as const,
+                  }
                 : session,
             )
           : state.sessions;
@@ -767,91 +1145,34 @@ export function exhibitionDemoReducer(
 
       let working = state;
       let counter = state.nextIdCounter;
-      let session = activeSession(working);
+      const activePane = getActivePane(working);
+      let session =
+        action.sessionId !== undefined
+          ? sessionFor(working, action.sessionId)
+          : activePane
+            ? getPaneSession(working, activePane)
+            : undefined;
+
       if (!session) {
+        if (action.sessionId !== undefined) return state;
         const workspace = workspaceFor(working, working.selectedWorkspaceId);
         if (!workspace) return state;
         const id = `sess-${String(counter)}`;
         const created = createBlankSession(workspace, '新会话', id);
         counter += 1;
-        working = {
-          ...working,
-          sessions: [...working.sessions, created],
-          openSessionIds: [...working.openSessionIds, id],
-          activeView: id,
-          nextIdCounter: counter,
-        };
+        working = openViewInPane(
+          {
+            ...working,
+            sessions: [...working.sessions, created],
+            nextIdCounter: counter,
+          },
+          id,
+        );
         session = created;
       }
 
       if (trimmed.startsWith('/')) {
-        const sessionId = session.id;
-        if (trimmed === '/改动')
-          return exhibitionDemoReducer(working, {
-            type: 'OPEN_MODULE',
-            module: 'changes',
-          });
-        if (trimmed === '/产物')
-          return exhibitionDemoReducer(working, {
-            type: 'OPEN_MODULE',
-            module: 'preview',
-          });
-        if (trimmed === '/验收')
-          return exhibitionDemoReducer(working, {
-            type: 'OPEN_MODULE',
-            module: 'deliver',
-          });
-        if (trimmed === '/日志')
-          return exhibitionDemoReducer(working, {
-            type: 'OPEN_MODULE',
-            module: 'log',
-          });
-        if (trimmed === '/终端')
-          return exhibitionDemoReducer(working, {
-            type: 'OPEN_MODULE',
-            module: 'term',
-          });
-        if (trimmed === '/上下文')
-          return exhibitionDemoReducer(working, {
-            type: 'OPEN_MODULE',
-            module: 'context',
-          });
-        if (trimmed === '/能力')
-          return exhibitionDemoReducer(working, {
-            type: 'OPEN_MODULE',
-            module: 'caps',
-          });
-        if (trimmed === '/只读')
-          return exhibitionDemoReducer(working, {
-            type: 'SET_PERMISSION_MODE',
-            mode: 'read',
-          });
-        if (trimmed === '/写入前询问')
-          return exhibitionDemoReducer(working, {
-            type: 'SET_PERMISSION_MODE',
-            mode: 'ask',
-          });
-        if (trimmed === '/自动')
-          return exhibitionDemoReducer(working, {
-            type: 'SET_PERMISSION_MODE',
-            mode: 'auto',
-          });
-        if (trimmed === '/分叉') {
-          const lastUserIndex = session.blocks.findLastIndex(
-            (block) => block.kind === 'user',
-          );
-          const index = lastUserIndex >= 0 ? lastUserIndex : 0;
-          return exhibitionDemoReducer(working, {
-            type: 'FORK_FROM_MESSAGE',
-            sessionId,
-            messageIndex: index,
-          });
-        }
-        return appendToast(
-          working,
-          `未识别的命令：${trimmed}。可用命令：${SUPPORTED_SLASH_COMMANDS.join('、')}`,
-          'warn',
-        );
+        return handleSlashCommand(working, session, trimmed);
       }
 
       if (session.phase === 'running') {
@@ -877,6 +1198,7 @@ export function exhibitionDemoReducer(
           session.id,
           (current) => ({
             ...current,
+            draft: '',
             queuedFollowUps: [...current.queuedFollowUps, trimmed],
             blocks: [...current.blocks, userBlock, notice],
           }),
@@ -926,6 +1248,7 @@ export function exhibitionDemoReducer(
             ...current,
             phase: current.phase === 'empty' ? 'applied' : current.phase,
             scenarioId: undefined,
+            draft: '',
             blocks: [...current.blocks, userBlock, reply, notice],
             needsYouReason: null,
             lastActivityLabel: '只读请求已拦截',
@@ -965,7 +1288,7 @@ export function exhibitionDemoReducer(
         runId: `run-${String(counter)}`,
         title: GENERIC_RUNBOOK.title,
         steps: createBlankRunSteps(GENERIC_RUNBOOK),
-        collapsed: false,
+        collapsed: true,
       };
       counter += 1;
       return updateSession(
@@ -975,6 +1298,7 @@ export function exhibitionDemoReducer(
           ...current,
           phase: 'running',
           scenarioId: undefined,
+          draft: '',
           blocks: [...current.blocks, userBlock, agentBlock, runBlock],
           queuedFollowUps: [],
           stepCursor: 0,
@@ -992,6 +1316,14 @@ export function exhibitionDemoReducer(
           ],
         }),
       );
+    }
+    case 'UPDATE_DRAFT': {
+      const session = resolveTargetSession(state, action.sessionId);
+      if (!session) return state;
+      return updateSession(state, session.id, (current) => ({
+        ...current,
+        draft: action.draft,
+      }));
     }
     case 'PLAY_SCENARIO': {
       const definition = SCENARIO_DEFINITIONS.find(
@@ -1012,6 +1344,7 @@ export function exhibitionDemoReducer(
         const result = startScenarioSession(
           existing,
           definition.runbook,
+          workspace.readOnly,
           counter,
         );
         counter = result.counter;
@@ -1027,28 +1360,32 @@ export function exhibitionDemoReducer(
           definition.runbook.title,
           id,
         );
-        const result = startScenarioSession(blank, definition.runbook, counter);
+        const result = startScenarioSession(
+          blank,
+          definition.runbook,
+          workspace.readOnly,
+          counter,
+        );
         counter = result.counter;
         started = result.session;
         sessions = [...state.sessions, started];
       }
-      const openSessionIds = state.openSessionIds.includes(started.id)
-        ? state.openSessionIds
-        : [...state.openSessionIds, started.id];
-      return {
-        ...state,
-        sessions,
-        openSessionIds,
-        closedSessionIds: state.closedSessionIds.filter(
-          (id) => id !== started.id,
-        ),
-        activeView: started.id,
-        selectedWorkspaceId: definition.workspaceId,
-        nextIdCounter: counter,
-      };
+      return openViewInPane(
+        {
+          ...state,
+          sessions,
+          nextIdCounter: counter,
+        },
+        started.id,
+        action.paneId,
+      );
     }
     case 'TICK_STREAM': {
-      const activeId = activeSessionId(state);
+      const visibleSessionIds = new Set(
+        state.panes
+          .filter((pane) => isSessionView(state, pane.view))
+          .map((pane) => pane.view),
+      );
       let counter = state.nextIdCounter;
       let toasts = state.toasts;
       const sessions = state.sessions.map((session) => {
@@ -1057,7 +1394,7 @@ export function exhibitionDemoReducer(
         counter = result.counter;
         const next = result.session;
         if (
-          next.id !== activeId &&
+          !visibleSessionIds.has(next.id) &&
           session.needsYouReason === null &&
           next.needsYouReason !== null
         ) {
@@ -1078,21 +1415,42 @@ export function exhibitionDemoReducer(
       return { ...state, sessions, toasts, nextIdCounter: counter };
     }
     case 'DECIDE_PERMISSION': {
-      const session = activeSession(state);
+      const fallbackSession = state.sessions.find((candidate) =>
+        candidate.blocks.some(
+          (block) =>
+            block.kind === 'permission' &&
+            block.permissionId === action.permissionId,
+        ),
+      );
+      const session =
+        resolveTargetSession(state, action.sessionId) ?? fallbackSession;
       if (!session) return state;
-      const target = session.blocks.find(
-        (block): block is DemoPermissionBlock =>
+      const target =
+        session.blocks.find(
+          (block): block is DemoPermissionBlock =>
+            block.kind === 'permission' &&
+            block.permissionId === action.permissionId,
+        ) ??
+        fallbackSession?.blocks.find(
+          (block): block is DemoPermissionBlock =>
+            block.kind === 'permission' &&
+            block.permissionId === action.permissionId,
+        );
+      const ownerSession = session.blocks.some(
+        (block) =>
           block.kind === 'permission' &&
           block.permissionId === action.permissionId,
-      );
-      if (!target) return state;
+      )
+        ? session
+        : fallbackSession;
+      if (!target || !ownerSession) return state;
       let counter = state.nextIdCounter;
       let status: DemoPermissionBlock['status'] = target.status;
       let decidedLabel = target.decidedLabel;
-      let phase = session.phase;
-      let needsYouReason = session.needsYouReason;
-      let lastActivityLabel = session.lastActivityLabel;
-      let grants = session.grants;
+      let phase = ownerSession.phase;
+      let needsYouReason = ownerSession.needsYouReason;
+      let lastActivityLabel = ownerSession.lastActivityLabel;
+      let grants = ownerSession.grants;
       if (action.decision === 'once' || action.decision === 'session') {
         status =
           action.decision === 'once' ? 'approved-once' : 'approved-session';
@@ -1106,7 +1464,7 @@ export function exhibitionDemoReducer(
           createdAt: timestampFor(counter),
         };
         counter += 1;
-        grants = [...session.grants, grant];
+        grants = [...ownerSession.grants, grant];
         phase = 'running';
         needsYouReason = null;
         lastActivityLabel = '运行中';
@@ -1125,7 +1483,7 @@ export function exhibitionDemoReducer(
       }
       return updateSession(
         { ...state, nextIdCounter: counter },
-        session.id,
+        ownerSession.id,
         (current) => ({
           ...current,
           phase,
@@ -1152,7 +1510,7 @@ export function exhibitionDemoReducer(
       );
     }
     case 'STOP_RUN': {
-      const session = activeSession(state);
+      const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       if (
         session.phase !== 'running' &&
@@ -1207,19 +1565,15 @@ export function exhibitionDemoReducer(
       );
     }
     case 'SET_PERMISSION_MODE': {
-      const session = activeSession(state);
+      const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       const workspace = workspaceFor(state, session.workspaceId);
       if (workspace?.readOnly === true && action.mode !== 'read') {
-        const built = buildToast(
+        return appendToast(
           state,
           '只读工作区只能保持只读权限；写入请求会被安全拦截。',
           'warn',
         );
-        return {
-          ...built.state,
-          toasts: [...built.state.toasts, built.toast],
-        };
       }
       return updateSession(state, session.id, (current) => ({
         ...current,
@@ -1228,7 +1582,7 @@ export function exhibitionDemoReducer(
       }));
     }
     case 'SET_MODEL': {
-      const session = activeSession(state);
+      const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       if (session.model === action.model) return state;
       const counter = state.nextIdCounter;
@@ -1251,139 +1605,8 @@ export function exhibitionDemoReducer(
         }),
       );
     }
-    case 'TOGGLE_MODULE': {
-      const session = activeSession(state);
-      if (!session) return state;
-      const module = action.module;
-      if (module === 'chat') return state;
-      if (module === 'term') {
-        return updateSession(state, session.id, (current) => ({
-          ...current,
-          termDrawerOpen: !current.termDrawerOpen,
-        }));
-      }
-      const hasModule = session.sideModules.includes(module);
-      return updateSession(state, session.id, (current) =>
-        hasModule
-          ? closeSideModule(current, module)
-          : {
-              ...current,
-              sideModules: [...current.sideModules, module],
-              activeSideModule: current.activeSideModule ?? module,
-            },
-      );
-    }
-    case 'OPEN_MODULE': {
-      const session = activeSession(state);
-      if (!session) return state;
-      const module = action.module;
-      if (module === 'term') {
-        return updateSession(state, session.id, (current) => ({
-          ...current,
-          termDrawerOpen: true,
-        }));
-      }
-      if (module === 'chat') return state;
-      return updateSession(state, session.id, (current) => ({
-        ...current,
-        sideModules: current.sideModules.includes(module)
-          ? current.sideModules
-          : [...current.sideModules, module],
-        activeSideModule: module,
-      }));
-    }
-    case 'CLOSE_MODULE': {
-      const session = activeSession(state);
-      if (!session) return state;
-      const module = action.module;
-      if (module === 'term') {
-        return updateSession(state, session.id, (current) => ({
-          ...current,
-          termDrawerOpen: false,
-        }));
-      }
-      return updateSession(state, session.id, (current) =>
-        closeSideModule(current, module),
-      );
-    }
-    case 'SET_ACTIVE_SIDE_MODULE': {
-      const session = activeSession(state);
-      if (!session) return state;
-      const module = action.module;
-      if (module === null) {
-        return updateSession(state, session.id, (current) => ({
-          ...current,
-          activeSideModule: null,
-        }));
-      }
-      return updateSession(state, session.id, (current) => ({
-        ...current,
-        sideModules: current.sideModules.includes(module)
-          ? current.sideModules
-          : [...current.sideModules, module],
-        activeSideModule: module,
-      }));
-    }
-    case 'APPLY_LAYOUT_PRESET': {
-      const session = activeSession(state);
-      if (!session) return state;
-      const preset = layoutForPreset(action.preset);
-      return updateSession(state, session.id, (current) => ({
-        ...current,
-        sideModules: [...preset.sideModules],
-        activeSideModule: preset.activeSideModule,
-        splitRatio: preset.splitRatio,
-        termDrawerOpen: preset.termDrawerOpen,
-        layoutPreset: action.preset,
-      }));
-    }
-    case 'SAVE_CUSTOM_LAYOUT': {
-      const session = activeSession(state);
-      if (!session) return state;
-      return updateSession(state, session.id, (current) => ({
-        ...current,
-        savedLayout: {
-          sideModules: [...current.sideModules],
-          activeSideModule: current.activeSideModule,
-          splitRatio: current.splitRatio,
-          termDrawerOpen: current.termDrawerOpen,
-          layoutPreset: current.layoutPreset,
-        },
-      }));
-    }
-    case 'RESTORE_CUSTOM_LAYOUT': {
-      const session = activeSession(state);
-      if (!session) return state;
-      const saved = session.savedLayout;
-      if (!saved) return state;
-      return updateSession(state, session.id, (current) => ({
-        ...current,
-        sideModules: [...saved.sideModules],
-        activeSideModule: saved.activeSideModule,
-        splitRatio: saved.splitRatio,
-        termDrawerOpen: saved.termDrawerOpen,
-        layoutPreset: saved.layoutPreset,
-      }));
-    }
-    case 'SET_SPLIT_RATIO': {
-      const session = activeSession(state);
-      if (!session) return state;
-      return updateSession(state, session.id, (current) => ({
-        ...current,
-        splitRatio: clamp(Math.round(action.ratio), 22, 78),
-        layoutPreset: 'custom',
-      }));
-    }
-    case 'TOGGLE_TERM_DRAWER': {
-      const session = activeSession(state);
-      if (!session) return state;
-      return updateSession(state, session.id, (current) => ({
-        ...current,
-        termDrawerOpen: !current.termDrawerOpen,
-      }));
-    }
     case 'TOGGLE_CONTEXT_ITEM': {
-      const session = activeSession(state);
+      const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       return updateSession(state, session.id, (current) => ({
         ...current,
@@ -1396,7 +1619,7 @@ export function exhibitionDemoReducer(
       }));
     }
     case 'REVOKE_GRANT': {
-      const session = activeSession(state);
+      const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       return updateSession(state, session.id, (current) => ({
         ...current,
@@ -1404,7 +1627,7 @@ export function exhibitionDemoReducer(
       }));
     }
     case 'RUN_TERMINAL_COMMAND': {
-      const session = activeSession(state);
+      const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       const command = action.command.trim();
       if (!command) return state;
@@ -1412,7 +1635,7 @@ export function exhibitionDemoReducer(
         return updateSession(state, session.id, (current) => ({
           ...current,
           terminalHistory: [],
-          termDrawerOpen: true,
+          termOpen: true,
         }));
       }
       const counter = state.nextIdCounter;
@@ -1429,13 +1652,13 @@ export function exhibitionDemoReducer(
         session.id,
         (current) => ({
           ...current,
-          termDrawerOpen: true,
+          termOpen: true,
           terminalHistory: [...current.terminalHistory, entry],
         }),
       );
     }
     case 'START_AUTO_VERIFY': {
-      const session = activeSession(state);
+      const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       if (session.checks.length === 0) return state;
       return updateSession(state, session.id, (current) => ({
@@ -1450,37 +1673,32 @@ export function exhibitionDemoReducer(
       }));
     }
     case 'TICK_VERIFY': {
-      const session = activeSession(state);
-      if (!session) return state;
-      if (session.checks.length === 0) return state;
-      let advanced = false;
-      const checks = session.checks.map((check) => {
-        if (!advanced && check.kind === 'auto' && check.status === 'running') {
-          advanced = true;
-          return { ...check, status: 'pass' as const };
-        }
-        return check;
-      });
-      const allPass = checks.every((check) => check.status === 'pass');
-      return updateSession(state, session.id, (current) => ({
-        ...current,
-        checks,
-        phase:
-          current.phase === 'delivered'
-            ? current.phase
-            : allPass
-              ? 'verified'
-              : 'verifying',
-        lastActivityLabel: allPass ? '验收通过' : '自动验收中',
-        manualConfirmed: current.manualConfirmed,
-      }));
+      if (action.sessionId !== undefined) {
+        const target = sessionFor(state, action.sessionId);
+        if (!target) return state;
+        return updateSession(state, target.id, tickSessionVerify);
+      }
+      if (state.sessions.some((session) => session.phase === 'verifying')) {
+        return {
+          ...state,
+          sessions: state.sessions.map((session) =>
+            session.phase === 'verifying'
+              ? tickSessionVerify(session)
+              : session,
+          ),
+        };
+      }
+      const fallback = getActiveSession(state);
+      if (!fallback || fallback.checks.length === 0) return state;
+      return updateSession(state, fallback.id, tickSessionVerify);
     }
     case 'TOGGLE_MANUAL_CHECK': {
-      const session = activeSession(state);
+      const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       const checks = session.checks.map((check) => {
-        if (check.id !== action.checkId || check.kind !== 'manual')
+        if (check.id !== action.checkId || check.kind !== 'manual') {
           return check;
+        }
         return {
           ...check,
           status:
@@ -1506,7 +1724,7 @@ export function exhibitionDemoReducer(
       }));
     }
     case 'CONFIRM_DELIVER': {
-      const session = activeSession(state);
+      const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       const allPass =
         session.checks.length > 0 &&
@@ -1552,7 +1770,7 @@ export function exhibitionDemoReducer(
       );
     }
     case 'TOGGLE_RUN_CARD': {
-      const session = activeSession(state);
+      const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       return updateSession(state, session.id, (current) => ({
         ...current,
@@ -1563,7 +1781,7 @@ export function exhibitionDemoReducer(
       }));
     }
     case 'SET_ACTIVE_DIFF_FILE': {
-      const session = activeSession(state);
+      const session = resolveTargetSession(state, action.sessionId);
       if (!session) return state;
       if (action.path !== null) {
         const exists = session.diffFiles.some(
@@ -1577,62 +1795,29 @@ export function exhibitionDemoReducer(
       }));
     }
     case 'SNOOZE_INBOX_ITEM': {
-      const sessionId = action.sessionId ?? activeSessionId(state);
-      if (!sessionId) return state;
+      const sessionId = action.sessionId ?? getActiveSessionId(state);
+      if (!sessionId || sessionFor(state, sessionId) === undefined)
+        return state;
       const counter = state.nextIdCounter;
       return updateSession(
         { ...state, nextIdCounter: counter + 1 },
         sessionId,
         (current) => ({
           ...current,
-          snoozedUntil: clockFor(counter) + 60 * 60 * 1000,
+          snoozedUntil: clockFor(counter) + SNOOZE_DURATION_MS,
           lastActivityLabel: '稍后提醒',
         }),
       );
     }
     case 'UN_SNOOZE_INBOX_ITEM': {
-      const sessionId = action.sessionId ?? activeSessionId(state);
-      if (!sessionId) return state;
+      const sessionId = action.sessionId ?? getActiveSessionId(state);
+      if (!sessionId || sessionFor(state, sessionId) === undefined)
+        return state;
       return updateSession(state, sessionId, (current) => ({
         ...current,
         snoozedUntil: null,
         lastActivityLabel: '已取消提醒',
       }));
-    }
-    case 'TOGGLE_PET_VISIBLE': {
-      return { ...state, pet: { ...state.pet, visible: !state.pet.visible } };
-    }
-    case 'TOGGLE_PET_TUCKED': {
-      return { ...state, pet: { ...state.pet, tucked: !state.pet.tucked } };
-    }
-    case 'CLICK_PET_BUBBLE': {
-      const nextIndex = (state.pet.bubbleIndex + 1) % PET_BUBBLE_LINES.length;
-      const line = PET_BUBBLE_LINES[nextIndex] ?? null;
-      return {
-        ...state,
-        pet: {
-          ...state.pet,
-          bubbleIndex: nextIndex,
-          bubbleText: line,
-          pose: 'listening',
-        },
-      };
-    }
-    case 'DISMISS_PET_BUBBLE': {
-      return {
-        ...state,
-        pet: { ...state.pet, bubbleText: null, pose: 'quiet' },
-      };
-    }
-    case 'SET_PET_POSITION': {
-      return {
-        ...state,
-        pet: {
-          ...state.pet,
-          xOffset: clamp(action.xOffset, -800, 800),
-          yOffset: clamp(action.yOffset, -800, 800),
-        },
-      };
     }
     case 'SET_DEMO_SPEED': {
       return { ...state, demoSpeed: action.speed };

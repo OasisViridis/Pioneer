@@ -1,8 +1,10 @@
 import type {
   DemoCheckItem,
+  DemoContextItem,
   DemoDiffFile,
-  DemoLayoutPresetId,
-  DemoSideModuleId,
+  DemoEnvironment,
+  DemoGrant,
+  DemoInspectorTab,
   DemoLogEntry,
   DemoModelId,
   DemoPermissionMode,
@@ -13,8 +15,6 @@ import type {
   DemoState,
   DemoTerminalEntry,
   DemoWorkspace,
-  DemoContextItem,
-  DemoGrant,
 } from './types';
 
 export interface DemoRunbookStep {
@@ -59,12 +59,13 @@ export interface DemoRunbookNotice {
   text: string;
 }
 
-export interface DemoLayoutPreset {
-  sideModules: DemoSideModuleId[];
-  activeSideModule: DemoSideModuleId | null;
-  splitRatio: number;
-  termDrawerOpen: boolean;
-  layoutPreset: DemoLayoutPresetId | 'custom';
+export interface DemoRunbookDrawer {
+  environment: DemoEnvironment;
+  inspectorOpen: boolean;
+  inspectorTab: DemoInspectorTab;
+  inspectorWidth: number;
+  termOpen: boolean;
+  termHeight: number;
 }
 
 export interface DemoRunbook {
@@ -82,7 +83,7 @@ export interface DemoRunbook {
   checks: DemoCheckTemplate[];
   logs: DemoRunbookLog[];
   notices: DemoRunbookNotice[];
-  layout: DemoLayoutPreset;
+  drawer: DemoRunbookDrawer;
 }
 
 const scenarioIdFor = (runbook: DemoRunbook): DemoScenarioId | undefined =>
@@ -190,7 +191,7 @@ export const createWorkspaces = (): DemoWorkspace[] => [
     readOnly: false,
     starterPrompts: [
       '修复权限卡焦点与键盘快捷响应',
-      '梳理会话标签的键盘可达性',
+      '梳理侧栏线程与分屏快捷键的键盘可达性',
     ],
   },
   {
@@ -239,12 +240,13 @@ export const PERM_CODE_EDIT_RUNBOOK: DemoRunbook = {
     '权限卡弹出后键盘焦点会跑丢，Y / S 快捷键偶尔没反应。请定位原因并修复，补上回归测试。',
   model: 'Claude Opus 5.5',
   permMode: 'ask',
-  layout: {
-    sideModules: ['changes', 'log'],
-    activeSideModule: 'changes',
-    splitRatio: 56,
-    termDrawerOpen: false,
-    layoutPreset: 'review',
+  drawer: {
+    environment: 'worktree',
+    inspectorOpen: false,
+    inspectorTab: 'changes',
+    inspectorWidth: 42,
+    termOpen: false,
+    termHeight: 220,
   },
   steps: [
     {
@@ -469,12 +471,13 @@ export const METRICS_REPORT_RUNBOOK: DemoRunbook = {
     '读取本地 M5-A 实验数据，整理 pioneer-readonly-tools 与 fixed-prefix-no-tools 的对比指标，生成可交付的中文报告。',
   model: 'DeepSeek V4.1',
   permMode: 'ask',
-  layout: {
-    sideModules: ['preview', 'deliver'],
-    activeSideModule: 'deliver',
-    splitRatio: 54,
-    termDrawerOpen: false,
-    layoutPreset: 'deliver',
+  drawer: {
+    environment: 'local',
+    inspectorOpen: true,
+    inspectorTab: 'preview',
+    inspectorWidth: 42,
+    termOpen: false,
+    termHeight: 220,
   },
   steps: [
     {
@@ -673,12 +676,13 @@ export const READONLY_AUDIT_RUNBOOK: DemoRunbook = {
     '在只读归档工作区做一次安全巡检，核查路径防逃逸、符号链接与授权边界；不要写入任何文件。',
   model: 'Qwen3-Coder 32B',
   permMode: 'read',
-  layout: {
-    sideModules: ['context', 'log'],
-    activeSideModule: 'context',
-    splitRatio: 56,
-    termDrawerOpen: true,
-    layoutPreset: 'custom',
+  drawer: {
+    environment: 'local',
+    inspectorOpen: false,
+    inspectorTab: 'log',
+    inspectorWidth: 42,
+    termOpen: true,
+    termHeight: 220,
   },
   steps: [
     {
@@ -774,12 +778,13 @@ export const GENERIC_RUNBOOK: DemoRunbook = {
   prompt: '',
   model: 'Claude Sonnet 5.5',
   permMode: 'ask',
-  layout: {
-    sideModules: ['context', 'log'],
-    activeSideModule: 'context',
-    splitRatio: 56,
-    termDrawerOpen: false,
-    layoutPreset: 'custom',
+  drawer: {
+    environment: 'local',
+    inspectorOpen: false,
+    inspectorTab: 'context',
+    inspectorWidth: 42,
+    termOpen: false,
+    termHeight: 220,
   },
   steps: [
     {
@@ -926,17 +931,6 @@ export const SCENARIO_DEFINITIONS: DemoScenarioDefinition[] = [
   },
 ];
 
-export const PET_BUBBLE_LINES: string[] = [
-  '今天也一起把想法落到屏幕上吧。',
-  '窗外的光刚好，适合慢慢做点东西。',
-  '需要我帮你翻翻资料吗？我就在这儿。',
-  '打字累了就抬头看看，休息一下。',
-  '这一页的信息量刚刚好，不急。',
-  '有拿不准的地方，随时问我。',
-  '把复杂的事拆小一点，会轻松很多。',
-  '展厅里人来人往，我们先把手头这步走稳。',
-];
-
 export const ALLOWED_TERMINAL_COMMANDS: string[] = [
   'pnpm check',
   'pnpm exhibition:verify',
@@ -948,6 +942,7 @@ export const ALLOWED_TERMINAL_COMMANDS: string[] = [
 
 export const SUPPORTED_SLASH_COMMANDS: string[] = [
   '/改动',
+  '/预览',
   '/产物',
   '/验收',
   '/日志',
@@ -1024,7 +1019,7 @@ const createRunBlock = (
   runId: `${runbook.scenarioId}-run`,
   title,
   steps,
-  collapsed: false,
+  collapsed: true,
 });
 
 const createLogs = (runbook: DemoRunbook): DemoLogEntry[] =>
@@ -1090,12 +1085,12 @@ const createPermSeedSession = (): DemoSession => {
     stepCursor: permission.atStep,
     totalSteps: runbook.steps.length,
     contextUsagePct: 34,
-    sideModules: [...runbook.layout.sideModules],
-    activeSideModule: runbook.layout.activeSideModule,
-    splitRatio: runbook.layout.splitRatio,
-    termDrawerOpen: runbook.layout.termDrawerOpen,
-    layoutPreset: runbook.layout.layoutPreset,
-    savedLayout: null,
+    environment: runbook.drawer.environment,
+    inspectorOpen: runbook.drawer.inspectorOpen,
+    inspectorTab: runbook.drawer.inspectorTab,
+    inspectorWidth: runbook.drawer.inspectorWidth,
+    termOpen: runbook.drawer.termOpen,
+    termHeight: runbook.drawer.termHeight,
     contextItems: seedContextItems(),
     grants: [],
     diffFiles: [],
@@ -1161,12 +1156,12 @@ const createMetricsSeedSession = (): DemoSession => {
     stepCursor: runbook.steps.length,
     totalSteps: runbook.steps.length,
     contextUsagePct: 61,
-    sideModules: [...runbook.layout.sideModules],
-    activeSideModule: runbook.layout.activeSideModule,
-    splitRatio: runbook.layout.splitRatio,
-    termDrawerOpen: runbook.layout.termDrawerOpen,
-    layoutPreset: runbook.layout.layoutPreset,
-    savedLayout: null,
+    environment: runbook.drawer.environment,
+    inspectorOpen: runbook.drawer.inspectorOpen,
+    inspectorTab: runbook.drawer.inspectorTab,
+    inspectorWidth: runbook.drawer.inspectorWidth,
+    termOpen: runbook.drawer.termOpen,
+    termHeight: runbook.drawer.termHeight,
     contextItems: seedContextItems(),
     grants: [grant],
     diffFiles: cloneDiffFiles(runbook.diffs),
@@ -1255,12 +1250,12 @@ const createReadonlySeedSession = (): DemoSession => {
     stepCursor: runbook.steps.length,
     totalSteps: runbook.steps.length,
     contextUsagePct: 42,
-    sideModules: [...runbook.layout.sideModules],
-    activeSideModule: runbook.layout.activeSideModule,
-    splitRatio: runbook.layout.splitRatio,
-    termDrawerOpen: runbook.layout.termDrawerOpen,
-    layoutPreset: runbook.layout.layoutPreset,
-    savedLayout: null,
+    environment: runbook.drawer.environment,
+    inspectorOpen: runbook.drawer.inspectorOpen,
+    inspectorTab: runbook.drawer.inspectorTab,
+    inspectorWidth: runbook.drawer.inspectorWidth,
+    termOpen: runbook.drawer.termOpen,
+    termHeight: runbook.drawer.termHeight,
     contextItems: seedContextItems(),
     grants: [],
     diffFiles: [],
@@ -1286,21 +1281,17 @@ export const createInitialDemoState = (): DemoState => ({
     createMetricsSeedSession(),
     createReadonlySeedSession(),
   ],
-  openSessionIds: ['sess-perm-fix', 'sess-metrics', 'sess-readonly'],
   closedSessionIds: [],
+  sidebarCollapsed: false,
+  collapsedWorkspaceIds: [],
+  panes: [{ id: 'pane-primary', view: 'library' }],
+  activePaneId: 'pane-primary',
+  paneSplitRatio: 50,
+  openPageIds: [],
   activeView: 'library',
   demoSpeed: 'normal',
   motion: 'system',
   sendShortcut: 'ctrl-enter',
-  pet: {
-    visible: true,
-    tucked: false,
-    xOffset: 0,
-    yOffset: 0,
-    bubbleText: null,
-    bubbleIndex: 0,
-    pose: 'quiet',
-  },
   toasts: [],
   nextIdCounter: 100,
 });

@@ -1,16 +1,17 @@
-export type DemoModuleId =
-  | 'chat'
-  | 'context'
-  | 'changes'
-  | 'preview'
-  | 'deliver'
-  | 'log'
-  | 'caps'
-  | 'term';
+export type DemoPaneId = 'pane-primary' | 'pane-secondary';
 
-export type DemoSideModuleId = Exclude<DemoModuleId, 'chat'>;
+export type DemoViewTarget =
+  'library' | 'settings' | (string & Record<never, never>);
 
-export type DemoLayoutPresetId = 'focus' | 'review' | 'deliver' | 'console';
+export interface DemoPane {
+  id: DemoPaneId;
+  view: DemoViewTarget;
+}
+
+export type DemoInspectorTab =
+  'changes' | 'preview' | 'deliver' | 'context' | 'log' | 'caps';
+
+export type DemoEnvironment = 'local' | 'worktree';
 
 export type DemoWorkspaceKind = 'code' | 'doc' | 'map' | 'image';
 
@@ -215,14 +216,6 @@ export type DemoBlock =
   | DemoPermissionBlock
   | DemoRunBlock;
 
-export interface DemoLayoutSnapshot {
-  sideModules: DemoSideModuleId[];
-  activeSideModule: DemoSideModuleId | null;
-  splitRatio: number;
-  termDrawerOpen: boolean;
-  layoutPreset: DemoLayoutPresetId | 'custom';
-}
-
 export interface DemoBranchOrigin {
   sessionId: string;
   title: string;
@@ -251,12 +244,12 @@ export interface DemoSession {
   stepCursor: number;
   totalSteps: number;
   contextUsagePct: number;
-  sideModules: DemoSideModuleId[];
-  activeSideModule: DemoSideModuleId | null;
-  splitRatio: number;
-  termDrawerOpen: boolean;
-  layoutPreset: DemoLayoutPresetId | 'custom';
-  savedLayout?: DemoLayoutSnapshot | null;
+  environment: DemoEnvironment;
+  inspectorOpen: boolean;
+  inspectorTab: DemoInspectorTab;
+  inspectorWidth: number;
+  termOpen: boolean;
+  termHeight: number;
   contextItems: DemoContextItem[];
   grants: DemoGrant[];
   diffFiles: DemoDiffFile[];
@@ -280,28 +273,22 @@ export interface DemoToast {
   actionSessionId?: string;
 }
 
-export interface DemoPetState {
-  visible: boolean;
-  tucked: boolean;
-  xOffset: number;
-  yOffset: number;
-  bubbleText: string | null;
-  bubbleIndex: number;
-  pose: 'quiet' | 'listening' | 'reading' | 'organizing';
-}
-
 export interface DemoState {
   workspaces: DemoWorkspace[];
   selectedWorkspaceId: string;
   libraryQuery: string;
   sessions: DemoSession[];
-  openSessionIds: string[];
   closedSessionIds: string[];
-  activeView: 'library' | 'settings' | (string & Record<never, never>);
+  sidebarCollapsed: boolean;
+  collapsedWorkspaceIds: string[];
+  panes: DemoPane[];
+  activePaneId: DemoPaneId;
+  paneSplitRatio: number;
+  openPageIds: string[];
+  activeView: DemoViewTarget;
   demoSpeed: DemoSpeed;
   motion: 'system' | 'reduce';
   sendShortcut: 'ctrl-enter' | 'enter';
-  pet: DemoPetState;
   toasts: DemoToast[];
   nextIdCounter: number;
 }
