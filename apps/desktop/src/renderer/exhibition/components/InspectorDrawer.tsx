@@ -1,15 +1,15 @@
 import type { Dispatch } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { DemoAction } from '../engine/reducer';
 import type {
   DemoCheckStatus,
   DemoContextItem,
-  DemoDiffFile,
-  DemoInspectorTab,
   DemoLogEntry,
   DemoPreviewData,
   DemoSession,
   DemoWorkspace,
+  RightPanelSurfaceKind,
 } from '../engine/types';
 import { WsIcon } from './ApprovalCard';
 
@@ -19,13 +19,25 @@ export interface InspectorDrawerProps {
   dispatch: Dispatch<DemoAction>;
 }
 
-const INSPECTOR_TABS: { id: DemoInspectorTab; label: string }[] = [
-  { id: 'changes', label: '改动' },
-  { id: 'preview', label: '预览' },
-  { id: 'deliver', label: '验收交付' },
-  { id: 'context', label: '上下文' },
-  { id: 'log', label: '日志' },
-  { id: 'caps', label: '能力' },
+const SURFACE_META: Record<
+  RightPanelSurfaceKind,
+  { label: string; menuLabel: string }
+> = {
+  diff: { label: '改动', menuLabel: '改动 Diff' },
+  preview: { label: '预览', menuLabel: '产物预览' },
+  deliver: { label: '验收交付', menuLabel: '验收交付' },
+  context: { label: '上下文', menuLabel: '上下文管理' },
+  logs: { label: '日志', menuLabel: '运行日志' },
+  capabilities: { label: '能力', menuLabel: '离线能力与授权' },
+};
+
+const ALL_SURFACES: RightPanelSurfaceKind[] = [
+  'diff',
+  'preview',
+  'deliver',
+  'context',
+  'logs',
+  'capabilities',
 ];
 
 const CONTEXT_GROUPS: { id: DemoContextItem['group']; label: string }[] = [
@@ -53,12 +65,9 @@ function baseName(path: string): string {
   return parts[parts.length - 1] ?? path;
 }
 
-function findActiveFile(session: DemoSession): DemoDiffFile | null {
-  const matched = session.diffFiles.find(
-    (file) => file.path === session.activeDiffPath,
-  );
-  if (matched) return matched;
-  return session.diffFiles[0] ?? null;
+function dirHint(path: string): string {
+  const index = path.lastIndexOf('/');
+  return index > 0 ? path.slice(0, index) : '';
 }
 
 function percentOf(value: string): number {
@@ -82,8 +91,28 @@ function ChangesPanel({
   session: DemoSession;
   dispatch: Dispatch<DemoAction>;
 }): React.JSX.Element {
-  const activeFile = findActiveFile(session);
-  if (!activeFile) {
+  const firstPath =
+    session.activeDiffPath ?? session.diffFiles[0]?.path ?? null;
+  const [prevKey, setPrevKey] = useState(
+    `${session.id}:${firstPath ?? ''}:${String(session.diffFiles.length)}`,
+  );
+  const [expanded, setExpanded] = useState<string[]>(() =>
+    firstPath ? [firstPath] : [],
+  );
+
+  const currentKey = `${session.id}:${session.activeDiffPath ?? ''}:${String(session.diffFiles.length)}`;
+  if (prevKey !== currentKey) {
+    setPrevKey(currentKey);
+    if (session.activeDiffPath && !expanded.includes(session.activeDiffPath)) {
+      setExpanded((prev) =>
+        session.activeDiffPath ? [...prev, session.activeDiffPath] : prev,
+      );
+    } else if (expanded.length === 0 && firstPath) {
+      setExpanded([firstPath]);
+    }
+  }
+
+  if (session.diffFiles.length === 0) {
     return (
       <div className="tw-empty">
         <strong>暂无改动</strong>
@@ -92,66 +121,127 @@ function ChangesPanel({
     );
   }
 
+  const totalAdditions = session.diffFiles.reduce(
+    (sum, file) => sum + file.additions,
+    0,
+  );
+  const totalDeletions = session.diffFiles.reduce(
+    (sum, file) => sum + file.deletions,
+    0,
+  );
+  const allExpanded = session.diffFiles.every((file) =>
+    expanded.includes(file.path),
+  );
+
+  const toggleFile = (path: string): void => {
+    setExpanded((prev) =>
+      prev.includes(path)
+        ? prev.filter((item) => item !== path)
+        : [...prev, path],
+    );
+    dispatch({
+      type: 'SET_ACTIVE_DIFF_FILE',
+      path,
+      sessionId: session.id,
+    });
+  };
+
   return (
     <div>
-      <ul className="tw-files" role="tablist" aria-label="改动文件">
-        {session.diffFiles.map((file) => (
-          <li key={file.path}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={file.path === activeFile.path}
-              className="tw-file"
-              title={file.path}
-              onClick={() => {
-                dispatch({
-                  type: 'SET_ACTIVE_DIFF_FILE',
-                  path: file.path,
-                  sessionId: session.id,
-                });
-              }}
-            >
-              <span className="tw-file__path">{baseName(file.path)}</span>
-              <span className="tw-file__stat">
-                <span className="tw-add">+{String(file.additions)}</span>
-                <span className="tw-del">-{String(file.deletions)}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="tw-diff-bar">
+        <span className="tw-diff-bar__summary">
+          {String(session.diffFiles.length)} 个文件 ·{' '}
+          <span className="tw-add">+{String(totalAdditions)}</span>{' '}
+          <span className="tw-del">-{String(totalDeletions)}</span>
+        </span>
+        <button
+          type="button"
+          className="tw-ghost"
+          onClick={() => {
+            setExpanded(
+              allExpanded ? [] : session.diffFiles.map((file) => file.path),
+            );
+          }}
+        >
+          {allExpanded ? '全部折叠' : '全部展开'}
+        </button>
+      </div>
 
-      <p className="tw-reason">{activeFile.reason}</p>
+      <div className="tw-diff-list">
+        {session.diffFiles.map((file) => {
+          const isExpanded = expanded.includes(file.path);
+          const dir = dirHint(file.path);
+          return (
+            <section className="tw-diff-file" key={file.path}>
+              <button
+                type="button"
+                className="tw-diff-file__head"
+                aria-expanded={isExpanded}
+                title={file.path}
+                onClick={() => {
+                  toggleFile(file.path);
+                }}
+              >
+                <WsIcon
+                  name="chevron"
+                  className={
+                    isExpanded
+                      ? 'tw-diff-file__chev is-open'
+                      : 'tw-diff-file__chev'
+                  }
+                />
+                <span className="tw-diff-file__name">
+                  {baseName(file.path)}
+                </span>
+                {dir ? <span className="tw-diff-file__dir">{dir}</span> : null}
+                <span className="tw-diff-file__stat">
+                  <span className="tw-add">+{String(file.additions)}</span>
+                  <span className="tw-del">-{String(file.deletions)}</span>
+                </span>
+              </button>
 
-      <div className="tw-diff">
-        <div className="tw-diff__head">
-          <span>{activeFile.path}</span>
-          <span>
-            +{String(activeFile.additions)} -{String(activeFile.deletions)}
-          </span>
-        </div>
-        <div className="tw-diff__code" role="table" aria-label="代码差异">
-          {activeFile.hunks.map((line, index) => (
-            <div
-              className={`tw-diff__line tw-diff__line--${line.type}`}
-              role="row"
-              key={`${activeFile.path}-${String(index)}`}
-            >
-              <span className="tw-diff__ln" role="cell">
-                {line.oldLine !== undefined ? String(line.oldLine) : ''}
-              </span>
-              <span className="tw-diff__ln" role="cell">
-                {line.newLine !== undefined ? String(line.newLine) : ''}
-              </span>
-              <span className="tw-diff__sign" aria-hidden="true">
-                {line.type === 'add' ? '+' : line.type === 'del' ? '-' : ' '}
-              </span>
-              <code className="tw-diff__text" role="cell">
-                {line.text}
-              </code>
-            </div>
-          ))}
-        </div>
+              {isExpanded ? (
+                <div className="tw-diff-file__body">
+                  <p className="tw-diff-file__reason">{file.reason}</p>
+                  <div
+                    className="tw-diff__code"
+                    role="table"
+                    aria-label={`${baseName(file.path)} 代码差异`}
+                  >
+                    {file.hunks.map((line, index) => (
+                      <div
+                        className={`tw-diff__line tw-diff__line--${line.type}`}
+                        role="row"
+                        key={`${file.path}-${String(index)}`}
+                      >
+                        <span className="tw-diff__ln" role="cell">
+                          {line.oldLine !== undefined
+                            ? String(line.oldLine)
+                            : ''}
+                        </span>
+                        <span className="tw-diff__ln" role="cell">
+                          {line.newLine !== undefined
+                            ? String(line.newLine)
+                            : ''}
+                        </span>
+                        <span className="tw-diff__sign" aria-hidden="true">
+                          {line.type === 'add'
+                            ? '+'
+                            : line.type === 'del'
+                              ? '-'
+                              : ' '}
+                        </span>
+                        <code className="tw-diff__text" role="cell">
+                          {line.text}
+                        </code>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          );
+        })}
       </div>
 
       <p className="tw-footnote">
@@ -542,7 +632,7 @@ function CapsPanel({
       detail:
         session.environment === 'worktree'
           ? '独立工作树隔离改动'
-          : '本地工作副本',
+          : '本地沙箱副本',
       state: session.environment === 'worktree' ? 'Worktree' : 'Local',
       tone: 'ok',
     },
@@ -632,6 +722,35 @@ export function InspectorDrawer({
   workspace,
   dispatch,
 }: InspectorDrawerProps): React.JSX.Element {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handlePointerDown = (event: PointerEvent): void => {
+      const wrap = menuWrapRef.current;
+      if (
+        wrap &&
+        event.target instanceof Node &&
+        !wrap.contains(event.target)
+      ) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
+
   const attachedCount = session.contextItems.filter(
     (item) => item.group === 'attached',
   ).length;
@@ -639,88 +758,206 @@ export function InspectorDrawer({
     (check) => check.status === 'pass',
   ).length;
 
-  const badgeFor = (tab: DemoInspectorTab): string | null => {
-    if (tab === 'changes' && session.diffFiles.length > 0) {
+  const badgeFor = (surface: RightPanelSurfaceKind): string | null => {
+    if (surface === 'diff' && session.diffFiles.length > 0) {
       return String(session.diffFiles.length);
     }
-    if (tab === 'deliver' && session.checks.length > 0) {
+    if (surface === 'deliver' && session.checks.length > 0) {
       return `${String(passCount)}/${String(session.checks.length)}`;
     }
-    if (tab === 'context' && attachedCount > 0) {
+    if (surface === 'context' && attachedCount > 0) {
       return String(attachedCount);
     }
-    if (tab === 'caps' && session.grants.length > 0) {
+    if (surface === 'capabilities' && session.grants.length > 0) {
       return String(session.grants.length);
     }
     return null;
   };
 
+  const activeSurface = session.activeRightPanelTab;
+
   return (
     <aside
-      className="tw-inspector"
+      className={
+        session.rightPanelMaximized
+          ? 'tw-inspector is-maximized'
+          : 'tw-inspector'
+      }
       aria-label="检查器"
-      style={{ width: `${String(session.inspectorWidth)}%` }}
+      style={
+        session.rightPanelMaximized
+          ? undefined
+          : { width: `${String(session.rightPanelWidth)}px` }
+      }
     >
       <header className="tw-inspector__bar">
-        <div className="tw-seg" role="tablist" aria-label="检查器视图">
-          {INSPECTOR_TABS.map((tab) => {
-            const count = badgeFor(tab.id);
+        <div
+          className="tw-dyn-tabs"
+          role="tablist"
+          aria-label="已打开检查器面板"
+        >
+          {session.rightPanelTabs.map((surface) => {
+            const count = badgeFor(surface);
+            const selected = activeSurface === surface;
             return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={session.inspectorTab === tab.id}
-                className="tw-seg__item"
-                onClick={() => {
-                  dispatch({
-                    type: 'SET_INSPECTOR_TAB',
-                    tab: tab.id,
-                    sessionId: session.id,
-                  });
-                }}
+              <div
+                key={surface}
+                className={selected ? 'tw-dyn-tab is-active' : 'tw-dyn-tab'}
               >
-                <span>{tab.label}</span>
-                {count !== null ? (
-                  <span className="tw-seg__count">{count}</span>
-                ) : null}
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  className="tw-dyn-tab__btn"
+                  onClick={() => {
+                    dispatch({
+                      type: 'SET_ACTIVE_RIGHT_SURFACE',
+                      surface,
+                      sessionId: session.id,
+                    });
+                  }}
+                >
+                  <span>{SURFACE_META[surface].label}</span>
+                  {count !== null ? (
+                    <span className="tw-seg__count">{count}</span>
+                  ) : null}
+                </button>
+                <button
+                  type="button"
+                  className="tw-dyn-tab__close"
+                  aria-label={`关闭${SURFACE_META[surface].label}`}
+                  title={`关闭${SURFACE_META[surface].label}`}
+                  onClick={() => {
+                    dispatch({
+                      type: 'CLOSE_RIGHT_SURFACE',
+                      surface,
+                      sessionId: session.id,
+                    });
+                  }}
+                >
+                  <WsIcon name="close" />
+                </button>
+              </div>
             );
           })}
         </div>
-        <button
-          type="button"
-          className="tw-hbtn tw-hbtn--close"
-          aria-label="关闭检查器"
-          title="关闭检查器"
-          onClick={() => {
-            dispatch({ type: 'CLOSE_INSPECTOR', sessionId: session.id });
-          }}
-        >
-          <WsIcon name="close" />
-        </button>
+
+        <div className="tw-inspector__controls">
+          <div className="tw-insp-add" ref={menuWrapRef}>
+            <button
+              type="button"
+              className="tw-insp-btn"
+              aria-label="添加面板"
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              title="打开检查器面板"
+              onClick={() => {
+                setMenuOpen((prev) => !prev);
+              }}
+            >
+              <WsIcon name="plus" />
+            </button>
+
+            {menuOpen ? (
+              <div
+                className="tw-insp-menu"
+                role="menu"
+                aria-label="检查器面板列表"
+              >
+                {ALL_SURFACES.map((surface) => {
+                  const isOpen = session.rightPanelTabs.includes(surface);
+                  return (
+                    <button
+                      key={surface}
+                      type="button"
+                      role="menuitem"
+                      className={
+                        activeSurface === surface
+                          ? 'tw-insp-menu__item is-active'
+                          : 'tw-insp-menu__item'
+                      }
+                      onClick={() => {
+                        dispatch({
+                          type: 'OPEN_RIGHT_SURFACE',
+                          surface,
+                          sessionId: session.id,
+                        });
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <span>{SURFACE_META[surface].menuLabel}</span>
+                      {isOpen ? (
+                        <span className="tw-insp-menu__tag">已打开</span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            className="tw-insp-btn"
+            aria-label={
+              session.rightPanelMaximized ? '还原检查器宽度' : '最大化检查器'
+            }
+            aria-pressed={session.rightPanelMaximized}
+            title={
+              session.rightPanelMaximized ? '还原检查器宽度' : '最大化检查器'
+            }
+            onClick={() => {
+              dispatch({
+                type: 'TOGGLE_RIGHT_PANEL_MAXIMIZE',
+                sessionId: session.id,
+              });
+            }}
+          >
+            <WsIcon
+              name={session.rightPanelMaximized ? 'restore' : 'maximize'}
+            />
+          </button>
+
+          <button
+            type="button"
+            className="tw-insp-btn"
+            aria-label="收起检查器"
+            title="收起检查器 (Ctrl+I)"
+            onClick={() => {
+              dispatch({ type: 'TOGGLE_RIGHT_PANEL', sessionId: session.id });
+            }}
+          >
+            <WsIcon name="close" />
+          </button>
+        </div>
       </header>
 
       <div className="tw-inspector__body">
-        {session.inspectorTab === 'changes' ? (
+        {activeSurface === 'diff' ? (
           <ChangesPanel session={session} dispatch={dispatch} />
         ) : null}
-        {session.inspectorTab === 'preview' ? (
+        {activeSurface === 'preview' ? (
           <PreviewPanel preview={session.preview} />
         ) : null}
-        {session.inspectorTab === 'deliver' ? (
+        {activeSurface === 'deliver' ? (
           <DeliverPanel session={session} dispatch={dispatch} />
         ) : null}
-        {session.inspectorTab === 'context' ? (
+        {activeSurface === 'context' ? (
           <ContextPanel session={session} dispatch={dispatch} />
         ) : null}
-        {session.inspectorTab === 'log' ? <LogPanel session={session} /> : null}
-        {session.inspectorTab === 'caps' ? (
+        {activeSurface === 'logs' ? <LogPanel session={session} /> : null}
+        {activeSurface === 'capabilities' ? (
           <CapsPanel
             session={session}
             workspace={workspace}
             dispatch={dispatch}
           />
+        ) : null}
+        {activeSurface === null ? (
+          <div className="tw-empty">
+            <strong>未选择面板</strong>
+            <p>点击右上角 + 按钮选择要查看的检查器面板。</p>
+          </div>
         ) : null}
       </div>
     </aside>

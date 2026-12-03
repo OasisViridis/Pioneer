@@ -7,6 +7,7 @@
  */
 
 .tw-root {
+  container: tw-pane / inline-size;
   --tw-paper: var(--hazel-surface, #fdfcfa);
   --tw-canvas: var(--hazel-canvas, #f6f5f1);
   --tw-ink: var(--hazel-ink, #2c3547);
@@ -105,10 +106,6 @@
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.tw-root.is-pane-active {
-  box-shadow: inset 0 2px 0 var(--tw-navy);
 }
 
 /* ------------------------------------------------------------------ */
@@ -225,6 +222,58 @@
   background: var(--tw-warn-wash);
   color: var(--tw-warn);
   font-family: var(--tw-sans);
+}
+
+.tw-env-select {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--tw-ink-2);
+  font-size: 12px;
+  transition: background-color 120ms var(--tw-ease);
+}
+
+.tw-env-select:hover {
+  background: var(--tw-wash);
+  color: var(--tw-ink);
+}
+
+.tw-env-select .tw-icon {
+  position: absolute;
+  left: 6px;
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
+}
+
+.tw-env-select select {
+  height: 24px;
+  padding: 0 18px 0 24px;
+  border: 0;
+  border-radius: 6px;
+  outline: none;
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tw-env-select::after {
+  position: absolute;
+  right: 6px;
+  width: 4px;
+  height: 4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  content: '';
+  pointer-events: none;
+  rotate: 45deg;
+  translate: 0 -1px;
+  opacity: 0.6;
 }
 
 .tw-origin {
@@ -374,6 +423,11 @@
   display: flex;
   flex: 1;
   min-height: 0;
+}
+
+.tw-body.is-right-max .tw-main,
+.tw-body.is-right-max .tw-inspector-split {
+  display: none;
 }
 
 .tw-main {
@@ -667,9 +721,8 @@
 .tw-steps__list {
   display: flex;
   flex-direction: column;
-  margin: 4px 0 6px 7px;
+  margin: 4px 0 6px 2px;
   padding: 0 0 0 14px;
-  border-left: 1px solid var(--tw-hair);
   list-style: none;
 }
 
@@ -749,14 +802,33 @@
   font-size: 11.5px;
 }
 
-/* notice + divider */
+/* notice + divider (full 1px hairline border + status dot, zero vertical stripe) */
 .tw-notice {
   display: flex;
+  align-items: flex-start;
   gap: 10px;
-  padding: 2px 0 2px 12px;
-  border-left: 2px solid var(--tw-hair-strong);
+  padding: 10px 14px;
+  border: 1px solid var(--tw-hair);
+  border-radius: 10px;
+  background: var(--tw-paper);
   color: var(--tw-ink-2);
   font-size: 13px;
+}
+
+.tw-notice__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--tw-ink-3);
+}
+
+.tw-notice__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
 }
 
 .tw-notice strong {
@@ -771,15 +843,27 @@
 }
 
 .tw-notice--ok {
-  border-left-color: #4e8a69;
+  border-color: rgb(78 138 105 / 0.28);
+}
+
+.tw-notice--ok .tw-notice__dot {
+  background: #4e8a69;
 }
 
 .tw-notice--warn {
-  border-left-color: #b8925f;
+  border-color: rgb(184 146 95 / 0.34);
+}
+
+.tw-notice--warn .tw-notice__dot {
+  background: #b8925f;
 }
 
 .tw-notice--bad {
-  border-left-color: var(--tw-bad);
+  border-color: rgb(148 75 89 / 0.32);
+}
+
+.tw-notice--bad .tw-notice__dot {
+  background: var(--tw-bad);
 }
 
 .tw-divider {
@@ -910,26 +994,16 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Approval card                                                       */
+/* Approval card (all-around hairline stroke, zero left vertical bar)  */
 /* ------------------------------------------------------------------ */
 
 .tw-approval {
   position: relative;
-  padding: 14px 16px 14px 18px;
-  overflow: hidden;
+  padding: 14px 16px;
+  border: 1px solid rgb(163 73 61 / 0.24);
   border-radius: 12px;
   background: var(--tw-paper);
-  box-shadow:
-    0 0 0 1px var(--tw-hair-strong),
-    0 2px 6px -2px rgb(44 53 71 / 0.08);
-}
-
-.tw-approval::before {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--tw-cinnabar);
-  content: '';
+  box-shadow: 0 2px 8px -2px rgb(44 53 71 / 0.07);
 }
 
 .tw-approval__head {
@@ -1418,7 +1492,7 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Inspector drawer                                                    */
+/* Dynamic right inspector drawer (T3 Code RightPanelTabs + DiffPanel) */
 /* ------------------------------------------------------------------ */
 
 .tw-inspector {
@@ -1426,64 +1500,189 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  min-width: 300px;
+  min-width: 320px;
+  max-width: 65%;
   min-height: 0;
   background: var(--tw-paper);
+}
+
+.tw-inspector.is-maximized {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: none;
 }
 
 .tw-inspector__bar {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
-  height: 44px;
+  justify-content: space-between;
+  gap: 6px;
+  height: 40px;
   padding: 0 8px 0 10px;
   border-bottom: 1px solid var(--tw-hair);
 }
 
-.tw-seg {
+.tw-dyn-tabs {
   display: flex;
   flex: 1;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 1px;
+  gap: 4px;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-.tw-seg__item {
+.tw-dyn-tab {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 9px;
-  border: 0;
+  gap: 2px;
+  height: 26px;
+  padding: 0 4px 0 8px;
   border-radius: 7px;
-  background: transparent;
   color: var(--tw-ink-2);
-  font-size: 12.5px;
+  transition: background-color 120ms var(--tw-ease);
+}
+
+.tw-dyn-tab:hover {
+  background: var(--tw-wash);
+  color: var(--tw-ink);
+}
+
+.tw-dyn-tab.is-active {
+  background: var(--tw-wash-2);
+  color: var(--tw-ink);
+}
+
+.tw-dyn-tab__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.tw-dyn-tab__close {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--tw-ink-3);
   cursor: pointer;
   transition-property: background-color, color, scale;
   transition-duration: 120ms;
   transition-timing-function: var(--tw-ease);
 }
 
-.tw-seg__item:hover {
+.tw-dyn-tab__close:hover {
+  background: var(--tw-wash-2);
+  color: var(--tw-ink);
+}
+
+.tw-dyn-tab__close:active {
+  scale: 0.96;
+}
+
+.tw-dyn-tab__close .tw-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.tw-inspector__controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.tw-insp-add {
+  position: relative;
+}
+
+.tw-insp-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tw-ink-2);
+  cursor: pointer;
+  transition-property: background-color, color, scale;
+  transition-duration: 120ms;
+  transition-timing-function: var(--tw-ease);
+}
+
+.tw-insp-btn:hover {
   background: var(--tw-wash);
   color: var(--tw-ink);
 }
 
-.tw-seg__item:active {
+.tw-insp-btn:active {
   scale: 0.96;
 }
 
-.tw-seg__item[aria-selected='true'] {
+.tw-insp-btn[aria-pressed='true'] {
   background: var(--tw-wash-2);
   color: var(--tw-ink);
-  font-weight: 500;
+}
+
+.tw-insp-btn .tw-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.tw-insp-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 12;
+  min-width: 176px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--tw-paper);
+  box-shadow: var(--tw-shadow-pop);
+}
+
+.tw-insp-menu__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tw-ink);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tw-insp-menu__item:hover,
+.tw-insp-menu__item.is-active {
+  background: var(--tw-wash-2);
+}
+
+.tw-insp-menu__tag {
+  color: var(--tw-ink-3);
+  font-size: 11px;
 }
 
 .tw-seg__count {
@@ -1497,7 +1696,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 18px 28px;
+  padding: 14px 16px 28px;
   scrollbar-width: thin;
   scrollbar-color: rgb(44 53 71 / 0.18) transparent;
 }
@@ -1559,89 +1758,117 @@
   text-wrap: pretty;
 }
 
-/* changes */
-.tw-files {
-  display: flex;
-  flex-direction: column;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-}
-
-.tw-file {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 30px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--tw-ink-2);
-  font-family: var(--tw-mono);
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.tw-file:hover {
-  background: var(--tw-wash);
-}
-
-.tw-file[aria-selected='true'] {
-  background: var(--tw-wash-2);
-  color: var(--tw-ink);
-}
-
-.tw-file__path {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  direction: rtl;
-  text-align: left;
-}
-
-.tw-file__stat {
-  flex: none;
-  display: inline-flex;
-  gap: 6px;
-  font-variant-numeric: tabular-nums;
-}
-
-.tw-reason {
-  margin: 0 0 10px;
-  color: var(--tw-ink-2);
-  font-size: 12.5px;
-  text-wrap: pretty;
-}
-
-.tw-diff {
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--tw-paper);
-  box-shadow: inset 0 0 0 1px var(--tw-hair);
-}
-
-.tw-diff__head {
+/* changes (flat T3 Code DiffPanel accordion) */
+.tw-diff-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 32px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--tw-hair);
-  background: var(--tw-canvas);
+  margin-bottom: 10px;
+}
+
+.tw-diff-bar__summary {
   color: var(--tw-ink-2);
   font-family: var(--tw-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tw-diff-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--tw-hair);
+  border-bottom: 1px solid var(--tw-hair);
+}
+
+.tw-diff-file {
+  border-bottom: 1px solid var(--tw-hair);
+}
+
+.tw-diff-file:last-child {
+  border-bottom: 0;
+}
+
+.tw-diff-file__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--tw-ink);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms var(--tw-ease);
+}
+
+.tw-diff-file__head:hover {
+  background: var(--tw-wash);
+}
+
+.tw-diff-file__chev {
+  width: 13px;
+  height: 13px;
+  color: var(--tw-ink-3);
+  transition: rotate 140ms var(--tw-ease);
+}
+
+.tw-diff-file__chev.is-open {
+  rotate: 90deg;
+}
+
+.tw-diff-file__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--tw-mono);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-diff-file__dir {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font-family: var(--tw-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-diff-file__stat {
+  flex: none;
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+  font-family: var(--tw-mono);
   font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tw-diff-file__body {
+  padding: 0 0 8px;
+}
+
+.tw-diff-file__reason {
+  margin: 2px 0 8px;
+  color: var(--tw-ink-2);
+  font-size: 12px;
+  text-wrap: pretty;
 }
 
 .tw-diff__code {
   overflow-x: auto;
   padding: 4px 0;
+  border: 1px solid var(--tw-hair);
+  border-radius: 6px;
+  background: var(--tw-paper);
   font-family: var(--tw-mono);
   font-size: 12px;
   line-height: 1.65;
@@ -2404,6 +2631,13 @@
   }
 }
 
+@container tw-pane (max-width: 1120px) {
+  .tw-crumb,
+  .tw-crumb-sep {
+    display: none;
+  }
+}
+
 @container tw-pane (max-width: 920px) {
   .tw-header {
     gap: 8px;
@@ -2412,11 +2646,6 @@
 
   .tw-header__lead {
     gap: 6px;
-  }
-
-  .tw-crumb,
-  .tw-crumb-sep {
-    display: none;
   }
 
   .tw-hbtn {
@@ -2432,26 +2661,6 @@
 
   .tw-meta--branch {
     display: none;
-  }
-}
-
-.tw-root {
-  container: tw-pane / inline-size;
-}
-
-@container tw-insp (max-width: 420px) {
-  .tw-inspector__bar {
-    padding: 0 6px;
-  }
-
-  .tw-seg__item {
-    gap: 3px;
-    padding: 0 4.5px;
-    font-size: 11.5px;
-  }
-
-  .tw-seg__count {
-    font-size: 10.5px;
   }
 }
 
