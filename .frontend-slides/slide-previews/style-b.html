@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Style B · Signal Card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500&family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg1:#121212; --bg2:#242424; --card:#ff5233; --ink:#111;
+  --text:#f5f5f5; --muted:#9b9b9b;
+  --font-display:'Noto Sans SC','Microsoft YaHei',sans-serif;
+  --font-latin:'Archivo Black',sans-serif;
+  --font-body:'Space Grotesk','Noto Sans SC',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#000}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:#000}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;
+  background:linear-gradient(135deg,var(--bg1) 0%,var(--bg2) 52%,var(--bg1) 100%)}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden}
+.glow{position:absolute;width:1100px;height:1100px;right:-320px;top:-380px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,82,51,.28),transparent 62%);filter:blur(10px)}
+.nav{position:absolute;right:96px;top:84px;display:flex;gap:34px;font-family:var(--font-body);font-size:20px;letter-spacing:.08em;color:var(--muted)}
+.nav b{color:var(--text);font-weight:500}
+.num{position:absolute;left:96px;top:72px;font-family:var(--font-latin);font-size:28px;color:var(--muted);letter-spacing:.06em}
+.title{position:absolute;left:96px;bottom:210px;width:1180px;font-family:var(--font-display);font-weight:900;
+  font-size:92px;line-height:1.16;color:var(--text);letter-spacing:-.01em}
+.title span{font-family:var(--font-latin);font-weight:400;letter-spacing:-.02em}
+.title em{font-style:normal;color:var(--card)}
+.card{position:absolute;right:96px;bottom:210px;width:520px;padding:44px 44px 40px;background:var(--card);color:var(--ink);
+  border-radius:6px}
+.card .k{font-family:var(--font-body);font-size:18px;letter-spacing:.16em;text-transform:uppercase;opacity:.72}
+.card .v{font-family:var(--font-latin);font-size:112px;line-height:1;margin:14px 0 10px}
+.card p{font-family:var(--font-display);font-size:26px;line-height:1.5;font-weight:700}
+.facts{position:absolute;left:96px;bottom:96px;display:flex;gap:56px;font-family:var(--font-body);color:var(--muted);font-size:22px}
+.facts b{color:var(--text);font-weight:500}
+.rule{position:absolute;left:96px;bottom:170px;width:600px;height:1px;background:rgba(255,255,255,.18)}
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .75s cubic-bezier(.16,1,.3,1),transform .75s cubic-bezier(.16,1,.3,1)}
+.ready .reveal{opacity:1;transform:none}
+.ready .r1{transition-delay:.05s}.ready .r2{transition-delay:.2s}.ready .r3{transition-delay:.36s}.ready .r4{transition-delay:.5s}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+  <main class="deck-stage" id="stage">
+    <section class="slide">
+      <div class="glow"></div>
+      <div class="num reveal r1">01 / 12</div>
+      <div class="nav reveal r1"><span>选题</span><span>目标</span><span>路线</span><b>进度</b><span>问题</span></div>
+      <div class="title reveal r2">模块化智能体<br>交互系统 <span>on</span> <em>TypeScript</em></div>
+      <div class="card reveal r3">
+        <div class="k">本次汇报</div>
+        <div class="v">10′</div>
+        <p>12 页 · 一次真实运行<br>2 分 34 秒录屏</p>
+      </div>
+      <div class="rule reveal r4"></div>
+      <div class="facts reveal r4"><span>梁意凡 · 1234070243</span><b>指导教师 黄梅清</b><span>2026-10-30</span></div>
+    </section>
+  </main>
+</div>
+<script>
+const stage=document.getElementById('stage');
+function fit(){const f=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`;}
+fit();addEventListener('resize',fit);
+requestAnimationFrame(()=>document.body.classList.add('ready'));
+</script>
+</body>
+</html>

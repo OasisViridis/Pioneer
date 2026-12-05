@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Style A · Swiss Modern</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f7f5; --ink:#111111; --muted:#6b6b6b; --red:#e8402a; --rule:#111111;
+  --font-latin:'Archivo',sans-serif;
+  --font-cjk:'Noto Sans SC','Microsoft YaHei',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#111}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:#111}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:var(--bg)}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden}
+/* 网格：可见的版式基准线 */
+.grid{position:absolute;inset:0;
+  background-image:linear-gradient(to right,rgba(17,17,17,.07) 1px,transparent 1px),
+                   linear-gradient(to bottom,rgba(17,17,17,.07) 1px,transparent 1px);
+  background-size:120px 120px}
+.bar{position:absolute;left:0;top:0;width:14px;height:100%;background:var(--red)}
+.meta{position:absolute;left:96px;top:88px;font-family:var(--font-cjk);font-size:20px;letter-spacing:.16em;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:500}
+.rule{position:absolute;left:96px;top:150px;width:1728px;height:2px;background:var(--rule)}
+h1{position:absolute;left:96px;top:250px;width:1500px;
+  font-family:var(--font-cjk);font-weight:700;font-size:96px;line-height:1.14;color:var(--ink);letter-spacing:-.01em}
+h1 .lat{font-family:var(--font-latin);font-weight:800}
+h1 em{font-style:normal;color:var(--red)}
+.sub{position:absolute;left:96px;top:640px;width:1100px;font-family:var(--font-cjk);
+  font-size:30px;line-height:1.6;color:var(--muted);font-weight:300}
+.facts{position:absolute;left:96px;bottom:110px;display:flex;gap:72px;font-family:var(--font-cjk)}
+.facts div span{display:block;font-size:18px;letter-spacing:.14em;color:var(--muted);margin-bottom:10px}
+.facts div b{font-size:30px;font-weight:500;color:var(--ink)}
+.mark{position:absolute;right:96px;bottom:110px;font-family:var(--font-latin);font-size:150px;font-weight:800;color:rgba(232,64,42,.12);line-height:1}
+.pg{position:absolute;right:96px;top:96px;font-family:var(--font-latin);font-size:24px;color:var(--muted)}
+/* 入场 */
+.reveal{opacity:0;transform:translateY(28px);transition:opacity .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1)}
+.ready .reveal{opacity:1;transform:none}
+.ready .r1{transition-delay:.05s}.ready .r2{transition-delay:.18s}.ready .r3{transition-delay:.3s}.ready .r4{transition-delay:.44s}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+  <main class="deck-stage" id="stage">
+    <section class="slide">
+      <div class="grid"></div>
+      <div class="bar reveal r1"></div>
+      <div class="meta reveal r1"><b>毕业设计（论文）中期检查</b>　数字媒体技术 · 23 数字媒体技术 2 班</div>
+      <div class="rule reveal r1"></div>
+      <h1 class="reveal r2">基于 <span class="lat">TypeScript</span> 的<br>模块化智能体交互系统<em>设计与实现</em></h1>
+      <p class="sub reveal r3">交互层决定运行框架要暴露什么，运行框架的边界决定界面能呈现什么。一次任务从受理、工具调用到终态，全程可见、可停止、可追溯。</p>
+      <div class="facts reveal r4">
+        <div><span>学生</span><b>梁意凡</b></div>
+        <div><span>学号</span><b>1234070243</b></div>
+        <div><span>指导教师</span><b>黄梅清 副高</b></div>
+        <div><span>汇报时间</span><b>2026-10-30</b></div>
+      </div>
+      <div class="mark reveal r4">01</div>
+      <div class="pg reveal r1">01 / 12</div>
+    </section>
+  </main>
+</div>
+<script>
+const stage=document.getElementById('stage');
+function fit(){const f=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`;}
+fit();addEventListener('resize',fit);
+requestAnimationFrame(()=>document.body.classList.add('ready'));
+</script>
+</body>
+</html>

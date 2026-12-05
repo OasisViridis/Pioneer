@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Style C · Blueprint Teardown</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#0d1b2a; --paper2:#0a1622; --ink:#e8eef5; --muted:#7f94a8;
+  --line:rgba(126,168,205,.22); --cyan:#4fd1c5; --amber:#f3b23a;
+  --font-serif:'Noto Serif SC','Songti SC',serif;
+  --font-mono:'IBM Plex Mono','Consolas',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#000}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:#000}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;
+  background:radial-gradient(1200px 800px at 70% 20%,#12293f 0%,var(--paper) 55%,var(--paper2) 100%)}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden}
+/* 图纸网格 + 边框 */
+.grid{position:absolute;inset:0;
+  background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),
+                   linear-gradient(to bottom,var(--line) 1px,transparent 1px);
+  background-size:60px 60px;opacity:.55}
+.frame{position:absolute;left:72px;top:64px;right:72px;bottom:64px;border:1px solid var(--line)}
+.tick{position:absolute;width:14px;height:14px;border-left:2px solid var(--cyan);border-top:2px solid var(--cyan)}
+.tick.tl{left:72px;top:64px}.tick.tr{right:72px;top:64px;transform:rotate(90deg)}
+.tick.bl{left:72px;bottom:64px;transform:rotate(-90deg)}.tick.br{right:72px;bottom:64px;transform:rotate(180deg)}
+/* 图纸抬头 */
+.head{position:absolute;left:120px;top:112px;display:flex;gap:26px;align-items:baseline;
+  font-family:var(--font-mono);font-size:19px;letter-spacing:.14em;color:var(--muted)}
+.head b{color:var(--cyan);font-weight:500}
+.rule{position:absolute;left:120px;top:168px;width:1680px;height:1px;background:var(--line)}
+h1{position:absolute;left:120px;top:250px;width:1240px;font-family:var(--font-serif);font-weight:700;
+  font-size:88px;line-height:1.24;color:var(--ink)}
+h1 em{font-style:normal;color:var(--cyan)}
+.cn{display:block;font-size:52px;color:var(--muted);margin-top:18px;font-weight:400;letter-spacing:.02em}
+.spec{position:absolute;right:120px;top:246px;width:420px;border-left:2px solid var(--amber);padding-left:26px}
+.spec div{font-family:var(--font-mono);font-size:18px;color:var(--muted);letter-spacing:.06em;margin-bottom:18px}
+.spec div b{display:block;color:var(--ink);font-size:26px;letter-spacing:0;margin-top:6px;font-family:var(--font-serif)}
+.callout{position:absolute;left:120px;bottom:190px;width:980px;font-family:var(--font-serif);font-size:27px;line-height:1.7;color:#c9d6e3}
+.foot{position:absolute;left:120px;bottom:104px;display:flex;gap:64px;font-family:var(--font-mono);font-size:18px;letter-spacing:.08em;color:var(--muted)}
+.foot b{color:var(--ink);font-weight:400}
+.stamp{position:absolute;right:120px;bottom:104px;font-family:var(--font-mono);font-size:18px;color:var(--muted);letter-spacing:.1em}
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1)}
+.ready .reveal{opacity:1;transform:none}
+.ready .r1{transition-delay:.05s}.ready .r2{transition-delay:.18s}.ready .r3{transition-delay:.34s}.ready .r4{transition-delay:.48s}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+  <main class="deck-stage" id="stage">
+    <section class="slide">
+      <div class="grid"></div>
+      <div class="frame"></div>
+      <div class="tick tl"></div><div class="tick tr"></div><div class="tick bl"></div><div class="tick br"></div>
+      <div class="head reveal r1"><b>PLATE 01</b><span>中期检查 · 2026-10-30</span><span>数字媒体技术 / 23 数技 2 班</span></div>
+      <div class="rule reveal r1"></div>
+      <h1 class="reveal r2">模块化智能体交互系统<em>设计与实现</em>
+        <span class="cn">基于 TypeScript 的本地桌面智能体工作区</span>
+      </h1>
+      <div class="spec reveal r3">
+        <div>STACK<b>Electron · React · TS</b></div>
+        <div>RUNTIME<b>Pi Agent Core 1.4.0</b></div>
+        <div>EVIDENCE<b>336 / 210 / 25</b></div>
+      </div>
+      <p class="callout reveal r4">一次任务从受理、工具调用到终态，五个可见状态全部落到界面；停止由使用者发起，终态由主进程确认。</p>
+      <div class="foot reveal r4"><span>梁意凡 <b>1234070243</b></span><span>指导教师 <b>黄梅清</b></span><span>汇报时长 <b>10 min</b></span></div>
+      <div class="stamp reveal r1">PIONEER / REV.2026-10</div>
+    </section>
+  </main>
+</div>
+<script>
+const stage=document.getElementById('stage');
+function fit(){const f=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`;}
+fit();addEventListener('resize',fit);
+requestAnimationFrame(()=>document.body.classList.add('ready'));
+</script>
+</body>
+</html>
