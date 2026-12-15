@@ -16,17 +16,7 @@ import {
 const text = await readFile(path.join(root, inputPath), 'utf8');
 const baseline = () => parseTokens(text);
 
-test('real exported color and semantic aliases generate reproducibly for live consumers', async () => {
-  const css = await generateCss(baseline());
-  assert.equal(css, await generateCss(baseline()));
-  assert.match(css, /--hazel-tool-surface: #eeedea;/i);
-  assert.match(css, /--pioneer-surface-muted: var\(--hazel-tool-surface\);/);
-  assert.match(css, /--pioneer-space: 1rem;/);
-  validateConsumers(css, await readConsumers());
-});
-
-test('v5 production palette keeps its documented contrast ratios', () => {
-  const { resolved } = validateTokens(baseline());
+function assertContrastPairs(resolved, pairs) {
   function luminance(key) {
     const token = resolved.get(key);
     assert(token, `Missing color: ${key}`);
@@ -40,17 +30,96 @@ test('v5 production palette keeps its documented contrast ratios', () => {
     const b = luminance(bg);
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   }
-  for (const [fg, bg, minimum, name] of [
+  for (const [fg, bg, minimum, name] of pairs) {
+    const actual = ratio(fg, bg);
+    assert(actual >= minimum, `${name}: ${fg}/${bg} is ${actual.toFixed(3)}`);
+  }
+}
+
+test('real exported color and semantic aliases generate reproducibly for live consumers', async () => {
+  const css = await generateCss(baseline());
+  assert.equal(css, await generateCss(baseline()));
+  assert.match(css, /--hazel-tool-surface: #eeedea;/i);
+  assert.match(css, /--pioneer-surface-muted: var\(--hazel-tool-surface\);/);
+  assert.match(css, /--pioneer-space: 1rem;/);
+  assert.match(css, /--pioneer-rail: var\(--hazel-rail\);/);
+  assert.match(css, /--pioneer-seal: var\(--hazel-seal\);/);
+  assert.match(css, /--pioneer-seal-highlight: var\(--hazel-seal-highlight\);/);
+  assert.match(css, /--pioneer-seal-ink: var\(--hazel-ink\);/);
+  assert.match(css, /--pioneer-user-bubble: var\(--hazel-user-bubble\);/);
+  assert.match(css, /--pioneer-radius-5: 0\.3125rem;/);
+  assert.match(css, /--pioneer-radius-10: 0\.625rem;/);
+  assert.match(css, /--pioneer-radius-14: 0\.875rem;/);
+  assert.match(css, /--pioneer-radius-18: 1\.125rem;/);
+  assert.match(css, /--pioneer-radius-20: 1\.25rem;/);
+  validateConsumers(css, await readConsumers());
+});
+
+test('v5 production palette keeps its documented contrast ratios', () => {
+  const { resolved } = validateTokens(baseline());
+  assertContrastPairs(resolved, [
     ['hazel.ink', 'hazel.surface', 11.9, 'ink/paper ~12:1'],
     ['hazel.secondary', 'hazel.surface', 5.35, 'ink2/paper ~5.4:1'],
     ['hazel.surface', 'hazel.navy', 10.7, 'paper/navy ~10.76:1'],
     ['hazel.success-ink', 'hazel.mint', 5.9, 'mintInk/mint ~5.97:1'],
     ['hazel.berry', 'hazel.rose', 4.5, 'berry/rose ~4.57:1'],
     ['hazel.control', 'hazel.surface', 3.0, 'control/paper >=3:1 icon/border'],
-  ]) {
-    const actual = ratio(fg, bg);
-    assert(actual >= minimum, `${name}: ${fg}/${bg} is ${actual.toFixed(3)}`);
-  }
+  ]);
+});
+
+test('V22 production palette keeps its WCAG contrast ratios', () => {
+  const { resolved } = validateTokens(baseline());
+  assertContrastPairs(resolved, [
+    ['hazel.ink', 'hazel.seal', 4.5, 'ink/seal ~5.36:1'],
+    ['hazel.ink', 'hazel.seal-highlight', 4.5, 'ink/seal-highlight ~7.02:1'],
+    ['hazel.ink', 'hazel.rail', 10.5, 'ink/rail ~10.78:1'],
+    ['hazel.secondary', 'hazel.rail', 4.5, 'secondary/rail ~4.85:1'],
+    ['hazel.ink', 'hazel.user-bubble', 10.0, 'ink/user-bubble ~10.19:1'],
+    [
+      'hazel.gold-ink-strong',
+      'hazel.gold-soft',
+      4.5,
+      'gold-ink-strong/gold-soft ~6.96:1',
+    ],
+    [
+      'hazel.gold-ink-chip',
+      'hazel.gold-soft',
+      4.5,
+      'gold-ink-chip/gold-soft ~5.87:1',
+    ],
+    [
+      'hazel.gold-ink-ui',
+      'hazel.gold-soft',
+      4.5,
+      'gold-ink-ui/gold-soft ~4.94:1',
+    ],
+    [
+      'hazel.cover-blue-ink',
+      'hazel.cover-blue',
+      4.5,
+      'cover-blue-ink/cover-blue ~9.76:1',
+    ],
+    [
+      'hazel.cover-gold-ink',
+      'hazel.cover-gold',
+      4.5,
+      'cover-gold-ink/cover-gold ~6.52:1',
+    ],
+    [
+      'hazel.cover-mint-ink',
+      'hazel.cover-mint',
+      4.5,
+      'cover-mint-ink/cover-mint ~7.27:1',
+    ],
+    [
+      'hazel.cover-rose-ink',
+      'hazel.cover-rose',
+      4.5,
+      'cover-rose-ink/cover-rose ~6.81:1',
+    ],
+    ['hazel.term-muted', 'hazel.term', 4.5, 'term-muted/term ~6.82:1'],
+    ['hazel.term-text', 'hazel.term', 12.0, 'term-text/term ~14.21:1'],
+  ]);
 });
 
 test('one real color proposal propagates through CSS while preserving its semantic alias', async () => {

@@ -24,13 +24,36 @@
   --hazel-danger: #b25352; /** Existing danger action #B25352 retained as a primitive; v5 berry does not replace danger semantics yet. */
   --hazel-desk: #c9cbc8; /** Pioneer v5 desk demo desktop background; not used by product UI. */
   --hazel-tool-surface: #eeedea; /** Accepted S1 proposal from native color/surface-muted, #eeedea; replaces runtime #eef1f3 and is the Pioneer v5 muted surface. */
+  --hazel-rail: #f1f0eb; /** Pioneer V22 sidebar rail background #F1F0EB. */
+  --hazel-seal: #b4a6bf; /** Pioneer V22 lilac-gray seal #B4A6BF (2026-12-08 finalized); must pair with ink #2C3547 for >=4.5:1 AA. */
+  --hazel-seal-highlight: #cac0d3; /** Pioneer V22 seal radial highlight #CAC0D3. */
+  --hazel-user-bubble: #efe9df; /** Pioneer V22 user message bubble surface #EFE9DF. */
+  --hazel-gold-ink-strong: #5f4a2f; /** Pioneer V22 strong warm gold ink #5F4A2F (6.96:1 on gold-soft). */
+  --hazel-gold-ink-chip: #6d5436; /** Pioneer V22 warm gold chip ink #6D5436. */
+  --hazel-gold-ink-ui: #7a5f3e; /** Pioneer V22 warm gold UI ink #7A5F3E (4.94:1 on gold-soft). */
+  --hazel-cover-blue: #dfe6ec; /** Pioneer V22 code book cover surface #DFE6EC. */
+  --hazel-cover-blue-ink: #2c3547; /** Pioneer V22 code book cover ink #2C3547. */
+  --hazel-cover-gold: #e6e1d4; /** Pioneer V22 doc book cover surface #E6E1D4. */
+  --hazel-cover-gold-ink: #5b4a2f; /** Pioneer V22 doc book cover ink #5B4A2F. */
+  --hazel-cover-mint: #e3e5e1; /** Pioneer V22 map book cover surface #E3E5E1. */
+  --hazel-cover-mint-ink: #3f4a45; /** Pioneer V22 map book cover ink #3F4A45. */
+  --hazel-cover-rose: #ecdfe0; /** Pioneer V22 image book cover surface #ECDFE0. */
+  --hazel-cover-rose-ink: #6e3b46; /** Pioneer V22 image book cover ink #6E3B46. */
+  --hazel-term: #151a23; /** Pioneer V22 dark terminal surface #151A23. */
+  --hazel-term-text: #e6e8eb; /** Pioneer V22 dark terminal primary foreground #E6E8EB. */
+  --hazel-term-muted: #9aa3ad; /** Pioneer V22 dark terminal muted foreground #9AA3AD. */
   --pioneer-radius: 0.75rem;
   --pioneer-radius-4: 0.25rem;
+  --pioneer-radius-5: 0.3125rem;
   --pioneer-radius-6: 0.375rem;
   --pioneer-radius-8: 0.5rem;
   --pioneer-radius-9: 0.5625rem;
+  --pioneer-radius-10: 0.625rem;
   --pioneer-radius-12: 0.75rem;
+  --pioneer-radius-14: 0.875rem;
   --pioneer-radius-16: 1rem;
+  --pioneer-radius-18: 1.125rem;
+  --pioneer-radius-20: 1.25rem;
   --pioneer-space: 1rem;
   --pioneer-font-body:
     'Noto Sans SC', 'Microsoft YaHei UI', system-ui, sans-serif; /** Offline Noto Sans SC first; the runtime Inter dependency is removed per D-07. No remote font loading. */
@@ -47,4 +70,9 @@
   --pioneer-focus: var(--hazel-navy);
   --pioneer-muted: var(--hazel-secondary);
   --pioneer-notice: var(--hazel-warm);
+  --pioneer-rail: var(--hazel-rail);
+  --pioneer-seal: var(--hazel-seal);
+  --pioneer-seal-highlight: var(--hazel-seal-highlight);
+  --pioneer-seal-ink: var(--hazel-ink);
+  --pioneer-user-bubble: var(--hazel-user-bubble);
 }
