@@ -44,8 +44,10 @@ export function SessionTitle({
           setDraft(event.currentTarget.value);
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key === 'Escape') {
             event.preventDefault();
+            event.stopPropagation();
             finish(false);
           }
         }}
@@ -64,16 +66,23 @@ export function SessionTitle({
       </button>
     </form>
   ) : (
-    <h1>
+    <h1 className="v22-thread-title-heading">
       <button
         ref={button}
         type="button"
         className="session-title"
         aria-label="重命名会话"
-        title={`${title} · 点击重命名`}
+        title={`${title} · 点击或按 F2 重命名`}
         onClick={() => {
           setDraft(title);
           setEditing(true);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'F2') {
+            event.preventDefault();
+            setDraft(title);
+            setEditing(true);
+          }
         }}
       >
         {title}

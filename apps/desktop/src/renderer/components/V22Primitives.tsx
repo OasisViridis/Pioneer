@@ -11,6 +11,7 @@ const ICONS: Record<string, ReactNode> = {
     </>
   ),
   send: <path d="M8 13V3M4 7l4-4 4 4" />,
+  stop: <rect x="4.5" y="4.5" width="7" height="7" rx="1.4" />,
   sidebar: (
     <>
       <rect x="2" y="2.75" width="12" height="10.5" rx="2" />
@@ -77,6 +78,70 @@ const ICONS: Record<string, ReactNode> = {
     </>
   ),
   edit: <path d="M3 13l1-3.5 6.5-6.5 2.5 2.5L6.5 12z M9.5 4l2.5 2.5" />,
+  clock: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 5v3.2l2 1.3" />
+    </>
+  ),
+  shield: <path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z" />,
+  eye: (
+    <>
+      <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" />
+      <circle cx="8" cy="8" r="2" />
+    </>
+  ),
+  file: (
+    <>
+      <path d="M4 2.5h5l3 3v8H4z" />
+      <path d="M9 2.5v3h3" />
+    </>
+  ),
+  diff: (
+    <>
+      <path d="M5 2.5v7M2.5 6h5M8.5 13h5" />
+      <circle cx="11" cy="5" r="2" />
+    </>
+  ),
+  logs: <path d="M3 4h10M3 8h10M3 12h6" />,
+  layers: (
+    <>
+      <path d="M8 2.5l5.5 3L8 8.5 2.5 5.5z" />
+      <path d="M2.5 8.5L8 11.5l5.5-3" />
+    </>
+  ),
+  bolt: <path d="M9 2L4 9h4l-1 5 5-7H8z" />,
+  copy: (
+    <>
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+      <path d="M10.5 5.5V3.5a1 1 0 00-1-1h-6a1 1 0 00-1 1v6a1 1 0 001 1h2" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 7.2v3.5" />
+      <circle cx="8" cy="5.2" r=".6" fill="currentColor" />
+    </>
+  ),
+  alert: (
+    <>
+      <path d="M8 2.5l6 10.5H2z" />
+      <path d="M8 7v2.5" />
+      <circle cx="8" cy="11.2" r=".6" fill="currentColor" />
+    </>
+  ),
+  replay: <path d="M3 8a5 5 0 109-3M12 2.5V5H9.5" />,
+  sparkle: (
+    <path d="M8 2.5l1.3 4.2 4.2 1.3-4.2 1.3L8 13.5l-1.3-4.2L2.5 8l4.2-1.3z" />
+  ),
+  slash: <path d="M10.5 2.5l-5 11" />,
+  at: (
+    <>
+      <circle cx="8" cy="8" r="2.2" />
+      <path d="M10.2 8v1.3a1.5 1.5 0 003 0V8a5.2 5.2 0 10-2.5 4.4" />
+    </>
+  ),
 };
 
 export type V22IconName = keyof typeof ICONS;

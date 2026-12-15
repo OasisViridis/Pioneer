@@ -1,18 +1,24 @@
-import type { Dispatch } from 'react';
+import { useSyncExternalStore, type CSSProperties, type Dispatch } from 'react';
 import type {
   PanelId,
   Session,
   SessionId,
 } from '../../shared/contracts/session-workspace';
 import { createDockLayout } from '../../shared/docking';
-import type { SessionWorkspaceAction } from '../state/session-workspace-reducer';
-import type { SessionSaveStatus } from '../state/session-save-queue';
 import { resolveBranchOrigin } from '../state/session-branch-origin';
-import { PanelMenu } from './PanelMenu';
-import { SessionTitle } from './SessionTitle';
+import type { SessionSaveStatus } from '../state/session-save-queue';
+import type { SessionWorkspaceAction } from '../state/session-workspace-reducer';
+import { failureText, type RunViewState } from '../state/run-view';
+import { runViews } from '../state/run-view-instance';
+import { triageStatusOf } from '../state/triage';
 import { Conversation } from './Conversation';
 import { DockSurface } from './DockSurface';
+import { PanelMenu } from './PanelMenu';
+import { SessionTitle } from './SessionTitle';
+import { V22_COVER_TINT, V22Icon, workspaceMonogram } from './V22Primitives';
 import { panelNames, WorkbenchPanel } from './WorkbenchPanels';
+import { projectCoverKind, sessionStatusView } from './library-model';
+
 const panels: PanelId[] = [
   'context',
   'capabilities',
@@ -20,6 +26,50 @@ const panels: PanelId[] = [
   'diff',
   'outputs',
 ];
+
+interface HeaderRunStatus {
+  tone: 'run' | 'ok' | 'warn' | 'bad' | 'neutral' | 'local';
+  label: string;
+  pulsing: boolean;
+}
+
+function headerRunStatus(session: Session, run: RunViewState): HeaderRunStatus {
+  if (run.phase === 'authorizing') {
+    return { tone: 'warn', label: '授权中', pulsing: false };
+  }
+  switch (run.status) {
+    case 'starting':
+    case 'running':
+      return {
+        tone: 'run',
+        label: run.phase === 'stopping' ? '正在停止' : '运行中',
+        pulsing: true,
+      };
+    case 'stopping':
+      return { tone: 'run', label: '正在停止', pulsing: true };
+    case 'completed':
+      return { tone: 'ok', label: '已完成', pulsing: false };
+    case 'failed':
+      return {
+        tone: 'bad',
+        label: run.failureCode ? failureText(run.failureCode) : '失败',
+        pulsing: false,
+      };
+    case 'stopped':
+      return { tone: 'neutral', label: '已停止', pulsing: false };
+    case 'unknown':
+      return { tone: 'neutral', label: '结果未确认', pulsing: false };
+    default: {
+      const persisted = sessionStatusView(session);
+      return {
+        tone: persisted.tone,
+        label: persisted.label,
+        pulsing: false,
+      };
+    }
+  }
+}
+
 export function SessionWorkbench({
   session,
   sourceSession,
@@ -45,85 +95,231 @@ export function SessionWorkbench({
   const reset = (): void => {
     dispatch({ type: 'RESET_LAYOUT', id: session.id });
   };
+  const run = useSyncExternalStore(runViews.subscribe, () =>
+    runViews.get(session.id),
+  );
+  const status = headerRunStatus(session, run);
+  const triage = triageStatusOf(session);
+  const tint = V22_COVER_TINT[projectCoverKind(session.project)];
+
   return (
     <div className="workbench">
       <header className="workbench-toolbar">
         <div className="workbench-identity">
+          <span
+            className="v22-ws-badge v22-thread-badge"
+            style={
+              {
+                '--v22-badge-bg': tint.bg,
+                '--v22-badge-ink': tint.ink,
+              } as CSSProperties
+            }
+            aria-hidden="true"
+          >
+            {workspaceMonogram(session.project.name)}
+          </span>
+          <span className="v22-thread-ws" title={session.project.name}>
+            {session.project.name}
+          </span>
+          <V22Icon name="chevron" size={10} className="v22-thread-chevron" />
           <SessionTitle
             title={session.title}
             onRename={(title) => {
               dispatch({ type: 'RENAME_SESSION', id: session.id, title });
             }}
           />
-          <p>
-            {session.project.name} <span aria-hidden="true">/</span> 本地工作区
-          </p>
           {origin ? (
-            <p className="session-branch-origin">
-              {originView?.kind === 'available' ? (
-                <>
-                  来源：{originView.title} · 第 {originView.messageIndex + 1}{' '}
-                  条消息{' '}
-                  <button
-                    type="button"
-                    className="quiet-button"
-                    onClick={() => {
-                      dispatch({ type: 'OPEN_SESSION', id: origin.sessionId });
-                    }}
-                  >
-                    打开来源会话
-                  </button>
-                </>
-              ) : (
-                '来源不可用'
-              )}
-            </p>
+            originView?.kind === 'available' ? (
+              <span className="session-branch-origin v22-branch-capsule">
+                <button
+                  type="button"
+                  className="v22-branch-capsule__btn"
+                  aria-label="打开来源会话"
+                  title={`打开来源会话：${originView.title} · 第 ${String(originView.messageIndex + 1)} 条消息`}
+                  onClick={() => {
+                    dispatch({ type: 'OPEN_SESSION', id: origin.sessionId });
+                  }}
+                >
+                  <V22Icon name="fork" size={10} />
+                  <span>
+                    来源：{originView.title} · 第 {originView.messageIndex + 1}{' '}
+                    条消息
+                  </span>
+                </button>
+              </span>
+            ) : (
+              <span className="session-branch-origin v22-branch-capsule v22-branch-capsule--unavailable">
+                来源不可用
+              </span>
+            )
           ) : null}
-        </div>
-        {dock.hidden.includes('conversation') ? (
-          <button
-            className="button"
-            type="button"
-            onClick={() => {
-              dispatch({
-                type: 'TOGGLE_PANEL',
-                id: session.id,
-                panel: 'conversation',
-              });
-            }}
+          <span
+            className={
+              'v22-env-pill v22-thread-env' +
+              (workspaceReadOnly ? ' v22-env-pill--readonly' : '')
+            }
+            title={
+              workspaceReadOnly
+                ? '只读工作区：禁止修改文件'
+                : '本地工作区：受沙箱与单次 Grant 约束'
+            }
           >
-            恢复会话面板
-          </button>
-        ) : null}
-        <PanelMenu label="模块" summary="模块" className="module-picker">
-          {panels.map((panel) => (
+            <V22Icon name={workspaceReadOnly ? 'lock' : 'folder'} size={10} />
+            <span>{workspaceReadOnly ? '只读工作区' : '本地工作区'}</span>
+          </span>
+          <span
+            className="v22-thread-status"
+            data-tone={status.tone}
+            title={status.label}
+          >
+            <span
+              className={
+                'v22-status-dot' +
+                (status.pulsing ? ' v22-status-dot--pulse' : '')
+              }
+              aria-hidden="true"
+            />
+            <span>{status.label}</span>
+          </span>
+        </div>
+
+        <div className="v22-toolbar-actions">
+          {triage === 'active' ? (
+            <>
+              <button
+                type="button"
+                className="v22-toolbar-btn"
+                aria-label="暂缓"
+                title="暂缓此会话"
+                onClick={() => {
+                  dispatch({
+                    type: 'SET_SESSION_TRIAGE',
+                    id: session.id,
+                    status: 'snoozed',
+                  });
+                }}
+              >
+                <V22Icon name="alarm" size={13} />
+                <span className="v22-toolbar-btn__label">暂缓</span>
+              </button>
+              <button
+                type="button"
+                className="v22-toolbar-btn"
+                aria-label="收尾"
+                title="收尾归档此会话"
+                onClick={() => {
+                  dispatch({
+                    type: 'SET_SESSION_TRIAGE',
+                    id: session.id,
+                    status: 'settled',
+                  });
+                }}
+              >
+                <V22Icon name="archive" size={13} />
+                <span className="v22-toolbar-btn__label">收尾</span>
+              </button>
+            </>
+          ) : triage === 'snoozed' ? (
+            <>
+              <button
+                type="button"
+                className="v22-toolbar-btn"
+                aria-label="唤醒"
+                title="恢复为进行中"
+                onClick={() => {
+                  dispatch({
+                    type: 'SET_SESSION_TRIAGE',
+                    id: session.id,
+                    status: 'active',
+                  });
+                }}
+              >
+                <V22Icon name="alarm" size={13} />
+                <span className="v22-toolbar-btn__label">唤醒</span>
+              </button>
+              <button
+                type="button"
+                className="v22-toolbar-btn"
+                aria-label="收尾"
+                title="收尾归档此会话"
+                onClick={() => {
+                  dispatch({
+                    type: 'SET_SESSION_TRIAGE',
+                    id: session.id,
+                    status: 'settled',
+                  });
+                }}
+              >
+                <V22Icon name="archive" size={13} />
+                <span className="v22-toolbar-btn__label">收尾</span>
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              key={panel}
-              aria-pressed={!dock.hidden.includes(panel)}
+              className="v22-toolbar-btn"
+              aria-label="移回进行中"
+              title="移回进行中"
               onClick={() => {
-                dispatch({ type: 'TOGGLE_PANEL', id: session.id, panel });
+                dispatch({
+                  type: 'SET_SESSION_TRIAGE',
+                  id: session.id,
+                  status: 'active',
+                });
               }}
             >
-              {dock.hidden.includes(panel) ? '+ ' : '✓ '}
-              {panelNames[panel]}
+              <V22Icon name="undo" size={13} />
+              <span className="v22-toolbar-btn__label">移回进行中</span>
             </button>
-          ))}
-        </PanelMenu>
-        <PanelMenu label="布局操作" summary="布局">
-          <button type="button" onClick={reset}>
-            恢复默认布局
-          </button>
-          <button
-            type="button"
-            disabled={!saved}
-            onClick={() => {
-              dispatch({ type: 'RESTORE_SAVED_LAYOUT', id: session.id });
-            }}
-          >
-            恢复已存布局
-          </button>
-        </PanelMenu>
+          )}
+
+          <span className="v22-toolbar-sep" aria-hidden="true" />
+
+          {dock.hidden.includes('conversation') ? (
+            <button
+              className="button v22-toolbar-btn"
+              type="button"
+              onClick={() => {
+                dispatch({
+                  type: 'TOGGLE_PANEL',
+                  id: session.id,
+                  panel: 'conversation',
+                });
+              }}
+            >
+              恢复会话面板
+            </button>
+          ) : null}
+          <PanelMenu label="模块" summary="模块" className="module-picker">
+            {panels.map((panel) => (
+              <button
+                type="button"
+                key={panel}
+                aria-pressed={!dock.hidden.includes(panel)}
+                onClick={() => {
+                  dispatch({ type: 'TOGGLE_PANEL', id: session.id, panel });
+                }}
+              >
+                {dock.hidden.includes(panel) ? '+ ' : '✓ '}
+                {panelNames[panel]}
+              </button>
+            ))}
+          </PanelMenu>
+          <PanelMenu label="布局操作" summary="布局">
+            <button type="button" onClick={reset}>
+              恢复默认布局
+            </button>
+            <button
+              type="button"
+              disabled={!saved}
+              onClick={() => {
+                dispatch({ type: 'RESTORE_SAVED_LAYOUT', id: session.id });
+              }}
+            >
+              恢复已存布局
+            </button>
+          </PanelMenu>
+        </div>
       </header>
       <div
         className={
