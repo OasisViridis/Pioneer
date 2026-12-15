@@ -124,29 +124,47 @@ function sessionWithMessages(): SessionWorkspaceState {
 }
 
 describe('session triage persistence v8 -> v9 (#141)', () => {
-  it('loads a v8 record as v9 with default active triage and keeps all session data', () => {
+  it('loads a v8 record as v9 without expanding byte size and defaults triage to active', () => {
     const old = v8Record();
     const bytes = JSON.stringify(old);
     const restored = loadRecord(old);
     expect(SESSION_STATE_VERSION).toBe(9);
     expect(restored.version).toBe(9);
     const session = restored.state.sessions[0];
-    expect(session?.triage).toBe('active');
-    expect(session?.triageUpdatedAt).toBeNull();
-    expect(session?.messages).toEqual(['kept message']);
-    expect(session?.runHistory).toEqual([runRecord]);
-    expect(session?.branchOrigin).toBeNull();
+    if (!session) throw new Error('Expected restored session.');
+    expect(session.triage).toBeUndefined();
+    expect(session.triageUpdatedAt).toBeUndefined();
+    expect(triageStatusOf(session)).toBe('active');
+    expect(triageUpdatedAtOf(session)).toBeNull();
+    expect(session.messages).toEqual(['kept message']);
+    expect(session.runHistory).toEqual([runRecord]);
+    expect(session.branchOrigin).toBeNull();
     expect(JSON.stringify(old)).toBe(bytes);
+    expect(JSON.stringify(restored).length).toBe(bytes.length);
     expect(SessionStateRecordSchema.parse(restored)).toEqual(restored);
   });
 
-  it('normalizes a v9 record that omits the new optional triage fields', () => {
+  it('rejects v9-only triage fields inside a strict v8 record', () => {
+    const invalidV8 = {
+      version: 8,
+      state: recordWithSession({
+        ...sessionWithoutTriage(),
+        triage: 'snoozed',
+      }),
+    };
+    expect(() => loadRecord(invalidV8)).toThrow();
+  });
+
+  it('loads a v9 record that omits optional triage fields without expanding it', () => {
     const restored = loadRecord({
       version: 9,
       state: recordWithSession(sessionWithoutTriage()),
     });
-    expect(restored.state.sessions[0]?.triage).toBe('active');
-    expect(restored.state.sessions[0]?.triageUpdatedAt).toBeNull();
+    const session = restored.state.sessions[0];
+    if (!session) throw new Error('Expected restored session.');
+    expect(session.triage).toBeUndefined();
+    expect(triageStatusOf(session)).toBe('active');
+    expect(triageUpdatedAtOf(session)).toBeNull();
   });
 
   it('round-trips every triage status with its timestamp', () => {

@@ -263,27 +263,29 @@ function upgradeSession(
   };
 }
 
-function withDefaultTriage(
-  session: SessionStateRecord['state']['sessions'][number],
-): SessionStateRecord['state']['sessions'][number] {
-  return {
-    ...session,
-    triage: session.triage ?? 'active',
-    triageUpdatedAt: session.triageUpdatedAt ?? null,
-  };
-}
-
+const V8SessionSchema = V7SessionSchema.extend({
+  branchOrigin: BranchOriginSchema.nullable().optional(),
+})
+  .superRefine((session, context) => {
+    if (session.branchOrigin?.sessionId === session.id)
+      context.addIssue({
+        code: 'custom',
+        path: ['branchOrigin', 'sessionId'],
+        message: 'A session cannot branch from itself.',
+      });
+  })
+  .strict();
+const V8StateSchema = LegacyStateObjectSchema.extend({
+  sessions: z.array(V8SessionSchema).max(10_000),
+}).superRefine(validateWorkspaceState);
 const V8RecordSchema = z
-  .object({ version: z.literal(8), state: SessionStateSchema })
+  .object({ version: z.literal(8), state: V8StateSchema })
   .strict();
 function migrateV8(input: unknown): SessionStateRecord {
   const old = V8RecordSchema.parse(input);
   return SessionStateRecordSchema.parse({
     version: SESSION_STATE_VERSION,
-    state: {
-      ...old.state,
-      sessions: old.state.sessions.map(withDefaultTriage),
-    },
+    state: old.state,
   });
 }
 
@@ -413,16 +415,8 @@ function migrateV4(input: unknown): SessionStateRecord {
 export function loadRecord(input: unknown): SessionStateRecord {
   if (typeof input !== 'object' || input === null || !('version' in input))
     throw new Error('Unsupported session state record.');
-  if (input.version === SESSION_STATE_VERSION) {
-    const current = SessionStateRecordSchema.parse(input);
-    return {
-      ...current,
-      state: {
-        ...current.state,
-        sessions: current.state.sessions.map(withDefaultTriage),
-      },
-    };
-  }
+  if (input.version === SESSION_STATE_VERSION)
+    return SessionStateRecordSchema.parse(input);
   if (input.version === 8) return migrateV8(input);
   if (input.version === 7) return migrateV7(input);
   if (input.version === 6) return migrateV6(input);
