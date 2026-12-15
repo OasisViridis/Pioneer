@@ -5,6 +5,7 @@ import { LIBRARY_TAB_ID, SETTINGS_TAB_ID } from './tabs';
 
 export { LIBRARY_TAB_ID, SETTINGS_TAB_ID } from './tabs';
 export type SessionId = `session:${string}`;
+export type SessionTriageStatus = 'active' | 'snoozed' | 'settled';
 /** Position plus a text snapshot permits detecting a changed source history. */
 export interface BranchOrigin {
   sessionId: SessionId;
@@ -45,6 +46,9 @@ export interface Session extends Omit<
 > {
   /** Missing on records migrated from v7 to preserve their size. */
   branchOrigin?: BranchOrigin | null;
+  /** Triage grouping only; never deletes a session or stops its runs. */
+  triage?: SessionTriageStatus;
+  triageUpdatedAt?: number | null;
   dock: DockLayout;
   savedDock: DockLayout | null;
   layoutHistory: Pick<

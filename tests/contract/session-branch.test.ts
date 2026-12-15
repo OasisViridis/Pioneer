@@ -164,15 +164,19 @@ describe('branching a saved conversation', () => {
       version: 7,
       state: {
         ...state,
-        sessions: state.sessions.map(({ branchOrigin, ...session }) => {
-          expect(branchOrigin).toBeNull();
-          return session;
-        }),
+        sessions: state.sessions.map(
+          ({ branchOrigin, triage, triageUpdatedAt, ...session }) => {
+            expect(branchOrigin).toBeNull();
+            expect(triage).toBe('active');
+            expect(triageUpdatedAt).toBeNull();
+            return session;
+          },
+        ),
       },
     };
     const bytes = JSON.stringify(old);
     const restored = loadRecord(old);
-    expect(SESSION_STATE_VERSION).toBe(8);
+    expect(SESSION_STATE_VERSION).toBe(9);
     expect(restored.state.sessions[0]?.branchOrigin).toBeUndefined();
     expect(restored.state.sessions[0]?.messages).toEqual([
       'first message',
