@@ -839,6 +839,27 @@
   box-shadow: 0 0 0 1px var(--pioneer-border);
 }
 
+.v22-inbox-trigger {
+  position: relative;
+}
+
+.v22-inbox-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 9999px;
+  background: var(--pioneer-seal);
+  color: var(--pioneer-seal-ink);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .session-branch-badge {
   background: var(--hazel-mint);
   border-radius: var(--pioneer-radius-5);

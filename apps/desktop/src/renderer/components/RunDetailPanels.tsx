@@ -1,13 +1,21 @@
 import { useSyncExternalStore } from 'react';
 
+import { EGRESS_FILE_BYTES } from '../../shared/contracts/egress';
+import type { RunEvent } from '../../shared/contracts/pioneer-run';
 import type { Session } from '../../shared/contracts/session-workspace';
 import type {
   RunContextCall,
   RunContextMaterial,
 } from '../../shared/contracts/run-context';
 import type { SessionRunStatus } from '../../shared/contracts/session-run-history';
+import { computeContextRingUsage } from '../state/composer-commands';
 import { runViews } from '../state/run-view-instance';
-import { describe, visibleStatus, type RunViewState } from '../state/run-view';
+import {
+  describe,
+  visibleStatus,
+  type RunDisplayEvent,
+  type RunViewState,
+} from '../state/run-view';
 import {
   callCodeText,
   callStateText,
@@ -21,6 +29,7 @@ import {
   visibleMaterials,
 } from '../state/run-panels';
 import { ProjectOverview } from './ProjectOverview';
+import { V22Icon, type V22IconName } from './V22Primitives';
 
 /**
  * P3-A workbench panels: the current run's context, capability use and event
@@ -144,6 +153,8 @@ export function RunContextPanel({
 }): React.JSX.Element {
   const state = useRun(session);
   const run = panelRun(session, state);
+  const totalBytes = run.materials.reduce((sum, item) => sum + item.bytes, 0);
+  const usage = computeContextRingUsage(totalBytes, EGRESS_FILE_BYTES);
   const sourceNote = run.fromSnapshot
     ? '摘要来自本机保存的上次运行；没有补造未记录的材料。'
     : run.contextState === 'ready'
@@ -152,13 +163,25 @@ export function RunContextPanel({
         ? '上下文不可用；不显示材料清单，避免把未确认状态当成已读取。'
         : '尚未取得运行上下文；只显示已批准的清单，不推断已读取。';
   return (
-    <div className="module-content run-detail">
+    <div className="module-content run-detail v22-panel-body">
       <RunIdentity session={session} run={run} />
-      {run.runId === null ? (
-        <div className="module-empty">
-          <span className="empty-symbol" aria-hidden="true">
-            ▤
+      {run.runId !== null && run.materials.length > 0 ? (
+        <div className="v22-ctx-meter">
+          <span className="v22-ctx-meter__label">上下文占用</span>
+          <span className="v22-ctx-meter__track" aria-hidden="true">
+            <span
+              className={
+                'v22-ctx-meter__fill' +
+                (usage.warn ? ' v22-ctx-meter__fill--warn' : '')
+              }
+              style={{ width: `${String(usage.percent)}%` }}
+            />
           </span>
+          <span className="v22-ctx-meter__pct">{String(usage.percent)}%</span>
+        </div>
+      ) : null}
+      {run.runId === null ? (
+        <div className="module-empty v22-panel-empty">
           <h3>
             {run.summaryMissing
               ? '上次运行没有可用的终态摘要'
@@ -187,33 +210,54 @@ export function RunContextPanel({
         <p className="metadata">本次运行没有批准任何外发材料。</p>
       ) : null}
       {run.materials.length > 0 ? (
-        <ul className="run-material-list" aria-label="运行上下文材料">
-          {run.materials.map((material) => {
-            const reason = materialReasonText(material.reason, material.state);
-            return (
-              <li key={material.path} className="run-material">
-                <div className="run-material__head">
-                  <span className="run-material__path">{material.path}</span>
-                  <span
-                    className={`run-material__state run-material__state--${material.state}`}
-                  >
-                    {materialStateText(material.state)}
-                  </span>
-                </div>
-                <p className="metadata">
-                  {material.bytes} B · SHA-256 {material.sha256.slice(0, 12)}…
-                  {material.readAt
-                    ? ` · ${material.state === 'scanned' ? '扫描于' : '读取于'} ${formatUtcTime(material.readAt)} UTC`
-                    : ''}
-                </p>
-                {reason ? <p className="form-error">{reason}</p> : null}
-              </li>
-            );
-          })}
-        </ul>
+        <section className="v22-panel-section">
+          <h3 className="run-detail__heading">
+            已批准材料{' '}
+            <span className="v22-count-num">{run.materials.length}</span>
+          </h3>
+          <ul className="run-material-list" aria-label="运行上下文材料">
+            {run.materials.map((material) => {
+              const reason = materialReasonText(
+                material.reason,
+                material.state,
+              );
+              return (
+                <li key={material.path} className="run-material">
+                  <div className="run-material__head">
+                    <span className="v22-material-id">
+                      <V22Icon
+                        name="file"
+                        size={12}
+                        className="v22-material-icon"
+                      />
+                      <span
+                        className="run-material__path"
+                        title={material.path}
+                      >
+                        {material.path}
+                      </span>
+                    </span>
+                    <span
+                      className={`run-material__state run-material__state--${material.state}`}
+                    >
+                      {materialStateText(material.state)}
+                    </span>
+                  </div>
+                  <p className="metadata">
+                    {material.bytes} B · SHA-256 {material.sha256.slice(0, 12)}…
+                    {material.readAt
+                      ? ` · ${material.state === 'scanned' ? '扫描于' : '读取于'} ${formatUtcTime(material.readAt)} UTC`
+                      : ''}
+                  </p>
+                  {reason ? <p className="form-error">{reason}</p> : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       ) : null}
       {run.runId !== null ? <p className="metadata">{sourceNote}</p> : null}
-      <details className="run-overview">
+      <details className="run-overview v22-panel-details">
         <summary>项目元数据（不随运行发送）</summary>
         <p className="metadata">
           这里只显示本机项目信息，不是本次运行批准或读取的材料。
@@ -221,7 +265,7 @@ export function RunContextPanel({
         <ProjectOverview project={session.project} />
       </details>
       {state.authorization !== null ? (
-        <details className="run-authorization">
+        <details className="run-authorization v22-panel-details">
           <summary>本次授权摘要</summary>
           <dl className="metadata-list">
             <div>
@@ -247,7 +291,27 @@ export function RunContextPanel({
   );
 }
 
-const TOOL_ROWS = ['read_file', 'list_directory', 'search_in_files'] as const;
+const TOOL_ROWS: readonly {
+  tool: 'read_file' | 'list_directory' | 'search_in_files';
+  icon: V22IconName;
+  detail: string;
+}[] = [
+  {
+    tool: 'read_file',
+    icon: 'eye',
+    detail: '受批准路径的只读文件读取',
+  },
+  {
+    tool: 'list_directory',
+    icon: 'folder',
+    detail: '工作区目录索引扫描',
+  },
+  {
+    tool: 'search_in_files',
+    icon: 'search',
+    detail: '受边界约束的文本检索',
+  },
+];
 
 export function RunCapabilitiesPanel({
   session,
@@ -257,41 +321,72 @@ export function RunCapabilitiesPanel({
   const state = useRun(session);
   const run = panelRun(session, state);
   const authorized = run.tools;
+  const writeAuthorized = authorized.includes('edit_file');
   return (
-    <div className="module-content run-detail">
+    <div className="module-content run-detail v22-panel-body">
       <RunIdentity session={session} run={run} />
       {run.summaryMissing ? (
         <p className="metadata" role="status">
           上次运行没有可用的终态摘要，无法显示授权工具或调用记录。
         </p>
       ) : null}
-      <h3 className="run-detail__heading">可用能力</h3>
-      <dl className="capability-list">
-        {TOOL_ROWS.map((tool) => (
-          <div key={tool}>
-            <dt>{toolLabel(tool)}</dt>
-            <dd>
-              {run.runId === null
-                ? run.summaryMissing
-                  ? '摘要不可用'
-                  : '尚未授权'
-                : authorized.includes(tool)
-                  ? '本次运行已授权 · 只读'
-                  : '本次未授权'}
+      <section className="v22-panel-section">
+        <h3 className="run-detail__heading">可用能力</h3>
+        <dl className="capability-list v22-cap-list">
+          {TOOL_ROWS.map(({ tool, icon, detail }) => {
+            const ok = run.runId !== null && authorized.includes(tool);
+            return (
+              <div key={tool} className="v22-cap-row">
+                <span className="v22-cap-icon" aria-hidden="true">
+                  <V22Icon name={icon} size={13} />
+                </span>
+                <div className="v22-cap-copy">
+                  <dt>{toolLabel(tool)}</dt>
+                  <span className="v22-cap-detail">{detail}</span>
+                </div>
+                <dd className="v22-cap-pill" data-tone={ok ? 'ok' : 'neutral'}>
+                  {run.runId === null
+                    ? run.summaryMissing
+                      ? '摘要不可用'
+                      : '尚未授权'
+                    : ok
+                      ? '本次运行已授权 · 只读'
+                      : '本次未授权'}
+                </dd>
+              </div>
+            );
+          })}
+          <div className="v22-cap-row">
+            <span className="v22-cap-icon" aria-hidden="true">
+              <V22Icon name="edit" size={13} />
+            </span>
+            <div className="v22-cap-copy">
+              <dt>写入工作区</dt>
+              <span className="v22-cap-detail">
+                单文件 ≤64 KiB · 需单次 Grant
+              </span>
+            </div>
+            <dd
+              className="v22-cap-pill"
+              data-tone={writeAuthorized ? 'warn' : 'neutral'}
+            >
+              {writeAuthorized ? '可修改所选文本文件' : '未授权'}
             </dd>
           </div>
-        ))}
-        <div>
-          <dt>写入工作区</dt>
-          <dd>
-            {authorized.includes('edit_file') ? '可修改所选文本文件' : '未授权'}
-          </dd>
-        </div>
-        <div>
-          <dt>执行命令</dt>
-          <dd>未提供（P2 只读边界）</dd>
-        </div>
-      </dl>
+          <div className="v22-cap-row">
+            <span className="v22-cap-icon" aria-hidden="true">
+              <V22Icon name="terminal" size={13} />
+            </span>
+            <div className="v22-cap-copy">
+              <dt>执行命令</dt>
+              <span className="v22-cap-detail">工程构建默认隔离命令执行</span>
+            </div>
+            <dd className="v22-cap-pill" data-tone="bad">
+              未提供（P2 只读边界）
+            </dd>
+          </div>
+        </dl>
+      </section>
       {state.authorization !== null ? (
         <p className="metadata">
           {`授权于 ${state.authorization.expiresAt} 到期；授权不代表已经调用。`}
@@ -301,62 +396,84 @@ export function RunCapabilitiesPanel({
           重启后只保留本次运行的工具清单，不保留授权到期时间。
         </p>
       ) : null}
-      <h3 className="run-detail__heading">本次调用的工具</h3>
-      {run.calls.length === 0 ? (
-        <p className="metadata">
-          {run.runId === null
-            ? run.summaryMissing
-              ? '上次运行没有可用的终态摘要，无法列出工具调用。'
-              : '还没有运行，因此没有工具调用。'
-            : run.omittedHistory
-              ? '事件已截断，无法确认本次运行是否请求过工具。'
-              : '本次运行尚未请求工具。'}
-        </p>
-      ) : (
-        <>
-          <ol className="capability-calls" aria-label="工具调用记录">
-            {run.calls.map((call) => (
-              <li
-                key={call.callId}
-                className={`capability-call capability-call--${call.state}`}
-              >
-                <div className="capability-call__head">
-                  <span>{toolLabel(call.tool)}</span>
-                  <span
-                    className={`capability-state capability-state--${call.state}`}
-                  >
-                    {callStateText(call.state)}
-                  </span>
-                </div>
-                <p className="metadata">
-                  {call.callId}
-                  {call.target === null
-                    ? call.tool === null
-                      ? ''
-                      : ' · 目标不可显示（敏感或无效路径）'
-                    : ` · ${call.target}`}
-                </p>
-                {call.code === null ? null : (
-                  <p className="capability-call__reason">
-                    {callCodeText(call.code)}
-                    <code className="capability-call__code">{call.code}</code>
-                  </p>
-                )}
-              </li>
-            ))}
-          </ol>
-          {run.omittedHistory ? (
-            <p className="metadata" role="status">
-              事件已截断，调用记录可能不完整。
-            </p>
+      <section className="v22-panel-section">
+        <h3 className="run-detail__heading">
+          本次调用的工具{' '}
+          {run.calls.length > 0 ? (
+            <span className="v22-count-num">{run.calls.length}</span>
           ) : null}
-        </>
-      )}
+        </h3>
+        {run.calls.length === 0 ? (
+          <p className="metadata">
+            {run.runId === null
+              ? run.summaryMissing
+                ? '上次运行没有可用的终态摘要，无法列出工具调用。'
+                : '还没有运行，因此没有工具调用。'
+              : run.omittedHistory
+                ? '事件已截断，无法确认本次运行是否请求过工具。'
+                : '本次运行尚未请求工具。'}
+          </p>
+        ) : (
+          <>
+            <ol className="capability-calls" aria-label="工具调用记录">
+              {run.calls.map((call) => (
+                <li
+                  key={call.callId}
+                  className={`capability-call capability-call--${call.state}`}
+                >
+                  <div className="capability-call__head">
+                    <span className="v22-cap-call-tool">
+                      {toolLabel(call.tool)}
+                    </span>
+                    <span
+                      className={`capability-state capability-state--${call.state}`}
+                    >
+                      {callStateText(call.state)}
+                    </span>
+                  </div>
+                  <p className="metadata v22-cap-call-meta">
+                    {call.callId}
+                    {call.target === null
+                      ? call.tool === null
+                        ? ''
+                        : ' · 目标不可显示（敏感或无效路径）'
+                      : ` · ${call.target}`}
+                  </p>
+                  {call.code === null ? null : (
+                    <p className="capability-call__reason">
+                      {callCodeText(call.code)}
+                      <code className="capability-call__code">{call.code}</code>
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {run.omittedHistory ? (
+              <p className="metadata" role="status">
+                事件已截断，调用记录可能不完整。
+              </p>
+            ) : null}
+          </>
+        )}
+      </section>
       <p className="metadata">
         拒绝、失败与取消分别标注，不会显示成空结果；未提供的写入与命令能力不会被猜测为可用。
       </p>
     </div>
   );
+}
+
+function logLevelOf(
+  event: RunEvent,
+  display: RunDisplayEvent,
+): {
+  label: 'INFO' | 'TOOL' | 'OK' | 'WARN';
+  tone: 'info' | 'tool' | 'ok' | 'warn';
+} {
+  if (display.tone === 'error') return { label: 'WARN', tone: 'warn' };
+  if (display.tone === 'tool') return { label: 'TOOL', tone: 'tool' };
+  if (event.body.type === 'run.completed') return { label: 'OK', tone: 'ok' };
+  return { label: 'INFO', tone: 'info' };
 }
 
 export function RunLogPanel({
@@ -378,7 +495,7 @@ export function RunLogPanel({
     );
   const live = run.runId !== null && !run.fromSnapshot;
   return (
-    <div className="module-content run-detail">
+    <div className="module-content run-detail v22-panel-body">
       <RunIdentity session={session} run={run} />
       {state.ignoredEvents > 0 ? (
         <p role="alert" className="form-error">
@@ -396,62 +513,85 @@ export function RunLogPanel({
         </p>
       ) : null}
       {live && entries.length > 0 ? (
-        <ol className="run-log-entries" aria-label="运行事件">
-          {entries.map(({ event, display }) => (
-            <li
-              key={event.seq}
-              className={`run-event run-event--${display.tone}`}
-            >
-              <p className="run-event__meta metadata">
-                {`#${String(event.seq)} · ${formatUtcTime(event.at)} UTC · ${event.source}`}
-                {event.body.type === 'tool.result'
-                  ? ` · ${event.body.result.status}`
-                  : ''}
-              </p>
-              {display.kind === 'text' ? (
-                <p>{display.text}</p>
-              ) : (
-                <span>
-                  {display.kind === 'tool-requested'
-                    ? `工具请求：${display.text}`
-                    : display.kind === 'tool-result'
-                      ? `工具结果：${display.text}`
-                      : display.text}
+        <ol className="run-log-entries v22-log-list" aria-label="运行事件">
+          {entries.map(({ event, display }) => {
+            const level = logLevelOf(event, display);
+            return (
+              <li
+                key={event.seq}
+                className={`run-event run-event--${display.tone} v22-log-row`}
+                title={`#${String(event.seq)} · ${formatUtcTime(event.at)} UTC · ${event.source}`}
+              >
+                <span className="v22-log-time">{formatUtcTime(event.at)}</span>
+                <span className={`v22-log-level v22-log-level--${level.tone}`}>
+                  {level.label}
                 </span>
-              )}
-            </li>
-          ))}
+                <span className="v22-log-body">
+                  {display.kind === 'text' ? (
+                    <span>{display.text}</span>
+                  ) : (
+                    <span>
+                      {display.kind === 'tool-requested'
+                        ? `工具请求：${display.text}`
+                        : display.kind === 'tool-result'
+                          ? `工具结果：${display.text}`
+                          : display.text}
+                    </span>
+                  )}
+                  {event.body.type === 'tool.result' ? (
+                    <span className="v22-log-status">
+                      {` · ${event.body.result.status}`}
+                    </span>
+                  ) : null}
+                </span>
+              </li>
+            );
+          })}
         </ol>
       ) : run.fromSnapshot && run.calls.length > 0 ? (
         <>
           <h3 className="run-detail__heading">调用摘要</h3>
-          <ol className="run-log-entries" aria-label="运行调用摘要">
-            {run.calls.map((call) => (
-              <li key={call.callId} className="run-event run-event--tool">
-                <p className="run-event__meta metadata">
-                  {`${call.callId} · ${formatUtcTime(call.at)} UTC`}
-                </p>
-                <span>
-                  {`${toolLabel(call.tool)} · ${callStateText(call.state)}`}
-                </span>
-                {call.code === null ? null : (
-                  <p className="capability-call__reason">
-                    {callCodeText(call.code)}
-                    <code className="capability-call__code">{call.code}</code>
-                  </p>
-                )}
-              </li>
-            ))}
+          <ol
+            className="run-log-entries v22-log-list"
+            aria-label="运行调用摘要"
+          >
+            {run.calls.map((call) => {
+              const bad = call.state === 'rejected' || call.state === 'failed';
+              return (
+                <li
+                  key={call.callId}
+                  className="run-event run-event--tool v22-log-row"
+                  title={`${call.callId} · ${formatUtcTime(call.at)} UTC`}
+                >
+                  <span className="v22-log-time">{formatUtcTime(call.at)}</span>
+                  <span
+                    className={`v22-log-level v22-log-level--${bad ? 'warn' : 'tool'}`}
+                  >
+                    {bad ? 'WARN' : 'TOOL'}
+                  </span>
+                  <span className="v22-log-body">
+                    <span>
+                      {`${toolLabel(call.tool)} · ${callStateText(call.state)}`}
+                    </span>
+                    {call.code === null ? null : (
+                      <span className="capability-call__reason">
+                        {` · ${callCodeText(call.code)} `}
+                        <code className="capability-call__code">
+                          {call.code}
+                        </code>
+                      </span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
           </ol>
           <p className="metadata">
             事件流仅保存在运行期间；重启后这里显示有界调用摘要，不重放未保存的事件。
           </p>
         </>
       ) : (
-        <div className="module-empty">
-          <span className="empty-symbol" aria-hidden="true">
-            ≡
-          </span>
+        <div className="module-empty v22-panel-empty">
           <h3>
             {run.runId === null
               ? run.summaryMissing

@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectSummary } from '../shared/contracts/catalog';
+import type { PanelId, SessionId } from '../shared/contracts/session-workspace';
 import { Modal } from './components/Modal';
 import { ProjectLibrary } from './components/ProjectLibrary';
 import { SessionTabStrip } from './components/SessionTabStrip';
 import { SessionWorkbench } from './components/SessionWorkbench';
 import { SettingsView } from './components/SettingsView';
+import {
+  buildPrioritizedInbox,
+  CommandPalette,
+  InboxPopover,
+  Toasts,
+  type V22Toast,
+} from './components/V22Overlays';
 import { V22Icon } from './components/V22Primitives';
 import { useCatalog } from './hooks/use-catalog';
 import { useSessionState } from './hooks/use-session-state';
+import { shouldIgnoreComposerShortcut } from './state/composer-commands';
+import { inspectorUiStore } from './state/inspector-ui-store';
 import {
   canNavigateBack,
   canNavigateForward,
@@ -20,6 +30,7 @@ import {
   type NavigationHistoryState,
   type NavigationTarget,
 } from './state/navigation-history';
+import { runViews } from './state/run-view-instance';
 import './styles/motion.css';
 
 function isTextInputElement(target: EventTarget | null): boolean {
@@ -37,11 +48,61 @@ export const App = (): React.JSX.Element => {
   const catalog = useCatalog();
   const sessions = useSessionState(window.pioneer);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [toasts, setToasts] = useState<V22Toast[]>([]);
+  const [, setRunTick] = useState(0);
   const [navHistory, setNavHistory] = useState<NavigationHistoryState>(() =>
     createNavigationHistory('library'),
   );
   const hydratedRef = useRef(false);
   const navStepRef = useRef(false);
+  const toastTimersRef = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    return runViews.subscribe(() => {
+      setRunTick((tick) => tick + 1);
+    });
+  }, []);
+
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) {
+        window.clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, []);
+
+  const dismissToast = useCallback((id: string): void => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (
+      text: string,
+      tone: V22Toast['tone'] = 'neutral',
+      options?: Pick<V22Toast, 'actionLabel' | 'onAction'>,
+    ): void => {
+      const id = `toast:${crypto.randomUUID()}`;
+      setToasts((current) => [
+        ...current.slice(-3),
+        { id, text, tone, ...options },
+      ]);
+      const timer = window.setTimeout(() => {
+        toastTimersRef.current.delete(id);
+        setToasts((current) => current.filter((toast) => toast.id !== id));
+      }, 4500);
+      toastTimersRef.current.set(id, timer);
+    },
+    [],
+  );
 
   useEffect(() => {
     let current = true;
@@ -58,6 +119,10 @@ export const App = (): React.JSX.Element => {
   }, []);
 
   const { state, dispatch } = sessions;
+
+  const inbox = buildPrioritizedInbox(state.sessions, (sessionId) =>
+    runViews.get(sessionId),
+  );
 
   const validNavTargets = useMemo(
     () =>
@@ -124,7 +189,19 @@ export const App = (): React.JSX.Element => {
 
   useEffect(() => {
     const handleGlobalShortcut = (event: KeyboardEvent): void => {
-      if (event.isComposing) return;
+      if (shouldIgnoreComposerShortcut(event)) return;
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.code === 'KeyK'
+      ) {
+        if (document.querySelector('dialog[open]')) return;
+        event.preventDefault();
+        setInboxOpen(false);
+        setPaletteOpen((open) => !open);
+        return;
+      }
       if (
         (event.ctrlKey || event.metaKey) &&
         !event.altKey &&
@@ -139,6 +216,18 @@ export const App = (): React.JSX.Element => {
       if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
         return;
       if (isTextInputElement(event.target)) return;
+      if (event.code === 'Comma') {
+        event.preventDefault();
+        setPaletteOpen(false);
+        setInboxOpen(false);
+        if (state.activeTabId === 'settings') {
+          if (canNavigateBack(navHistory)) handleNavBack();
+          else dispatch({ type: 'ACTIVATE_TAB', tabId: 'library' });
+        } else {
+          dispatch({ type: 'ACTIVATE_TAB', tabId: 'settings' });
+        }
+        return;
+      }
       if (event.code === 'Digit0') {
         event.preventDefault();
         dispatch({ type: 'ACTIVATE_TAB', tabId: 'library' });
@@ -154,7 +243,13 @@ export const App = (): React.JSX.Element => {
     return () => {
       window.removeEventListener('keydown', handleGlobalShortcut);
     };
-  }, [dispatch, handleNavBack, handleNavForward]);
+  }, [
+    dispatch,
+    handleNavBack,
+    handleNavForward,
+    navHistory,
+    state.activeTabId,
+  ]);
 
   const active = state.sessions.find(
     (session) => session.id === state.activeTabId,
@@ -167,11 +262,44 @@ export const App = (): React.JSX.Element => {
         : sessions.reloadHeld
           ? '已保存到本机，请再次刷新。'
           : '已保存到本机';
-  const createSession = (project: ProjectSummary, draft?: string): void => {
-    const id = `session:${crypto.randomUUID()}` as const;
-    if (!dispatch({ type: 'CREATE_SESSION', id, project })) return;
-    if (draft?.trim()) dispatch({ type: 'UPDATE_DRAFT', id, value: draft });
-  };
+  const createSession = useCallback(
+    (project: ProjectSummary, draft?: string): void => {
+      const id = `session:${crypto.randomUUID()}` as const;
+      if (!dispatch({ type: 'CREATE_SESSION', id, project })) return;
+      if (draft?.trim()) dispatch({ type: 'UPDATE_DRAFT', id, value: draft });
+    },
+    [dispatch],
+  );
+
+  const openInspectorPanel = useCallback(
+    (sessionId: SessionId, panel: PanelId): void => {
+      inspectorUiStore.focusPanel(sessionId, panel);
+      dispatch({ type: 'SHOW_PANEL', id: sessionId, panel });
+    },
+    [dispatch],
+  );
+
+  const toggleInspectorFromPalette = useCallback(
+    (sessionId: SessionId): void => {
+      const session = state.sessions.find((item) => item.id === sessionId);
+      if (!session) return;
+      const openOptional = session.dock.columns
+        .flat()
+        .filter(
+          (panel): panel is PanelId =>
+            panel !== 'conversation' && !session.dock.hidden.includes(panel),
+        );
+      const ui = inspectorUiStore.get(sessionId);
+      if (openOptional.length > 0) {
+        inspectorUiStore.setCollapsed(sessionId, !ui.collapsed);
+      } else {
+        inspectorUiStore.setCollapsed(sessionId, false);
+        dispatch({ type: 'SHOW_PANEL', id: sessionId, panel: ui.lastPanel });
+      }
+    },
+    [dispatch, state.sessions],
+  );
+
   return (
     <main aria-label="Pioneer workspace" className="app-shell session-shell">
       <div className="app-content" inert={sessions.closePhase !== null}>
@@ -192,6 +320,16 @@ export const App = (): React.JSX.Element => {
               readOnlyProjectIds={state.readOnlyProjectIds ?? []}
               pinnedProjectIds={state.pinnedProjectIds ?? []}
               onCreateSession={createSession}
+              onOpenCommandPalette={() => {
+                setInboxOpen(false);
+                setPaletteOpen(true);
+              }}
+              inboxOpen={inboxOpen}
+              inboxCount={inbox.attention.length}
+              onToggleInbox={() => {
+                setPaletteOpen(false);
+                setInboxOpen((open) => !open);
+              }}
             />
             <div
               className="app-main"
@@ -308,6 +446,45 @@ export const App = (): React.JSX.Element => {
                 ) : null}
               </footer>
             </div>
+            <InboxPopover
+              open={inboxOpen}
+              attention={inbox.attention}
+              snoozed={inbox.snoozed}
+              sidebarCollapsed={sidebarCollapsed}
+              dispatch={dispatch}
+              onClose={() => {
+                setInboxOpen(false);
+              }}
+              onToast={pushToast}
+            />
+            <CommandPalette
+              open={paletteOpen}
+              state={state}
+              projects={catalog.result?.projects ?? []}
+              readOnlyProjectIds={state.readOnlyProjectIds ?? []}
+              sidebarCollapsed={sidebarCollapsed}
+              canGoBack={canNavigateBack(navHistory)}
+              canGoForward={canNavigateForward(navHistory)}
+              onClose={() => {
+                setPaletteOpen(false);
+              }}
+              onToggleSidebar={() => {
+                setSidebarCollapsed((collapsed) => !collapsed);
+              }}
+              onNavBack={handleNavBack}
+              onNavForward={handleNavForward}
+              onOpenSession={(id) => {
+                dispatch({ type: 'OPEN_SESSION', id });
+              }}
+              onOpenTab={(tabId) => {
+                dispatch({ type: 'ACTIVATE_TAB', tabId });
+              }}
+              onCreateSession={createSession}
+              onOpenInspectorPanel={openInspectorPanel}
+              onToggleInspector={toggleInspectorFromPalette}
+              onToast={pushToast}
+            />
+            <Toasts toasts={toasts} onDismiss={dismissToast} />
           </>
         ) : sessions.phase === 'loading' ? (
           <p className="empty-state" role="status">

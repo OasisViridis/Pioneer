@@ -148,13 +148,19 @@
         "exportName": "DockSurface",
         "path": "apps/desktop/src/renderer/components/DockSurface.tsx",
         "commit": null,
-        "blob": "859ab0cfc524edc02edd6c416ed93888b8ccdb24",
+        "blob": "2115c72a6eea31add700cf8492048fb281f93772",
         "inAcceptedMain": true,
         "mainBlob": "74dcbed5af0ca5f7935cd09360386d5b83129802",
         "props": {
           "session": "Session",
           "dispatch": "Dispatch<SessionWorkspaceAction>",
-          "renderPanel": "(panel: DockPanelId) => ReactNode"
+          "renderPanel": "(panel: DockPanelId) => ReactNode",
+          "inspectorCollapsed": "boolean | undefined",
+          "inspectorMaximized": "boolean | undefined",
+          "activeInspectorPanel": "PanelId | null | undefined",
+          "onSelectInspectorPanel": "((panel: PanelId) => void) | undefined",
+          "onToggleInspectorMaximize": "(() => void) | undefined",
+          "onCollapseInspector": "(() => void) | undefined"
         }
       },
       "usedProps": ["session", "dispatch", "renderPanel"],
@@ -229,7 +235,7 @@
         "exportName": "SessionTabStrip",
         "path": "apps/desktop/src/renderer/components/SessionTabStrip.tsx",
         "commit": null,
-        "blob": "7f91991c805290ee0d54dc28987664f9e65603be",
+        "blob": "81bbed63ca37979de54eb032a060ee65c0af1b07",
         "inAcceptedMain": false,
         "mainBlob": "01ce7abe75914f3b6b5a7696b7c1de7428e1780d",
         "props": {
@@ -244,7 +250,11 @@
           "projects": "readonly ProjectSummary[] | undefined",
           "readOnlyProjectIds": "readonly string[] | undefined",
           "pinnedProjectIds": "readonly string[] | undefined",
-          "onCreateSession": "((project: ProjectSummary) => void) | undefined"
+          "onCreateSession": "((project: ProjectSummary) => void) | undefined",
+          "onOpenCommandPalette": "(() => void) | undefined",
+          "inboxOpen": "boolean | undefined",
+          "inboxCount": "number | undefined",
+          "onToggleInbox": "(() => void) | undefined"
         },
         "proposedInThisPR": true,
         "baseCommit": "7ab2c9c1fa2a1d4e3a2f1778575119fd8d9dcc4a"
@@ -479,7 +489,7 @@
     "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "a135b9d8746e06cc7c669c6a00818491c282fdf1",
     "apps/desktop/src/renderer/components/Conversation.tsx": "12af62f6a547c27890ae8b437c6b32a88d7905db",
     "apps/desktop/src/renderer/styles/app.css": "cfce7cf1c923f3e0b4febc85b49a3d1e96b15658",
-    "apps/desktop/src/renderer/styles/session-workbench.css": "9433b3d30780b21c70105399963fe0fe138fcbc4",
+    "apps/desktop/src/renderer/styles/session-workbench.css": "183448e7d2bc390f3e71c13f4b901c1b31a48145",
     "tests/e2e/design-mappings.e2e.spec.ts": "b4a24f51c7bab9f2e798b9c2d3c97c269e647cc3",
     "tests/e2e/p2-run.e2e.spec.ts": "9b2a3a984c9e96c4b5ad8304fe9fd3983cc3ee73",
     "tests/e2e/design-decoration.e2e.spec.ts": "658bd8d6014cf1de0e37c794b2b8a6f97e631ecd"

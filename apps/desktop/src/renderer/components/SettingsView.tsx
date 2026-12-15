@@ -24,6 +24,16 @@ const permissionPreviewStates: PermissionCardState[] = [
   'Approved',
 ];
 
+const SHORTCUT_REFERENCE: readonly { label: string; keys: string }[] = [
+  { label: '命令面板', keys: 'Ctrl + K' },
+  { label: '收起 / 展开侧栏', keys: 'Ctrl + B' },
+  { label: '展开 / 收起检查器', keys: 'Ctrl + I' },
+  { label: '返回主页', keys: 'Alt + 0' },
+  { label: '历史后退 / 前进', keys: 'Alt + ← / →' },
+  { label: '打开 / 关闭设置', keys: 'Alt + ,' },
+  { label: '授权决策（允许 / 拒绝 / 退回）', keys: 'Y / N / Esc' },
+];
+
 type SettingsCategoryId =
   'appearance' | 'companion' | 'sessions' | 'connection' | 'data' | 'about';
 
@@ -693,6 +703,25 @@ export function SettingsView({
           updatePreferences={settings.updatePreferences}
         />
       ) : null}
+      <section
+        aria-labelledby="settings-shortcuts-title"
+        className="settings-shortcuts"
+      >
+        <div className="settings-shortcuts__head">
+          <h2 id="settings-shortcuts-title">快捷键速览</h2>
+          <span className="settings-shortcuts__hint">
+            全局导航与对话快捷键（中文输入法选词期间自动屏蔽）
+          </span>
+        </div>
+        <ul className="settings-shortcuts__grid">
+          {SHORTCUT_REFERENCE.map((item) => (
+            <li key={item.label} className="settings-shortcuts__item">
+              <span>{item.label}</span>
+              <kbd className="v22-kbd">{item.keys}</kbd>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section
         aria-labelledby="settings-permission-title"
         className="settings-permission-preview"

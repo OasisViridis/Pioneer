@@ -142,6 +142,44 @@ const ICONS: Record<string, ReactNode> = {
       <path d="M10.2 8v1.3a1.5 1.5 0 003 0V8a5.2 5.2 0 10-2.5 4.4" />
     </>
   ),
+  panel: (
+    <>
+      <rect x="2" y="2.75" width="12" height="10.5" rx="2" />
+      <path d="M10 2.75v10.5" />
+    </>
+  ),
+  bell: <path d="M4 11V7.5a4 4 0 018 0V11l1 1.5H3zM6.5 13.5a1.6 1.6 0 003 0" />,
+  command: (
+    <path d="M5.5 5.5h5v5h-5zM5.5 5.5V4a1.5 1.5 0 10-1.5 1.5zM10.5 5.5V4A1.5 1.5 0 1112 5.5zM5.5 10.5V12A1.5 1.5 0 114 10.5zM10.5 10.5V12a1.5 1.5 0 101.5-1.5z" />
+  ),
+  maximize: <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9" />,
+  minimize: <path d="M13 3L9.5 6.5M9.5 3v3.5H13M3 13l3.5-3.5M6.5 13V9.5H3" />,
+  expand: <path d="M5 6l3-3 3 3M5 10l3 3 3-3" />,
+  collapse: <path d="M5 3l3 3 3-3M5 13l3-3 3 3" />,
+  split: (
+    <>
+      <rect x="2" y="3" width="12" height="10" rx="1.5" />
+      <path d="M8 3v10" />
+    </>
+  ),
+  rows: (
+    <>
+      <rect x="2" y="3" width="12" height="10" rx="1.5" />
+      <path d="M2 8h12" />
+    </>
+  ),
+  globe: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M2.7 8h10.6M8 2.5c1.8 1.8 1.8 9.2 0 11M8 2.5c-1.8 1.8-1.8 9.2 0 11" />
+    </>
+  ),
+  terminal: (
+    <>
+      <rect x="2" y="3" width="12" height="10" rx="1.75" />
+      <path d="M4.75 6.5l2 1.5-2 1.5M8.25 10h3" />
+    </>
+  ),
 };
 
 export type V22IconName = keyof typeof ICONS;

@@ -324,10 +324,7 @@ function OutputVerification({
   failed: boolean;
 }): React.JSX.Element {
   const empty = (title: string, copy: string): React.JSX.Element => (
-    <div className="module-empty">
-      <span className="empty-symbol" aria-hidden="true">
-        ≡
-      </span>
+    <div className="module-empty v22-panel-empty">
       <h3>{title}</h3>
       <p>{copy}</p>
     </div>
@@ -622,10 +619,7 @@ function OutputEmpty({
   copy: string;
 }): React.JSX.Element {
   return (
-    <div className="module-empty">
-      <span className="empty-symbol" aria-hidden="true">
-        ▧
-      </span>
+    <div className="module-empty v22-panel-empty">
       <h3>{title}</h3>
       <p>{copy}</p>
     </div>
