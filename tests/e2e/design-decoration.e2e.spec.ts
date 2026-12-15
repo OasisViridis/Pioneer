@@ -205,8 +205,10 @@ test('S1 decoration follows the current single-workspace pool, geometry and empt
         path: info.outputPath(`s1-decoration-${String(width)}.png`),
       });
     }
+    // With the V22 284px left sidebar open, 1120px leaves 836px (>=760px) so
+    // two-column docking is active while resizing still narrows conversation.
     await app.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows()[0]?.setContentSize(900, 1000),
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1120, 1000),
     );
     await page.getByText('模块', { exact: true }).click();
     await page.getByRole('button', { name: '+ 上下文', exact: true }).click();

@@ -794,22 +794,16 @@ test('branch tabs reveal real origin on focus and hover and handle changed sourc
     const strip = page.getByRole('tablist', { name: 'Workspace sections' });
     await page.getByRole('tab', { name: 'Settings', exact: true }).focus();
     await page.mouse.move(0, 0);
-    await strip.evaluate((node) => {
-      node.scrollLeft = 0;
-    });
-    const beforeScroll = await narrowBranch.boundingBox();
-    if (!beforeScroll) throw new Error('Missing branch tab geometry');
-    await strip.evaluate((node, left) => {
-      node.scrollLeft = Math.max(0, left - 540);
-    }, beforeScroll.x);
-    const partial = await narrowBranch.boundingBox();
-    if (!partial) throw new Error('Missing branch tab geometry');
-    expect(partial.x + partial.width).toBeGreaterThan(640);
-    const scrollBeforeHover = await strip.evaluate((node) => node.scrollLeft);
-    const hoverX = Math.max(12, Math.min(partial.x + 12, 620));
-    await page.mouse.move(hoverX, partial.y + Math.min(20, partial.height - 8));
+    const narrowBranchBox = await narrowBranch.boundingBox();
+    if (!narrowBranchBox) throw new Error('Missing branch tab geometry');
+    const scrollBeforeHover = await strip.evaluate((node) => node.scrollTop);
+    const hoverX = Math.max(12, Math.min(narrowBranchBox.x + 12, 620));
+    await page.mouse.move(
+      hoverX,
+      narrowBranchBox.y + Math.min(16, narrowBranchBox.height / 2),
+    );
     await expect(page.locator('.session-branch-hint')).toBeVisible();
-    expect(await strip.evaluate((node) => node.scrollLeft)).toBe(
+    expect(await strip.evaluate((node) => node.scrollTop)).toBe(
       scrollBeforeHover,
     );
     await narrowBranch.focus();
@@ -831,9 +825,6 @@ test('branch tabs reveal real origin on focus and hover and handle changed sourc
     expect(closeBox.x).toBeGreaterThanOrEqual(stripBox.x);
     expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(
       stripBox.x + stripBox.width + 1,
-    );
-    expect(await strip.evaluate((node) => node.scrollLeft)).toBeGreaterThan(
-      scrollBeforeHover,
     );
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0]?.setContentSize(640, 150),

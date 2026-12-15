@@ -60,7 +60,10 @@ export function DockSurface({
     };
   }, []);
   const all = visibleDockPanels(dock);
-  const compact = bounds.width < 760;
+  // With the V22 284px left sidebar, a 1024px desktop window leaves ~720px for
+  // the workbench; keep two columns available down to 560px while 640px windows
+  // (~408px workbench) still collapse cleanly into the overflow menu.
+  const compact = bounds.width < 560;
   const primaryColumn: DockColumn = all.includes('conversation')
     ? dock.columns[0].includes('conversation')
       ? 0
@@ -79,7 +82,7 @@ export function DockSurface({
   const twoColumns =
     Boolean(columns[0]?.length && columns[1]?.length) ||
     (!compact && dragging !== null);
-  const minRatio = Math.max(25, (320 / Math.max(640, bounds.width - 12)) * 100);
+  const minRatio = Math.max(25, (260 / Math.max(560, bounds.width - 12)) * 100);
   const maxRatio = Math.min(75, 100 - minRatio);
   const ratio = Math.min(
     maxRatio,

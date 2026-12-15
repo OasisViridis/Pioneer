@@ -1,9 +1,14 @@
+import type { CSSProperties } from 'react';
 import type {
   Session,
   SessionId,
 } from '../../shared/contracts/session-workspace';
-import { relativeTime, sessionStatusView } from './library-model';
-import { workspaceIdentity } from './workspace-identity';
+import {
+  projectCoverKind,
+  relativeTime,
+  sessionStatusView,
+} from './library-model';
+import { V22_COVER_TINT, workspaceMonogram } from './V22Primitives';
 
 export function SessionList({
   sessions,
@@ -24,6 +29,7 @@ export function SessionList({
     <ul className="session-list__items">
       {sessions.map((session) => {
         const status = sessionStatusView(session);
+        const tint = V22_COVER_TINT[projectCoverKind(session.project)];
         return (
           <li key={session.id}>
             <button
@@ -35,10 +41,15 @@ export function SessionList({
             >
               <span
                 className="workspace-mark workspace-mark--small"
-                style={workspaceIdentity(session.project.coverSeed)}
+                style={
+                  {
+                    '--v22-badge-bg': tint.bg,
+                    '--v22-badge-ink': tint.ink,
+                  } as CSSProperties
+                }
                 aria-hidden="true"
               >
-                {session.project.name.slice(0, 1).toUpperCase()}
+                {workspaceMonogram(session.project.name)}
               </span>
               <span className="session-list__name">
                 <strong>{session.title}</strong>
