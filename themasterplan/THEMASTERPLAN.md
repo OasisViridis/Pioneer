@@ -86,7 +86,7 @@
 
 ## 4. M1 历史原型、v5 历史基线与当前 V22 基线 (Historical M1 Prototypes & Current V22 Baseline)
 
-本总纲只定义 Pioneer 的持久愿景与目标架构。**V22（2026-12-06）是当前设计基线**，直接取代 v5；v5 与 F9/`925:3` 只作历史证据。下列单文件 Demo 是 M1 阶段的历史参考实现，不代表 V22，也不代表 Electron 产品已经存在：
+本总纲只定义 Pioneer 的持久愿景与目标架构。**V22（2026-12-15 正式采纳 12-08 定稿展览 Demo）是当前设计基线**，直接取代 v5；v5 与 F9/`925:3` 只作历史证据。下列单文件 Demo 是 M1 阶段的历史参考实现，不代表 V22，也不代表 Electron 产品已经存在：
 
 1. [`demos/01-bookshelf-workspace.html`](../demos/01-bookshelf-workspace.html)（Jellyfin 海报墙工作区管理）
 2. [`demos/02-session-intent-card.html`](../demos/02-session-intent-card.html)（PR 式工作区执行与意图核对卡；意图核对已由 #41 移除，仅作历史）

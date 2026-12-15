@@ -81,6 +81,7 @@ Pioneer V22 融合**暖纸墨工艺质感**与**克制高效的桌面工程工�
 | 输出正文 | `#D5D9DE` / `#C9CED4` | `12.30:1` / `11.16:1` | 命令标准输出、白名单按钮文字、信息输出 |
 | 次级元信息 | `#9AA3AD` | `6.82:1` | 时间戳、顶栏环境说明、空态引导 |
 | 占位符 | `#8B94A0` | `5.68:1` | 命令输入框 placeholder |
+| 代码预览正文 | `#E6E4DE` | `13.86:1` | 检查器「预览」面板代码摘要框正文 |
 | 正常提示符 | `#9FD8B0` | `10.73:1` | `❯` 提示符与输入光标 |
 | 拦截警示 | `#F2A3A3` / `#F5B5B5` / `#F5C2C2` | `9.05:1` / `10.10:1` / `11.11:1` | 危险命令提示符、「已拦截」徽标、拒绝说明 |
 
@@ -202,7 +203,7 @@ V22 以 `0 0 0 1px` 细边描摹纸面轮廓，配合深藏蓝低透明扩散影
 
 `16×16` SVG（圆角矩形书页 `rx=2.5` + `P` 字笔画，`strokeWidth=1.5`），右下角嵌一枚 `r=1.35` 实心圆点，填充 `var(--color-seal)`（**丁香灰紫 `#B4A6BF`**）。用于侧栏顶栏字标与 Agent 消息头。
 
-### 6.2 线性图标库（49 枚）
+### 6.2 线性图标库（60 枚）
 
 - 统一 `viewBox="0 0 16 16"`、`fill="none"`、`stroke="currentColor"`、`strokeWidth={1.4}`、`strokeLinecap="round"`、`strokeLinejoin="round"`、`aria-hidden`、`focusable="false"`。
 - 完整 Key 清单（定义于 `apps/desktop/src/renderer/exhibition/ui.tsx`）：
@@ -312,6 +313,6 @@ V22 以 `0 0 0 1px` 细边描摹纸面轮廓，配合深藏蓝低透明扩散影
 | 暗色终端色板 | `#151A23` 及高对比前景系 | 未定义 | 若启用终端或暗底代码预览，按组引入 |
 | 圆角扩展 | 新增 `5px / 10px / 14px / 18px / 20px` | 仅 `4 / 6 / 8 / 9 / 12 / 16` | 审阅是否保留精细尺度或收敛为 `6/8/10/12/14/16/20` |
 | 焦点环外圈 | `3.5px` + `70% navy` | `4px` 实色 `navy` | 在 `tokens.css` 消费层对齐 |
-| 品牌 `Mark` 与图标 | 16px 装订页 `P` + 丁香灰紫点；49 枚线性图标 | 工程构建仍用旧 `HazelMark` | M4 组件迁移时替换，并同步更新 `design/sync/asset-policy.json` 评审 |
+| 品牌 `Mark` 与图标 | 16px 装订页 `P` + 丁香灰紫点；60 枚线性图标 | 工程构建仍用旧 `HazelMark` | M4 组件迁移时替换，并同步更新 `design/sync/asset-policy.json` 评审 |
 
 **生产管线红线**：所有变更必须改 `design/tokens/pioneer.tokens.json` → 运行 `pnpm tokens:build` → 补齐 `tests/design-sync/tokens.test.mjs` 对比度断言 → 同批刷新 `pnpm test:visual` Windows 视觉基线；禁止手改 `apps/desktop/src/renderer/styles/tokens.css`。

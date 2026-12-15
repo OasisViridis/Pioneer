@@ -22,7 +22,7 @@
 
 | 想知道 | 读什么 |
 | --- | --- |
-| 色彩（含丁香灰紫 `#B4A6BF` 对比度审计）、字体、圆角、阴影、Z-Index、49 图标、组件与动效 | [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) |
+| 色彩（含丁香灰紫 `#B4A6BF` 对比度审计）、字体、圆角、阴影、Z-Index、60 图标、组件与动效 | [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) |
 | 信息架构、导航历史、Triage 分拣、10 态运行机、就地授权、`/*` / `@`、6 检查器面板与快捷键 | [PRODUCT-SPEC.md](PRODUCT-SPEC.md) |
 | 全量屏幕对象树与 11 张 1440×900 真实 Electron 权威截图 | [SCREEN-MAP.md](SCREEN-MAP.md) · [screenshots/](screenshots/) |
 | V22 各模块 → 工程构建 `apps/desktop` 迁移现状与 M4 工单映射 | [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md) |
@@ -61,7 +61,7 @@
 | 暗色终端 | `#151A23` | 全量前景对比度 ≥ 5.6:1 |
 | 离线字体 | `Noto Sans SC` / `Noto Serif SC` / `Consolas` | 零远程字体依赖 |
 
-完整色板、对比度实测、排版、圆角、阴影、Z-Index、49 图标与组件细节见 [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)。
+完整色板、对比度实测、排版、圆角、阴影、Z-Index、60 图标与组件细节见 [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)。
 
 ## 5. 维护与交付纪律
 

@@ -100,7 +100,7 @@ opencode mcp list
 
 结果：`figma-remote connected (OAuth)`。
 
-注意：`mcp oauth` 的凭据保存在 `C:\Users\Oasis\.local\share\opencode\mcp-auth.json`（本地用户目录，不在仓库）。不要提交该文件或 token。
+注意：`mcp oauth` 的凭据保存在 `%USERPROFILE%\.local\share\opencode\mcp-auth.json`（本地用户目录，不在仓库）。不要提交该文件或 token。
 
 ## 4. 工具与文件状态
 
@@ -200,4 +200,4 @@ return { ok: true, page: page.name }
   - `https://api.figma.com/.well-known/oauth-authorization-server`
   - DCR 端点 `https://api.figma.com/v1/oauth/mcp/register` 的 redirect URI 测试
   - `use_figma` 的 `create_session`、`get_metadata`、读写探针结果
-  - 本地文件：`C:\Users\Oasis\.local\share\opencode\mcp-auth.json`（token 不记录）
+  - 本地文件：`%USERPROFILE%\.local\share\opencode\mcp-auth.json`（token 不记录）
