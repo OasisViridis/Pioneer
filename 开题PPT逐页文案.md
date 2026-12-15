@@ -1,6 +1,6 @@
 # 开题 PPT 逐页文案（Pioneer · 10 页 · 对齐 Figma 定稿）
 
-> **历史提交材料（2026-09-11）**：本文是已提交开题 PPT 的逐页底稿，保留原文，不按 v5 重写。现行设计以 [Pioneer v5 基线](docs/design/pioneer-v5/README.md) 为准；现行实现以 `apps/desktop` 与 [TEST_INFRA](TEST_INFRA.md) 为准。旧口径处以下方「v5 脚注」说明：四场景、Dockview、1920 单文件 Demo、jj、旧英文题与 DeepseekHarness 均不代表当前设计或实现。
+> **历史提交材料（2026-09-11）**：本文是已提交开题 PPT 的逐页底稿，保留原文，不按 V22 重写。现行设计以 [Pioneer V22 基线](docs/design/pioneer-v22/README.md) 与 [V22 SCREEN-MAP](docs/design/pioneer-v22/SCREEN-MAP.md) 为准；v5 只作历史参考。现行实现以 `apps/desktop` 与 [TEST_INFRA](TEST_INFRA.md) 为准。旧口径处以下方「历史脚注」说明：四场景、Dockview、1920 单文件 Demo、jj、旧英文题与 DeepseekHarness 均不代表当前设计或实现。
 >
 > 用途：10 页开题汇报的**内容层**（页面大字 + 逐页讲稿 + 视觉映射）  
 > 权威源：Figma `Pioneer-PPT`（导出版 `开题汇报(4).pptx`，2026-09-11）  
@@ -22,7 +22,7 @@
 
 > 备注：Figma 现版封面为「模块化 AI Agent 交互系统**及其 Harness 工程**的设计与实现」。按 2026-09-11 定稿题目，需删去「及其 Harness 工程」，英文副标同步删去 `AND ITS HARNESS ENGINEERING`。Harness 保留在第 4 页起的正文中。
 >
-> **v5 脚注**：页内 `DeepseekHarness` 与英文副标均为 2026-09-11 历史口径。现行英文题目待确认；Harness 现指 Pi Agent Harness。v5 首页/会话/面板形态见 [v5 基线](docs/design/pioneer-v5/README.md)。
+> **历史脚注**：页内 `DeepseekHarness` 与英文副标均为 2026-09-11 历史口径。现行英文题目待确认；Harness 现指 Pi Agent Harness。当前界面形态见 [V22 基线](docs/design/pioneer-v22/README.md)；v5 只作历史参考。
 
 **讲稿（约 20 秒）**
 > 各位老师好，我的毕业设计课题是「基于TypeScript的模块化智能体交互系统设计与实现」，项目代号 Pioneer。它由两条主线构成：一套可组合的 Agent 交互界面，以及一套轻量、可复用的 Harness 工程，两者共同服务本地开发任务。核心理念是「一切皆 UI」——让项目入口、Agent 状态和扩展能力都能在界面中直接看到、直接操作。

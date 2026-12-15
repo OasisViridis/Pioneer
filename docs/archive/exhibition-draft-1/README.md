@@ -1,6 +1,6 @@
 # 12/9 展览素材包
 
-> 关联地图：[#102](https://github.com/OasisViridis/Pioneer/issues/102)。构建与隔离：[exhibition-build.md](../testing/exhibition-build.md)。现场手册：[runbook](2026-12-09-runbook.md)。
+> 关联地图：[#102](https://github.com/OasisViridis/Pioneer/issues/102)。构建与隔离：[exhibition-build.md](../../testing/exhibition-build.md)。现场手册：[runbook](2026-12-09-runbook.md)。
 
 ## 交付物
 

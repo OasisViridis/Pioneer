@@ -1,3 +1,5 @@
+> **历史快照（2026-12-06 标注）：** 本文是 M1.5/M2 早期的领域与仓库设计；其中的仓库地址、本地路径与阶段状态已过时，不代表当前实现。现行架构见 [PROJECT.md](../../PROJECT.md)，设计基线见 [Pioneer V22](../design/pioneer-v22/README.md)。归档副本见 [docs/archive/specs/](../archive/specs/2026-09-04-m15-m2-foundation-design.md)。
+
 # Pioneer M1.5 Repository Normalization and M2 Product Foundation Design
 
 **Status:** Approved on 2026-09-04  

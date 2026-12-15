@@ -1,6 +1,6 @@
 # PET · dsh-manqu-pet（满区）适配要求
 
-> 2026-10-01，用户新增计划要求。**PLANNED：只读核对插件并添加计划，尚未接入或验收。** 编排见[统一计划](../plans/2026-09-30-pioneer-unified-development-plan.md)，阶段只看[ROADMAP](../../themasterplan/ROADMAP.md)。本要求不覆盖[Hazel × Claude 当前规范](../design/DESIGN-SYSTEM.md)、[产品合同](../design/workbench-product-spec.md)或[WC1 窗口合同](2026-10-01-window-chrome.md)。
+> 2026-10-01，用户新增计划要求。**PLANNED：只读核对插件并添加计划，尚未接入或验收。** 编排见[统一计划](../archive/plans/2026-09-30-pioneer-unified-development-plan.md)，阶段只看[ROADMAP](../../themasterplan/ROADMAP.md)。本要求不覆盖[Hazel × Claude 当前规范](../design/DESIGN-SYSTEM.md)、[产品合同](../design/workbench-product-spec.md)或[WC1 窗口合同](2026-10-01-window-chrome.md)。
 
 ## 1. 已确认的输入，不是现成的 Pioneer 能力
 

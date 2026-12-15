@@ -105,7 +105,7 @@ At the top, state the current truth without claiming the M2 app exists:
 
 Pioneer is a desktop task-assistant project moving from an M1 HTML design prototype into an Electron + React + TypeScript product.
 
-- Current runnable artifact: frozen M1 HTML design references under [`demos/`](demos/README.md).
+- Current runnable artifact: frozen M1 HTML design references under [`demos/`](../../../demos/README.md).
 - Current engineering milestone: M1.5 repository normalization; M2 desktop foundation follows.
 - Canonical repository: `OasisSaber/Pioneer`.
 - Canonical local checkout: `D:\Projects\Pioneer`.

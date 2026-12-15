@@ -2,12 +2,12 @@
 
 ## 权威与当前边界
 
-开发排期与当前目标见 [`PLAN.md`](PLAN.md)，里程碑状态见 [`themasterplan/ROADMAP.md`](themasterplan/ROADMAP.md)。M1、M1.5 与 M2 已完成，当前处于 **M3（12.07 展览冲刺）**。
+开发排期与当前目标见 [`PLAN.md`](PLAN.md)，里程碑状态见 [`themasterplan/ROADMAP.md`](themasterplan/ROADMAP.md)。M1、M1.5、M2 与 M3（2026-12 毕业设计展）已完成，当前进入 **M4（撤展转实装）**。
 
 当前产品实现是 [`apps/desktop`](apps/desktop/) 的 Electron + React + TypeScript 应用，并在编译期拆分为两种构建形态（详见 [ADR-0001](docs/adr/0001-exhibition-offline-demo-mode.md)）：
 
-- **Engineering Build（工程构建）**：保留 M2 只读桌面底座与安全边界（窄 preload、受限只读工具、单文件 `edit_file`、真实 Diff、会话分支与状态 v8 原子持久化），不含展览演示剧本；命令执行默认关闭。
-- **Exhibition Build（展览演示构建）**：专供 12.07 交稿与 12.09–12 离线盲评展台，内置全量可交互 DEMO 剧本与界面，不混入工程包。
+- **Engineering Build（工程构建）**：保留 M2 只读桌面底座与安全边界（窄 preload、受限只读工具、单文件 `edit_file`、真实 Diff、会话分支与状态 v8 原子持久化），不含展览演示剧本；命令执行默认关闭。M4 将按 V22 设计基线逐步迁移工程前端界面。
+- **Exhibition Build（展览演示构建，已归档并采纳为视觉基线）**：2026-12-08 定稿并用于 12-09–12 离线盲评展台的完整可交互 Demo；展览结束后其视觉体系与组件结构正式采纳为 Pioneer V22 设计基线，源码保留于 `apps/desktop/src/renderer/exhibition/` 并由 `pnpm exhibition:verify` 保证与工程包隔离。
 
 最近一次完整门禁记录见 [`TEST_INFRA.md`](TEST_INFRA.md) 与 CI；本文件不固定测试数字或快照 SHA。
 
@@ -46,11 +46,11 @@ interface PioneerDesktopApi extends SessionDesktopApi {
 
 ## 设计参考
 
-当前设计目标是 [Pioneer v5 设计基线](docs/design/pioneer-v5/README.md)：功能行为见 [PIONEER-V5-PRODUCT-SPEC.md](docs/design/PIONEER-V5-PRODUCT-SPEC.md)，视觉与组件见 [DESIGN-SYSTEM.md](docs/design/DESIGN-SYSTEM.md)，屏幕清单见 [SCREEN-MAP.md](docs/design/pioneer-v5/SCREEN-MAP.md)。设计稿是目标，不是实现证明；模拟执行器、Git、终端、验收/交付、桌面与托盘都不能写成已实现。
+当前设计目标是 [Pioneer V22 设计基线](docs/design/pioneer-v22/README.md)（2026-12-15 正式采纳 2026-12-08 定稿展览 Demo，丁香灰紫印章 `#B4A6BF`）：视觉与组件规范见 [V22 DESIGN-SYSTEM](docs/design/pioneer-v22/DESIGN-SYSTEM.md)，交互与功能规格见 [V22 PRODUCT-SPEC](docs/design/pioneer-v22/PRODUCT-SPEC.md)，屏幕清单与 1440×900 权威截图见 [V22 SCREEN-MAP](docs/design/pioneer-v22/SCREEN-MAP.md) 与 `docs/design/pioneer-v22/screenshots/`，迁移对照见 [V22 IMPLEMENTATION-MATRIX](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md)，参考 token 见 [V22 design-tokens.json](docs/design/pioneer-v22/design-tokens.json)。`docs/design/pioneer-v22/reference/v22-review-orchestration.png` 仅作未合入的局部「评审编排 / 子代理调度」单组件概念参考。V22 是唯一设计入口，直接取代 v5。设计基线是目标，不是工程实现证明；模拟执行器、Git、终端、验收/交付、桌面与托盘都不能写成已实现。
 
-当前 renderer 仍是 Library + Session Tabs + 单个 Dock 的五个运行面板，与 v5 的工作区首页「此刻」、8 模块、标签组、命名布局、命令面板、收件箱、验收交付、终端、桌宠与托盘存在差距；逐项状态与实施票见[实现矩阵](docs/design/pioneer-v5/IMPLEMENTATION-MATRIX.md)。生产 token 已迁移 v5 基础色板、离线 Noto 字体与圆角尺度；12 主题资产池、6 个 SVG 哈希与组件 adoption 仍待后续。
+当前工程构建的 renderer 仍是 Library + Session Tabs + 单个 Dock 的五个运行面板，将在 M4 按 [V22 迁移矩阵](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md) 逐步迁移到 V22 的工作区首页、左侧栏、线程、就地权限卡、右侧检查器与命令面板；V22 视觉与交互参照实现位于展览构建 `apps/desktop/src/renderer/exhibition/`。生产 token 目前保留 v5 基础色板、离线 Noto 字体与圆角尺度，V22 新增 Token（含 `rail #F1F0EB`、丁香灰紫 `seal #B4A6BF`、书封四色等）将在 M4 通过 `design/tokens/pioneer.tokens.json` 管线迁入。
 
-F9 回填页 `925:3`、冻结 Make F9 与 Hazel v3.2 是历史设计证据，不再是当前入口。更早的 DEMO Lab（`132:2`）与 D03/D04 契约描述当时的 M3 实现，也不是当前 UI 目标。`WindowChrome` 未接线，应用当前使用原生窗口外观；托盘未实现，需 #27 的 Windows 交付决定。冻结 HTML demos 与电影素材独立于桌面运行时。当前 renderer 使用 `SessionWorkbench`，会话标签、Dock 与保存布局已经接通；不包含意图摘要或意图核对。`ProjectWorkspace` 是未挂载的历史参考。
+v5（[历史基线](docs/design/pioneer-v5/README.md)）、F9 回填页 `925:3`、冻结 Make F9 与 Hazel v3.2 是历史设计证据，不再是当前入口。更早的 DEMO Lab（`132:2`）与 D03/D04 契约描述当时的 M3 实现，也不是当前 UI 目标。`WindowChrome` 未接线，应用当前使用原生窗口外观；托盘未实现，需 #27 的 Windows 交付决定。冻结 HTML demos 与电影素材独立于桌面运行时。当前工程构建 renderer 使用 `SessionWorkbench`，会话标签、Dock 与保存布局已经接通；不包含意图摘要或意图核对。`ProjectWorkspace` 是未挂载的历史参考。
 
 ## 正式的桌面契约
 
@@ -68,7 +68,7 @@ preload 门面刻意保持狭窄。它只增加固定的会话、运行与写入
 - **Experiment Tooling Tests**：M5-A 记录/分析/冻结工具链的确定性 Node 测试；只验证工具，不是模型行为或实验证据。命令：`pnpm test:experiments`。
 - `pnpm check` 是主门禁，按固定顺序运行 design check、格式、lint、类型检查、三层 check-time 证据与最终 package smoke。
 
-原生目录选择器不在确定性 E2E fixture seam 内；renderer mock 不能建立 Real E2E 结论。v5 交互原型与 Make 截图不属于任何测试证据层。
+原生目录选择器不在确定性 E2E fixture seam 内；renderer mock 不能建立 Real E2E 结论。V22 与历史 v5 交互原型及 Make 截图不属于任何测试证据层。
 
 ## M1 历史原型清单与契约
 

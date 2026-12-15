@@ -30,7 +30,7 @@
 2. **P1**：媒体库 → 新建／恢复会话 → 对话与草稿 → 重启恢复，接回可选意图澄清；新增真实 Electron 证据。
 3. **P2**：复用 Pi 接首条真实只读任务，具备来源、输出与停止；真实 provider / 发送范围另经授权。
 
-后续完整面板、受控写入、窗口人工门与桌宠按[现役开发计划](../plans/2026-10-01-pioneer-frozen-prototype-development-plan.md)推进。此记录是复工现场与失败基线，不是 P0/P1 已完成证明。
+后续完整面板、受控写入、窗口人工门与桌宠按[现役开发计划](../archive/plans/2026-10-01-pioneer-frozen-prototype-development-plan.md)推进。此记录是复工现场与失败基线，不是 P0/P1 已完成证明。
 
 ## P0 后续收口
 

@@ -1,17 +1,17 @@
 # Pioneer · 开发计划（2026.10—2027.06）
 
-课题：**基于TypeScript的模块化智能体交互系统设计与实现**。代码在 [apps/desktop](../../apps/desktop/)。本计划接替 [10-01 计划](2026-10-01-pioneer-frozen-prototype-development-plan.md)，2026-11-05 按 [#84](https://github.com/OasisViridis/Pioneer/issues/84) 修订；2026-11-08 按用户接受的 [#20 范围调整](https://github.com/OasisViridis/Pioneer/issues/20) 优先推进模型连续编辑，暂缓自动文件恢复；2026-11-29 按 Pioneer v5 设计基线更新交互目标。
+课题：**基于TypeScript的模块化智能体交互系统设计与实现**。代码在 [apps/desktop](../../../apps/desktop/)。本计划接替 [10-01 计划](2026-10-01-pioneer-frozen-prototype-development-plan.md)，2026-11-05 按 [#84](https://github.com/OasisViridis/Pioneer/issues/84) 修订；2026-11-08 按用户接受的 [#20 范围调整](https://github.com/OasisViridis/Pioneer/issues/20) 优先推进模型连续编辑，暂缓自动文件恢复；2026-11-29 按 Pioneer v5 设计基线更新交互目标。
 
 ## 阅读入口
 
 | 需要了解 | 唯一维护位置 |
 | --- | --- |
 | 当前执行票、负责人、在途 PR、具体开工条件 | [GitHub #9 主地图](https://github.com/OasisViridis/Pioneer/issues/9)，向下链接执行票和原生依赖 |
-| 正式里程碑状态 | [ROADMAP](../../themasterplan/ROADMAP.md) |
+| 正式里程碑状态 | [ROADMAP](../../../themasterplan/ROADMAP.md) |
 | 产品行为、长期范围与验收要求 | [长期规格](../specs/2026-10-24-pioneer-long-term-development-spec.md) |
-| 当前设计基线与实现差距 | [Pioneer v5](../design/pioneer-v5/README.md)、[功能设计规格](../design/PIONEER-V5-PRODUCT-SPEC.md)、[实现矩阵](../design/pioneer-v5/IMPLEMENTATION-MATRIX.md) |
-| 开工、并行、技术选择与 PR 交付 | [交付工作流](../agents/delivery.md) |
-| 验证层次与命令 | [TEST_INFRA](../../TEST_INFRA.md) |
+| 当前设计基线与实现差距 | [Pioneer v5](../../design/pioneer-v5/README.md)、[功能设计规格](../../design/PIONEER-V5-PRODUCT-SPEC.md)、[实现矩阵](../../design/pioneer-v5/IMPLEMENTATION-MATRIX.md) |
+| 开工、并行、技术选择与 PR 交付 | [交付工作流](../../agents/delivery.md) |
+| 验证层次与命令 | [TEST_INFRA](../../../TEST_INFRA.md) |
 
 本文件说明推进方式，不复制动态状态、当前 main SHA、测试计数或整张依赖表。历史研究、原型和验收报告只证明其记录的版本；原计划的历史正文保存在 Git 历史中。
 
@@ -47,6 +47,6 @@
 
 ## 历史依据与排除范围
 
-P0/P1 证据见 [P0 报告](../testing/p0-integration-closeout-2026-10-03.md)、[P1 报告](../testing/p1-session-closeout-2026-10-03.md)；P2 见 [#13 验证](../testing/issue13-verification.md)。Pi 取舍见[固定版本研究](../research/2026-10-23-p2-pi-host-adapter.md)。这些记录不替代新候选验证。
+P0/P1 证据见 [P0 报告](../../testing/p0-integration-closeout-2026-10-03.md)、[P1 报告](../../testing/p1-session-closeout-2026-10-03.md)；P2 见 [#13 验证](../../testing/issue13-verification.md)。Pi 取舍见[固定版本研究](../../research/2026-10-23-p2-pi-host-adapter.md)。这些记录不替代新候选验证。
 
 继续排除车机 HMI/CockpitService、动态模型路由独立卖点、旧三模式 Chatbot、TUI/多端同步承诺、任意 shell、假 runner 与假完成。用户数据默认不外发；读取与外发、写入与命令、PR 与合并分别按明确范围授权。保留未知工作区内容，不进行未经许可的清理、合并或发布。

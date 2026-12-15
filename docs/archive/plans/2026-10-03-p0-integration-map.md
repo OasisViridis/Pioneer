@@ -4,7 +4,7 @@
 
 ## 来源与模块去向
 
-F9 文件名已从[冻结 ZIP 清单](../design/make/frozen/2026-10-01-f9/manifest.json)和源码只读核对；画板入口见[F9 写回](../design/figma-make-f9-writeback-2026-10-02.md)。
+F9 文件名已从[冻结 ZIP 清单](../../design/make/frozen/2026-10-01-f9/manifest.json)和源码只读核对；画板入口见[F9 写回](../../design/figma-make-f9-writeback-2026-10-02.md)。
 
 | F9 参考                                                  | 主线／候选接缝                                                     | 采用方式与阶段                                                                                            |
 | -------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
@@ -29,13 +29,13 @@ F9 文件名已从[冻结 ZIP 清单](../design/make/frozen/2026-10-01-f9/manife
 - `SessionWorkbench` **保留但未挂载**。其中旧三模式工具栏与 Hazel 的按模式映射在 P1 接线前替换；`Layout` 三值仅供旧持久化和迁移测试，不作为最终导航。
 - 窗口 controls / lifecycle / restore-bounds 和 preload `window-api` 保留为经过合同测试的候选。窗口快照已修复同步事件回放被迟到快照覆盖的竞争；没有提前宣称三点／托盘已接入。
 - 候选 session / window / Hazel E2E 保留，类型检查覆盖，但 runtime 接线与旧模式测试改写在 P1 / P5。现役 E2E 保留原四文件并新增离线字体文件，不缩小运行范围。
-- 逐文件处置见[机器清单](../testing/p0-integration-disposition-2026-10-03.json)：原件仍可由复工 ZIP 恢复；历史文档迁移与既有删除不重新执行，生成的测试输出可以重跑，不能当业务源码。
+- 逐文件处置见[机器清单](../../testing/p0-integration-disposition-2026-10-03.json)：原件仍可由复工 ZIP 恢复；历史文档迁移与既有删除不重新执行，生成的测试输出可以重跑，不能当业务源码。
 
 ## 字体与装饰预算
 
 - 已将核对 SHA 的 Noto Sans SC / Noto Serif SC 完整变量 WOFF2 与各自 OFL 放入 `apps/desktop/src/renderer/assets/fonts/`，由 Webpack 本地打包。来源、轴、字节及哈希保留在旁边 `font-manifest.json`。不裁剪中文字符、不另下载字体。
 - 新增 `fonts.css`，不覆盖原 Hazel token。真实 Electron 已在阻断 HTTP(S) 的情况下加载两字体的 400 / 500 / 700 字重，并核对打包许可证。
 - JetBrains Mono 未随该包提供；代码字体继续保留系统等宽回退，不冒称已离线打包。P1 / P5 再决定是否另行引入合法本地资源。
-- 沿用[装饰预算](../design/hazel-v3/decoration-policy.json)：单视图最多一张插图，活动／错误／权限／未知态不加插图。没有新增装饰素材，也没有将 ThreeUI 素材库整套搬入应用；旧模式素材池仅作历史参考。
+- 沿用[装饰预算](../../design/hazel-v3/decoration-policy.json)：单视图最多一张插图，活动／错误／权限／未知态不加插图。没有新增装饰素材，也没有将 ThreeUI 素材库整套搬入应用；旧模式素材池仅作历史参考。
 
 P0 恢复的是**可编译、可验证的整合底座**，不是完成的 F9 界面或真实 Harness。P1 的验收仍是两会话隔离、关闭／重开／重启恢复与可选意图辅助；P2 紧接首条真实只读任务。

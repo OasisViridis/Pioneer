@@ -9,7 +9,7 @@
 - 会话与窗口候选采用显式注入的窄 API；生产 preload 仍只支持 catalog 三方法。旧三模式界面未挂载，P1 接线前改为单会话面板结构。
 - 补 PNG / SVG / WOFF2 的真实 Webpack asset 规则，打包核对过的 Noto Sans SC / Noto Serif SC 与 OFL；不覆盖 Hazel 配色。新增离线字体 E2E。
 - 修复窗口同步事件回放被迟到初始快照覆盖的竞争，新增公开 observer seam 回归测试。
-- 完成[F9 / main / Workbench 组件和行为映射](../plans/2026-10-03-p0-integration-map.md)及[继承文件去向清单](p0-integration-disposition-2026-10-03.json)。原型假 runner、默认 grants、localStorage 和模拟成功不移植为真实能力。
+- 完成[F9 / main / Workbench 组件和行为映射](../archive/plans/2026-10-03-p0-integration-map.md)及[继承文件去向清单](p0-integration-disposition-2026-10-03.json)。原型假 runner、默认 grants、localStorage 和模拟成功不移植为真实能力。
 
 ## 当前验证
 

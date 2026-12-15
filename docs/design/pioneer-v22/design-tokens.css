@@ -1,0 +1,152 @@
+/*
+ * Pioneer V22 · 视觉基线参考 Token 样式表（设计参考，非生产 tokens.css）
+ *
+ * 基线 ID：pioneer-v22-2026-12-15（采纳 2026-12-08 定稿展览 Demo 为全新视觉基线）
+ * 来源真身：apps/desktop/src/renderer/exhibition/styles/exhibition-make.css 及各 TSX 组件
+ * 生产唯一输入：design/tokens/pioneer.tokens.json（由 `pnpm tokens:build` 生成运行时 tokens.css）
+ *
+ * 注意：
+ * - `--v22-color-seal` 为 2026-12-08 定稿的丁香灰紫 `#B4A6BF`（替换旧朱砂 `#B8492F`），
+ *   其上前景文字必须使用深墨 `#2C3547`（5.36:1 AA），禁止使用白色/纸白文字（2.24:1 不通过）。
+ * - 切勿直接将本文件作为工程构建运行时 CSS 引入；生产迁移必须走 `design/tokens/pioneer.tokens.json`。
+ */
+
+:root {
+  /* ───── 1. 纸墨与基础表面 (Paper & Surfaces) ───── */
+  --v22-color-canvas: #f6f5f1;
+  --v22-color-paper: #fdfcfa;
+  --v22-color-rail: #f1f0eb;
+  --v22-color-muted: #eeedea;
+  --v22-color-user-bubble: #efe9df;
+
+  /* ───── 2. 文字与结构边 (Ink & Hairlines) ───── */
+  --v22-color-ink: #2c3547;
+  --v22-color-ink-2: #64696f;
+  --v22-color-silver: #d9d7d2;
+  --v22-color-silver-2: #e7e5e0;
+  --v22-color-control: #858d92;
+
+  /* ───── 3. 主色与印章点缀 (Primary Navy & Lilac Seal) ───── */
+  --v22-color-navy: #333c50;
+  --v22-color-navy-deep: #252c3b;
+  --v22-color-seal: #b4a6bf;
+  --v22-color-seal-highlight: #cac0d3;
+  --v22-color-seal-ink: #2c3547;
+
+  /* ───── 4. 语义状态色 (Semantic States) ───── */
+  --v22-color-mint: #dce9df;
+  --v22-color-mint-2: #c6dccb;
+  --v22-color-mint-ink: #2f5e45;
+
+  --v22-color-gold: #c6af94;
+  --v22-color-gold-soft: #f1e9de;
+  --v22-color-gold-ink: #5f4a2f;
+  --v22-color-gold-ink-ui: #7a5f3e;
+  --v22-color-gold-ink-chip: #6d5436;
+  --v22-color-gold-ink-tool: #8a6a42;
+  --v22-color-gold-icon: #a07f55;
+  --v22-color-verify-dot: #b08a5c;
+
+  --v22-color-berry: #944b59;
+  --v22-color-rose: #ebdada;
+
+  /* ───── 5. 工作区书封四色系 (Workspace Book Covers & Badges) ───── */
+  --v22-cover-blue-bg: #dfe6ec;
+  --v22-cover-blue-ink: #2c3547;
+  --v22-cover-gold-bg: #e6e1d4;
+  --v22-cover-gold-ink: #5b4a2f;
+  --v22-cover-mint-bg: #e3e5e1;
+  --v22-cover-mint-ink: #3f4a45;
+  --v22-cover-rose-bg: #ecdfe0;
+  --v22-cover-rose-ink: #6e3b46;
+
+  /* ───── 6. 受限终端暗色层 (Restricted Terminal Dark Surface) ───── */
+  --v22-term-bg: #151a23;
+  --v22-term-text-strong: #ffffff;
+  --v22-term-text-primary: #e6e8eb;
+  --v22-term-text-output: #d5d9de;
+  --v22-term-text-info: #c9ced4;
+  --v22-term-text-muted: #9aa3ad;
+  --v22-term-text-placeholder: #8b94a0;
+  --v22-term-prompt-ok: #9fd8b0;
+  --v22-term-blocked-icon: #f2a3a3;
+  --v22-term-blocked-badge: #f5b5b5;
+  --v22-term-blocked-output: #f5c2c2;
+  --v22-term-code-preview: #e6e4de;
+
+  /* ───── 7. 离线字体栈 (Offline Typography) ───── */
+  --v22-font-sans:
+    'Noto Sans SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+  --v22-font-serif: 'Noto Serif SC', SimSun, serif;
+  --v22-font-mono: Consolas, ui-monospace, monospace;
+
+  /* ───── 8. 圆角尺度 (Border Radii) ───── */
+  --v22-radius-xs: 4px;
+  --v22-radius-badge: 5px;
+  --v22-radius-sm: 6px;
+  --v22-radius-md: 8px;
+  --v22-radius-control: 10px;
+  --v22-radius-lg: 12px;
+  --v22-radius-cover: 14px;
+  --v22-radius-xl: 16px;
+  --v22-radius-bubble: 18px;
+  --v22-radius-composer: 20px;
+  --v22-radius-pill: 9999px;
+
+  /* ───── 9. 布局几何 (Layout Geometry) ───── */
+  --v22-sidebar-width: 284px;
+  --v22-sidebar-header-height: 48px;
+  --v22-thread-header-height: 44px;
+  --v22-inspector-width-default: 440px;
+  --v22-inspector-width-min: 340px;
+  --v22-inspector-width-max: 680px;
+  --v22-inspector-sheet-threshold: 460px;
+  --v22-terminal-height-default: 220px;
+  --v22-terminal-height-min: 160px;
+  --v22-terminal-height-max: 360px;
+  --v22-home-max-width: 1180px;
+  --v22-read-column-max-width: 760px;
+  --v22-message-max-ch: 66ch;
+
+  /* ───── 10. 焦点环、阴影与层级 (Focus, Elevation & Z-Index) ───── */
+  --v22-focus-ring:
+    0 0 0 2px #fdfcfa, 0 0 0 3.5px color-mix(in oklab, #333c50 70%, transparent);
+  --v22-focus-ring-fallback: 0 0 0 2px #fdfcfa, 0 0 0 3.5px #333c50b3;
+  --v22-shadow-menu:
+    0 18px 40px -16px rgba(37, 44, 59, 0.35),
+    0 2px 6px -2px rgba(37, 44, 59, 0.12);
+  --v22-shadow-composer:
+    0 0 0 1px var(--v22-color-silver),
+    0 18px 44px -24px rgba(37, 44, 59, 0.45);
+  --v22-shadow-permission:
+    0 0 0 1px rgba(198, 175, 148, 0.75),
+    0 16px 36px -24px rgba(122, 95, 62, 0.55),
+    0 2px 4px -2px rgba(37, 44, 59, 0.08);
+  --v22-shadow-dialog:
+    0 0 0 1px var(--v22-color-silver),
+    0 30px 70px -24px rgba(37, 44, 59, 0.55);
+  --v22-shadow-toast:
+    0 0 0 1px var(--v22-color-silver),
+    0 14px 32px -16px rgba(37, 44, 59, 0.45);
+
+  --v22-z-sticky: 10;
+  --v22-z-composer: 20;
+  --v22-z-sheet: 30;
+  --v22-z-header-menu: 40;
+  --v22-z-popover: 50;
+  --v22-z-context-menu: 60;
+  --v22-z-inbox: 70;
+  --v22-z-modal: 80;
+  --v22-z-toast: 90;
+
+  /* ───── 11. 动效曲线与时长 (Motion) ───── */
+  --v22-ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --v22-ease-out-gentle: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --v22-duration-fast: 150ms;
+  --v22-duration-rise: 180ms;
+  --v22-duration-slide: 220ms;
+  --v22-duration-pulse: 1500ms;
+  --v22-duration-caret: 1000ms;
+  --v22-duration-shine: 1600ms;
+  --v22-duration-ring: 400ms;
+}

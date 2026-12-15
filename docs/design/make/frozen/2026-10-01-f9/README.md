@@ -5,7 +5,7 @@
 - [原样源码 ZIP](pioneer-make-f9.zip)：用户提供，7,134,970 bytes。
 - [清单／逐文件哈希](manifest.json)。ZIP SHA-256：`fd1758332c24001ad36949fd7e96850d107a507589b5bd5587bfdbc630b5d1cd`。
 - [最终浏览器验收](../../../../research/figma-make-final-acceptance-2026-10-01.md)。
-- [工程开发计划](../../../../plans/2026-10-01-pioneer-frozen-prototype-development-plan.md)。
+- [工程开发计划](../../../../archive/plans/2026-10-01-pioneer-frozen-prototype-development-plan.md)。
 
 ZIP 保留源文件、lockfile 和素材，未安装、启动或提取到活动应用目录。包内 `AGENTS.md`、`CLAUDE.md` 和 `.figma` 脚本是 Make 的历史环境资料，不是 Pioneer 仓库指令，不执行它们。
 

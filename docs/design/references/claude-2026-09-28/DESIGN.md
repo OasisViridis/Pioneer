@@ -4,19 +4,17 @@
 
 - Capture: 2026-09-28（Asia/Shanghai），Firecrawl `/v2/scrape`。
 - 主视觉页：[Claude Cowork](https://claude.com/product/cowork)；产品范围页：[Download Claude / Desktop](https://claude.com/download)；产物模式页：[Claude Artifacts](https://claude.com/features/artifacts)。
-- 每页均分别抓取 `branding,images` 与 1440px 宽全页截图；原始品牌/图片结果在 [`.firecrawl/`](./.firecrawl/) 中，分别包含 28、1、13 个图片 URL。
+- 每页均分别抓取 `branding,images` 与 1440px 宽全页截图；原始品牌/图片结果原保存在本地 `.firecrawl/`，该目录已在 2026-12-06 临时目录清理时删除，以下只保留来源链接与观察结论。
 - **证据边界**：这些是公开营销/下载页面及其演示画面，不是已登录 Claude Desktop 的客户端 DOM、组件库或完整设计 token。产品演示图只证明页面如何展示产品，不证明实际客户端尺寸。
 - 抓取浏览器在下载页显示 Linux 主 CTA，属于该次浏览器环境，不代表用户的 Windows 客户端；全页静态截图也不能证明滚动动画的最终状态。
 
 ## Reference screenshots
 
-![Claude Cowork full-page screenshot](./.firecrawl/cowork-full.png)
+- [Claude Cowork](https://claude.com/product/cowork) 全页截图（本地采集已清理）。
+- [Download Claude / Desktop](https://claude.com/download) 全页截图（本地采集已清理）。
+- [Claude Artifacts](https://claude.com/features/artifacts) 全页截图（本地采集已清理）。
 
-![Claude Desktop download full-page screenshot](./.firecrawl/desktop-full.png)
-
-![Claude Artifacts full-page screenshot](./.firecrawl/artifacts-full.png)
-
-上述截图是页面布局、密度与视觉层级的主要证据；结构化 `branding` 只作交叉核对，不压过可见画面。
+上述页面是布局、密度与视觉层级的主要来源；结构化 `branding` 只作交叉核对，不压过可见画面。
 
 ## Design summary
 

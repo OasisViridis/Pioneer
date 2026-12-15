@@ -7,11 +7,11 @@
 
 - **项目名**：Pioneer（模块化智能体交互系统）
 - **正式毕业设计题目**：`基于TypeScript的模块化智能体交互系统设计与实现`（用户于 2026-10-08 按导师意见确认）。后续新材料按 [选题收敛说明](选题收敛说明.md) 与 [填表基准](docs/academic/2026-10-08-topic-and-form-baseline.md) 起稿；旧表/旧演示名称不覆盖新题，个人资料只读本地私密档案，不外传。
-- **项目目标**：实现模块化智能体交互系统，践行「一切皆 UI」哲学，由两条主线构成——① 交互系统：Tabs 多标签页、媒体库海报墙、模块化工作区（会话 + 按需打开的可停靠面板）；② Harness 工程：轻量上下文、能力模块化、统一接入，复用 Pi Agent Harness 运行底座。
-- **当前设计基线**：[Pioneer v5](docs/design/pioneer-v5/README.md)（2026-11-29 起为绝对设计基线）。功能规格见 [PIONEER-V5-PRODUCT-SPEC.md](docs/design/PIONEER-V5-PRODUCT-SPEC.md)，视觉与组件规范见 [DESIGN-SYSTEM.md](docs/design/DESIGN-SYSTEM.md)，屏幕清单见 [SCREEN-MAP.md](docs/design/pioneer-v5/SCREEN-MAP.md)。设计稿与 Make 原型是目标，不是实现证据；模拟执行器、Git、终端、验收/交付、桌面与托盘不得写成已实现；生产 token 仍以 `design/tokens/pioneer.tokens.json` 为准。
+- **项目目标**：实现模块化智能体交互系统，践行「一切皆 UI」哲学，由两条主线构成——① 交互系统：左侧栏 + 工作区首页 + 线程 + 右侧检查器 + 终端/命令面板/收件箱（V22 形态）；② Harness 工程：轻量上下文、能力模块化、统一接入，复用 Pi Agent Harness 运行底座。
+- **当前设计基线**：[Pioneer V22](docs/design/pioneer-v22/README.md)（2026-12-15 正式采纳 2026-12-08 定稿展览 Demo 为全新视觉与交互基线，直接取代 v5）。完整规范体系位于 `docs/design/pioneer-v22/`：视觉与组件规范 [DESIGN-SYSTEM.md](docs/design/pioneer-v22/DESIGN-SYSTEM.md)（含丁香灰紫印章 `#B4A6BF` 与对比度审计）、交互与功能规格 [PRODUCT-SPEC.md](docs/design/pioneer-v22/PRODUCT-SPEC.md)、屏幕清单 [SCREEN-MAP.md](docs/design/pioneer-v22/SCREEN-MAP.md)、工程迁移矩阵 [IMPLEMENTATION-MATRIX.md](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md)、参考 Token [design-tokens.json](docs/design/pioneer-v22/design-tokens.json) / [design-tokens.css](docs/design/pioneer-v22/design-tokens.css)、完整性清单 [manifest.json](docs/design/pioneer-v22/manifest.json) 与 11 张 1440×900 权威截图 `docs/design/pioneer-v22/screenshots/`；源码参照为 [apps/desktop/src/renderer/exhibition](apps/desktop/src/renderer/exhibition/) 与 `exhibition-make.css`。`docs/design/pioneer-v22/reference/v22-review-orchestration.png` 仅作局部单组件概念参考；12-05 展板目录 `docs/exhibition/boards/` 仅作历史归档（其截图早于 12-08 印章换色，不再作视觉参考）。v5、F9/`925:3`、Hazel v3.2 与 Wonderwall 旧规范只作历史证据，不得再作为当前基线交差。设计基线是目标，不是工程实现证据；模拟执行器、Git、终端、验收/交付与托盘不得写成已实现；生产 token 仍以 `design/tokens/pioneer.tokens.json` 为准。
 - **默认分支 / 书签**：`main`
 - **版本控制基线**：
-  - 当前 checkout 为 Git-only（2026-10-02 核对），无 `.jj`，本机未找到 `jj`；Git 为 `2.55.0.windows.2`。
+  - 当前 checkout 为 Git-only（2026-12-06 核对），无 `.jj`；本机 `jj 0.43.0` 可用但未在此副本初始化；Git 为 `2.56.1.windows.1`。
   - Jujutsu 是受支持工作流，不因文档示例自动初始化或转换现有仓库。
 - **当前核心验证入口**：
   ```powershell
@@ -24,7 +24,7 @@
   - **Real E2E**：`pnpm test:e2e`，由 Playwright 启动真实 Electron，跨越 main → preload → renderer，并校验 fixture 不变性。
   - **Visual Regression**：`pnpm test:visual`，在独立 Windows job 用真实 Electron 截图与经审阅的 1440/900/640 基线比较；失败上传 expected/actual/diff 和 trace。它不在 `pnpm check` 内，不替代行为、授权、停止或隔离验证。
   - **Packaged Acceptance**：`pnpm acceptance:packaged`，重新打包后启动 `@pioneer-desktop.exe`，经 `PIONEER_ACCEPTANCE=1` 双重开关跑通一次只读运行并留下启动报告、journal、截图与日志。它不并入 `pnpm check`（打包耗时），证据层级与 Real E2E 分开记录。
-  - `pnpm check` 依次执行 design:check、格式、lint、类型检查、Contract / Prototype / Real E2E 三层测试与最终 package smoke；Visual Regression 在 `quality.yml` 的独立 Windows job 运行；Packaged Acceptance 单独运行。M2 已完成，M3 继续以该门禁作为主线质量基线。
+  - `pnpm check` 依次执行 design:check、格式、lint、类型检查、Contract / Prototype / Real E2E 三层测试与最终 package smoke；Visual Regression 在 `quality.yml` 的独立 Windows job 运行；Packaged Acceptance 单独运行。M3 已完成，M4 继续以该门禁作为主线质量基线。
 - **工作流规范**：
   - 采用 TheMasterplan 单一交付责任人机制，子代理可协助编码与调研，但主交付责任人统管最终 Diff 审阅、VCS 提交与人类交接；
   - 已有 `.jj` 的工作副本优先使用 `jj`；当前 Git-only 副本使用 Git，保留继承的未跟踪候选，不切分支覆盖或整包提交；
@@ -42,7 +42,7 @@
 ## Context Router 与开工检查
 
 - 日常开发、规范与计划修改：先读 [交付工作流](docs/agents/delivery.md)，首次写入前记录任务来源、工作区/基线、范围和验证入口。缺项先核实，不覆盖已有 worktree 或在途 PR。
-- 设计基线：当前设计基线为 [docs/design/pioneer-v5/README.md](docs/design/pioneer-v5/README.md)，功能规格为 [docs/design/PIONEER-V5-PRODUCT-SPEC.md](docs/design/PIONEER-V5-PRODUCT-SPEC.md)，视觉规范为 [docs/design/DESIGN-SYSTEM.md](docs/design/DESIGN-SYSTEM.md)。设计稿、Make 原型与截图不构成运行证据；实现状态以 `apps/desktop`、[TEST_INFRA](TEST_INFRA.md) 与 [ROADMAP](themasterplan/ROADMAP.md) 为准。
+- 设计基线：当前设计基线为 [docs/design/pioneer-v22/README.md](docs/design/pioneer-v22/README.md)（2026-12-15 正式采纳 12-08 定稿展览 Demo，丁香灰紫印章 `#B4A6BF`），视觉与组件规范见 [V22 DESIGN-SYSTEM](docs/design/pioneer-v22/DESIGN-SYSTEM.md)，交互规格见 [V22 PRODUCT-SPEC](docs/design/pioneer-v22/PRODUCT-SPEC.md)，屏幕清单与权威截图见 [V22 SCREEN-MAP](docs/design/pioneer-v22/SCREEN-MAP.md) 与 `docs/design/pioneer-v22/screenshots/`，迁移对照见 [V22 IMPLEMENTATION-MATRIX](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md)，参考 token 为 [V22 design-tokens.json](docs/design/pioneer-v22/design-tokens.json)；`docs/design/pioneer-v22/reference/v22-review-orchestration.png` 仅作局部单组件概念参考。v5 功能规格与视觉规范只作历史参考，不再决定新界面。设计基线与截图不构成运行证据；实现状态以 `apps/desktop`、[TEST_INFRA](TEST_INFRA.md) 与 [ROADMAP](themasterplan/ROADMAP.md) 为准。
 - Issue 认领、依赖和进度：[Issue tracker](docs/agents/issue-tracker.md)；标签含义见 [triage](docs/agents/triage-labels.md)。原生依赖解除后仍要核对上游实际产物，closed 不等于已合并/可消费。
 - 产品范围与里程碑：[PLAN.md](PLAN.md)、[ROADMAP](themasterplan/ROADMAP.md)、[ADR](docs/adr/)；具体实现只读所需规格与共享契约。
 - 验证与 PR：[TEST_INFRA](TEST_INFRA.md)、[PR 模板](.github/pull_request_template.md)。push 前完整门禁与最终 Diff 审阅；独立技术审阅绑定候选，Agent 审阅不代替人类批准。

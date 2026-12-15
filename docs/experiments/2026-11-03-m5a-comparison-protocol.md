@@ -1,6 +1,6 @@
 ﻿# M5-A 实验方案冻结与先导：Pioneer 只读 Harness 上下文装配对照
 
-- 对应票据：[#29 [M5-A] 实验：冻结对比方案与先导结果](https://github.com/OasisViridis/Pioneer/issues/29)（总图 [#9](https://github.com/OasisViridis/Pioneer/issues/9)）
+- 对应票据：[#29 [M5-A] 实验：冻结对比方案与先导结果](https://github.com/OasisViridis/Pioneer/issues/29)
 - 协议标识：`m5a-harness-context-comparison` v1
 - 冻结时间：2026-11-03（Asia/Shanghai）
 - 冻结基线：分支 `feat/m5a-experiment-freeze`，base commit `13ccfe5f0c9f8cc376aec08eb21cd91162719237`

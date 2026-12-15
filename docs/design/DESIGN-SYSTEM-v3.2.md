@@ -1,10 +1,10 @@
-> **历史快照（2026-11-29 归档）：** 本文是 Pioneer Hazel × Claude Design System v3.2（F9 时期）的原文，保留为设计史与资产证据。当前设计基线是 [Pioneer v5 Design System v4.0](DESIGN-SYSTEM.md) 与 [v5 基线包](pioneer-v5/README.md)。本文不再决定新界面；其中“应用开发仍暂停”“三模式”“按份授权”等时态与交互条款均已过时。
+> **历史快照（2026-11-29 归档）：** 本文是 Pioneer Hazel × Claude Design System v3.2（F9 时期）的原文，保留为设计史与资产证据。当前设计基线是 [Pioneer V22](pioneer-v22/README.md)。本文不再决定新界面；其中“应用开发仍暂停”“三模式”“按份授权”等时态与交互条款均已过时。
 
 # Pioneer · Hazel × Claude Design System v3.2
 
 > **F9 设计回填（2026-10-02）：** [当前应用稿与交接](figma-make-f9-writeback-2026-10-02.md)已写入原 Figma 文件。旧 v3.2 画板进入 ARCHIVE，组件页新增 F9 分区。原规范与 tokens 不覆盖，F9 补紧凑控件、文字样式与七个源码色值；装饰预算不变，应用开发仍暂停。意图摘要不再是所有任务的必经门，Harness 采用 README 的「脚手架，而不是囚笼」原则。
 
-> **F9 冻结补充（2026-10-01）：** 本规范的 Hazel 视觉语言、素材来源和装饰预算保留，不由 Make 或 Apple HIG 替换。旧专注／审阅／交付布局与固定尺寸示例不再决定新会话的信息架构；行为按[冻结稿开发计划](../plans/2026-10-01-pioneer-frozen-prototype-development-plan.md)落实，可在原设计思路内调整排版与呈现。此处仅澄清适用范围，未修改 token／资产或 Figma 画布。
+> **F9 冻结补充（2026-10-01）：** 本规范的 Hazel 视觉语言、素材来源和装饰预算保留，不由 Make 或 Apple HIG 替换。旧专注／审阅／交付布局与固定尺寸示例不再决定新会话的信息架构；行为按[冻结稿开发计划](../archive/plans/2026-10-01-pioneer-frozen-prototype-development-plan.md)落实，可在原设计思路内调整排版与呈现。此处仅澄清适用范围，未修改 token／资产或 Figma 画布。
 
 > 2026-10-01 · **当前全局视觉入口**。v3.2 重审资产使用，复用 6 件闲置配饰、补 2 件轻量 SVG，以替换同一空态槽位增加多样性，装饰预算不变。v3 基础与 F1a 历史证据保留；当前增量单独留证。行为仍以 [产品规格](workbench-product-spec.md) 为准，里程碑只看 [ROADMAP](../../themasterplan/ROADMAP.md)。WC1 的 Apple HIG 适配仅补窗口层，不替换本规范。
 

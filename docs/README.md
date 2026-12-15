@@ -8,8 +8,8 @@
 | M1–M6 官方里程碑状态 | [ROADMAP](../themasterplan/ROADMAP.md) |
 | 术语统一与避免混淆的词 | [GLOSSARY](../GLOSSARY.md) |
 | 架构与治理决策（ADR） | [docs/adr/](adr/) |
-| 12/9 展览交付清单与边界 | [docs/exhibition/README.md](exhibition/README.md) |
-| v5 交互与视觉设计基线 | [pioneer-v5](design/pioneer-v5/README.md) · [DESIGN-SYSTEM](design/DESIGN-SYSTEM.md) |
+| 2026-12 展览收尾与材料归档 | [docs/exhibition/README.md](exhibition/README.md) |
+| V22 视觉与交互设计规范（全新基线） | [pioneer-v22](design/pioneer-v22/README.md) · [视觉规范](design/pioneer-v22/DESIGN-SYSTEM.md) · [交互规格](design/pioneer-v22/PRODUCT-SPEC.md) · [屏幕地图](design/pioneer-v22/SCREEN-MAP.md) · [迁移矩阵](design/pioneer-v22/IMPLEMENTATION-MATRIX.md) |
 | 测试分层与验证命令 | [TEST_INFRA](../TEST_INFRA.md) |
 | 怎么写 Issue、怎么开工交接 | [issue-tracker](agents/issue-tracker.md) · [delivery](agents/delivery.md) |
 

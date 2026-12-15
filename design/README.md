@@ -4,13 +4,13 @@
 
 ## 当前设计基线
 
-本目录是**生产 token 与组件映射管线**，不是当前界面规范。自 2026-11-29 起，设计基线是 [docs/design/pioneer-v5](../docs/design/pioneer-v5/README.md)，功能规格见 [PIONEER-V5-PRODUCT-SPEC.md](../docs/design/PIONEER-V5-PRODUCT-SPEC.md)，视觉规范见 [DESIGN-SYSTEM.md](../docs/design/DESIGN-SYSTEM.md)。
+本目录是**生产 token 与组件映射管线**，不是当前界面规范。2026-12-15 展览收尾后，设计基线已正式定稿为 [docs/design/pioneer-v22](../docs/design/pioneer-v22/README.md)（含 [V22 DESIGN-SYSTEM](../docs/design/pioneer-v22/DESIGN-SYSTEM.md) 与 [迁移差异清单](../docs/design/pioneer-v22/DESIGN-SYSTEM.md#11-与生产-token-管线的差异与-m4-迁移清单)）；v5 只作历史参考。
 
-- 生产 token 已迁移 v5 基础色板、字体与圆角（#100）；组件映射与 12 主题资产池仍待后续。
-- v5 的 18 色、字体族与 12 主题是设计参考；基础迁移已由 [#100](https://github.com/OasisViridis/Pioneer/issues/100) 完成，资产池与组件 adoption 仍需视觉基线审阅。
-- 不要因为 v5 截图而手改本目录的 token、映射或校验规则；管线规则保持原样。
+- 生产 token 已迁移 v5 时期的基础色板、字体与圆角（#100）；V22 新增的侧栏底色 `rail #F1F0EB`、丁香灰紫印章 `seal #B4A6BF`、书封四色与终端色板将在 M4（#129）按管线迁入，组件映射与 12 主题资产池同批评审。
+- V22 参考色板见 [pioneer-v22/design-tokens.json](../docs/design/pioneer-v22/design-tokens.json) 与 [design-tokens.css](../docs/design/pioneer-v22/design-tokens.css)，但生产唯一输入仍是本目录的 `tokens/pioneer.tokens.json`。
+- 不要因为 V22 截图或任何旧截图而手改本目录的 token、映射或校验规则；管线规则保持原样。
 
-**待决策（onboarding / asset-policy 冲突）**：v5 基线把引导槽位纳入 12 个平铺主题；当前 [asset-policy.json](sync/asset-policy.json) 仍是 **11 个会话主题 + 1 个 dormant 引导**（`greendou-organizing.png` 保留但 App 无 onboarding 位置）。两者描述的不是同一状态，迁移前需 [#100](https://github.com/OasisViridis/Pioneer/issues/100) 决定是否恢复 onboarding 槽位、如何更新装饰预算与 `pnpm design:assets` 校验；在此之前不要改 asset-policy 或据此修改运行时。
+**待决策（onboarding / asset-policy 冲突）**：v5 历史基线把引导槽位纳入 12 个平铺主题；当前 [asset-policy.json](sync/asset-policy.json) 仍是 **11 个会话主题 + 1 个 dormant 引导**（`greendou-organizing.png` 保留但 App 无 onboarding 位置）。两者描述的不是同一状态，迁移前需 [#100](https://github.com/OasisViridis/Pioneer/issues/100) 决定是否恢复 onboarding 槽位、如何更新装饰预算与 `pnpm design:assets` 校验；在此之前不要改 asset-policy 或据此修改运行时。
 
 ## 唯一生产输入
 
@@ -46,7 +46,7 @@ Tokens Studio Git Sync 仍未验证；当前使用 S0 选定的明确文件导�
 
 `pnpm design:assets` 以只读方式校验 14 份历史源素材、12 份运行时副本、2 份字体及冻结历史材料的哈希，拒绝非批准消费者、保留素材进入运行时和预算漂移。不会重建 QA/ZIP，也不依赖作者的 home 目录。
 
-[asset-policy.json](sync/asset-policy.json) 显式适配已接受的单工作区：会话使用十一种固定主题，organizing 资产保留但当前 App 没有 onboarding 位置。旧的三种布局池保留在历史政策中，不要求当前产品恢复布局切换。真实 Electron 校验一处插画上限、88/64/48px 尺寸、至少 24px 文字间距、380px 容器隐藏、重启稳定性、消息/错误/任务状态隐藏。**注意：v5 基线按 12 主题表达，包含引导槽位；这与当前 11+dormant 策略不同，需按上方“待决策”另行提案，本文不改变现有校验。**
+[asset-policy.json](sync/asset-policy.json) 显式适配已接受的单工作区：会话使用十一种固定主题，organizing 资产保留但当前 App 没有 onboarding 位置。旧的三种布局池保留在历史政策中，不要求当前产品恢复布局切换。真实 Electron 校验一处插画上限、88/64/48px 尺寸、至少 24px 文字间距、380px 容器隐藏、重启稳定性、消息/错误/任务状态隐藏。**注意：v5 历史基线按 12 主题表达，包含引导槽位；这与当前 11+dormant 策略不同，需按上方“待决策”另行提案，本文不改变现有校验。**
 
 ## 校验边界
 

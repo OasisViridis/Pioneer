@@ -1,5 +1,7 @@
 # ADR · Pioneer v5 决策基线（D-01–D-10）
 
+> **历史决策记录（2026-12-02）：** 本文针对 v5 时期；自 2026-12-06 起当前设计基线是 [Pioneer V22](../design/pioneer-v22/README.md)。下文决策保留为历史证据，不得再作为当前设计入口。
+
 - 状态：Accepted（交付负责人代行；用户 2026-12-02 指示「需要决策的内容照着 T3 Code 抄」）
 - 日期：2026-12-02
 - 关联：[#9](https://github.com/OasisViridis/Pioneer/issues/9)、[#97](https://github.com/OasisViridis/Pioneer/issues/97)、[#98](https://github.com/OasisViridis/Pioneer/issues/98)、[#99](https://github.com/OasisViridis/Pioneer/issues/99)、[#100](https://github.com/OasisViridis/Pioneer/issues/100)、[#101](https://github.com/OasisViridis/Pioneer/issues/101)、[#102](https://github.com/OasisViridis/Pioneer/issues/102)

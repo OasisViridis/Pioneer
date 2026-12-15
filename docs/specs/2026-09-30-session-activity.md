@@ -1,6 +1,6 @@
 # B1 · 本机会话活动合同
 
-依据：[统一计划 B1](../plans/2026-09-30-pioneer-unified-development-plan.md)、[当前产品合同](../design/workbench-product-spec.md)。测试 seam 沿用已授权计划中的纯 reducer/领域、userData store、可信 main IPC、真实 Electron 重启，不以文件存在或 mock renderer 代替集成结果。
+依据：[统一计划 B1](../archive/plans/2026-09-30-pioneer-unified-development-plan.md)、[当前产品合同](../design/workbench-product-spec.md)。测试 seam 沿用已授权计划中的纯 reducer/领域、userData store、可信 main IPC、真实 Electron 重启，不以文件存在或 mock renderer 代替集成结果。
 
 ## 语义
 

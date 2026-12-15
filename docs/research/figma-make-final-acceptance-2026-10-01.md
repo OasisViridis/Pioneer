@@ -63,6 +63,6 @@ PASS 只表示下面列明的浏览器行为，不表示模拟器背后的操作
 - 原生红绿灯／托盘／多显示器 DPI、Windows 读屏／强制颜色／200% 缩放和真实 IME 行为。
 - 实际 `dsh-manqu-pet` 插件集成、耗电／长时间性能、全套字体离线加载。
 
-这些进入 [冻结稿开发计划](../plans/2026-10-01-pioneer-frozen-prototype-development-plan.md)。历史两轮审阅保留，本报告覆盖本轮已复验项目的旧缺陷，不追改历史 PASS/FAIL。
+这些进入 [冻结稿开发计划](../archive/plans/2026-10-01-pioneer-frozen-prototype-development-plan.md)。历史两轮审阅保留，本报告覆盖本轮已复验项目的旧缺陷，不追改历史 PASS/FAIL。
 
 验收方法参考 [Web Interface Guidelines](https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md) 的键盘替代、焦点和遮挡检查；结论来自本轮页面实点与所归档源码，而非 Make 自报“全部通过”。
