@@ -6,6 +6,7 @@ import {
 } from './contracts/session-run-history';
 import { RunSnapshotSchema } from './contracts/run-context';
 import { DOCK_PANELS, addRunlogPanel } from './docking';
+import { MAX_ACTIVITY_TIMESTAMP } from './session-activity';
 import {
   LegacyDockLayoutSchema,
   LegacySessionSchema,
@@ -15,8 +16,8 @@ import {
 } from './legacy-session-state';
 export { MAX_SESSION_STATE_BYTES } from './legacy-session-state';
 
-/** v8 records the source of a branched conversation (Issue #25). */
-export const SESSION_STATE_VERSION = 8 as const;
+/** v9 records Session Triage persistence; v8 added branch origins (#25, #141). */
+export const SESSION_STATE_VERSION = 9 as const;
 
 const weight = z
   .number()
@@ -126,8 +127,17 @@ const BranchOriginSchema = z
     messageText: z.string().max(8_000),
   })
   .strict();
+const TriageStatusSchema = z.enum(['active', 'snoozed', 'settled']);
+const TriageUpdatedAtSchema = z
+  .number()
+  .refine(Number.isFinite, 'Triage timestamp must be finite.')
+  .min(0)
+  .max(MAX_ACTIVITY_TIMESTAMP)
+  .nullable();
 const SessionSchema = V7SessionSchema.extend({
   branchOrigin: BranchOriginSchema.nullable().optional(),
+  triage: TriageStatusSchema.optional(),
+  triageUpdatedAt: TriageUpdatedAtSchema.optional(),
 })
   .superRefine((session, context) => {
     if (session.branchOrigin?.sessionId === session.id)
@@ -248,7 +258,35 @@ function upgradeSession(
     runRevision: 0,
     lastRunView: null,
     branchOrigin: null,
+    triage: 'active',
+    triageUpdatedAt: null,
   };
+}
+
+const V8SessionSchema = V7SessionSchema.extend({
+  branchOrigin: BranchOriginSchema.nullable().optional(),
+})
+  .superRefine((session, context) => {
+    if (session.branchOrigin?.sessionId === session.id)
+      context.addIssue({
+        code: 'custom',
+        path: ['branchOrigin', 'sessionId'],
+        message: 'A session cannot branch from itself.',
+      });
+  })
+  .strict();
+const V8StateSchema = LegacyStateObjectSchema.extend({
+  sessions: z.array(V8SessionSchema).max(10_000),
+}).superRefine(validateWorkspaceState);
+const V8RecordSchema = z
+  .object({ version: z.literal(8), state: V8StateSchema })
+  .strict();
+function migrateV8(input: unknown): SessionStateRecord {
+  const old = V8RecordSchema.parse(input);
+  return SessionStateRecordSchema.parse({
+    version: SESSION_STATE_VERSION,
+    state: old.state,
+  });
 }
 
 const V7StateSchema = LegacyStateObjectSchema.extend({
@@ -379,6 +417,7 @@ export function loadRecord(input: unknown): SessionStateRecord {
     throw new Error('Unsupported session state record.');
   if (input.version === SESSION_STATE_VERSION)
     return SessionStateRecordSchema.parse(input);
+  if (input.version === 8) return migrateV8(input);
   if (input.version === 7) return migrateV7(input);
   if (input.version === 6) return migrateV6(input);
   if (input.version === 5) return migrateV5(input);

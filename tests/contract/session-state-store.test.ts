@@ -68,6 +68,8 @@ function stateWith(
         runRevision: 0,
         lastRunView: null,
         branchOrigin: null,
+        triage: 'active',
+        triageUpdatedAt: null,
       },
     ],
     openSessionIds: [id],
@@ -90,6 +92,8 @@ function legacyV3State(): LegacySessionWorkspaceState {
         runRevision,
         lastRunView,
         branchOrigin,
+        triage,
+        triageUpdatedAt,
         ...base
       }) => {
         expect(dock).toEqual(createDockLayout('focus'));
@@ -99,6 +103,8 @@ function legacyV3State(): LegacySessionWorkspaceState {
         expect(runRevision).toBe(0);
         expect(lastRunView).toBeNull();
         expect(branchOrigin).toBeNull();
+        expect(triage).toBe('active');
+        expect(triageUpdatedAt).toBeNull();
         return {
           ...base,
           layout: 'focus',
@@ -352,8 +358,15 @@ describe('session state migration', () => {
     const userDataPath = await createUserDataDirectory();
     const statePath = join(userDataPath, SESSION_STATE_FILE_NAME);
     const state = stateWith();
-    const { branchOrigin: _origin, ...oldSession } = firstSession(state);
+    const {
+      branchOrigin: _origin,
+      triage: _triage,
+      triageUpdatedAt: _triageUpdatedAt,
+      ...oldSession
+    } = firstSession(state);
     expect(_origin).toBeNull();
+    expect(_triage).toBe('active');
+    expect(_triageUpdatedAt).toBeNull();
     const sessions = Array.from({ length: 11 }, (_, index) => ({
       ...oldSession,
       id: `session:large-${String(index)}` as const,
@@ -402,13 +415,20 @@ describe('session state migration', () => {
     expect((await store.load())?.sessions).toHaveLength(11);
   });
 
-  it('reads v7 without rewriting it, then saves v8 with no branch origin', async () => {
+  it('reads v7 without rewriting it, then saves v9 with no branch origin', async () => {
     const userDataPath = await createUserDataDirectory();
     const statePath = join(userDataPath, SESSION_STATE_FILE_NAME);
     const state = stateWith();
     const session = firstSession(state);
-    const { branchOrigin, ...v7Session } = session;
+    const {
+      branchOrigin,
+      triage: _triage,
+      triageUpdatedAt: _triageUpdatedAt,
+      ...v7Session
+    } = session;
     expect(branchOrigin).toBeNull();
+    expect(_triage).toBe('active');
+    expect(_triageUpdatedAt).toBeNull();
     const old = {
       version: 7,
       state: {
@@ -438,7 +458,7 @@ describe('session state migration', () => {
     const saved = SessionStateRecordSchema.parse(
       JSON.parse(await readFile(statePath, 'utf8')),
     );
-    expect(saved.version).toBe(8);
+    expect(saved.version).toBe(9);
     expect(
       (await createSessionStateStore(userDataPath).load())?.sessions[0]
         ?.branchOrigin,

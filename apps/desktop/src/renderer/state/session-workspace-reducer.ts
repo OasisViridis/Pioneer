@@ -5,6 +5,7 @@ import {
   type Session,
   type SessionId,
   type SessionTabId,
+  type SessionTriageStatus,
   type SessionWorkspaceState,
   type DockPanelId,
   type DockColumn,
@@ -19,7 +20,16 @@ import {
   showDockPanel,
   visibleDockPanels,
 } from '../../shared/docking';
-import { advanceActivityAt } from '../../shared/session-activity';
+import {
+  advanceActivityAt,
+  isActivityTimestamp,
+} from '../../shared/session-activity';
+import {
+  applyTriageStatus,
+  isSessionTriageStatus,
+  type TriageUndoSnapshot,
+  undoLastTriage,
+} from './triage';
 import {
   MAX_SESSION_RUN_HISTORY,
   type SessionRunRecord,
@@ -73,6 +83,12 @@ export type SessionWorkspaceAction = (
       messageIndex: number;
     }
   | { type: 'OPEN_SESSION'; id: SessionId }
+  | {
+      type: 'SET_SESSION_TRIAGE';
+      id: SessionId;
+      status: SessionTriageStatus;
+    }
+  | { type: 'UNDO_TRIAGE'; snapshot: TriageUndoSnapshot }
   | { type: 'ACTIVATE_TAB' | 'CLOSE_TAB'; tabId: SessionTabId }
   | {
       type: 'SET_PROJECT_PINNED';
@@ -294,6 +310,8 @@ function reduce(
         runRevision: 0,
         lastRunView: null,
         branchOrigin: null,
+        triage: 'active',
+        triageUpdatedAt: null,
       };
       return activate(
         {
@@ -341,6 +359,8 @@ function reduce(
           messageIndex: action.messageIndex,
           messageText: message,
         },
+        triage: 'active',
+        triageUpdatedAt: null,
       };
       return activate(
         {
@@ -354,6 +374,30 @@ function reduce(
         action.id,
       );
     }
+    case 'SET_SESSION_TRIAGE': {
+      if (
+        !isSessionTriageStatus(action.status) ||
+        (action.occurredAt !== undefined &&
+          !isActivityTimestamp(action.occurredAt))
+      )
+        return state;
+      const session = state.sessions.find(
+        (candidate) => candidate.id === action.id,
+      );
+      if (!session) return state;
+      const updatedAt = action.occurredAt ?? highWater(state) ?? 0;
+      const next = applyTriageStatus(session, action.status, updatedAt);
+      if (next === session) return state;
+      return {
+        ...state,
+        sessions: state.sessions.map((candidate) =>
+          candidate === session ? next : candidate,
+        ),
+      };
+    }
+    case 'UNDO_TRIAGE':
+      if (!isSessionTriageStatus(action.snapshot.previousTriage)) return state;
+      return undoLastTriage(state, action.snapshot);
     case 'OPEN_SESSION': {
       const stored = state.sessions.find((session) => session.id === action.id);
       if (

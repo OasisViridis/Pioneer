@@ -47,7 +47,7 @@ describe('single-layout session migration', () => {
       },
     };
     const result = loadRecord(input);
-    expect(result.version).toBe(8);
+    expect(result.version).toBe(9);
     expect(result.state.sessions[0]).toMatchObject({
       draft: '修复重复请求',
       messages: ['读取请求缓存模块'],
@@ -56,6 +56,8 @@ describe('single-layout session migration', () => {
       savedDock: null,
       layoutHistory: { layout: 'review', dockLayouts, savedLayouts },
       runHistory: [],
+      triage: 'active',
+      triageUpdatedAt: null,
     });
     expect(result.state.sessions[0]).not.toHaveProperty('intentState');
     expect(result.state.sessions[0]).not.toHaveProperty('layout');
