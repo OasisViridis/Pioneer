@@ -42,9 +42,7 @@ const initialState: CatalogState = {
 };
 
 const errorMessage = (error: unknown): string =>
-  error instanceof Error
-    ? error.message
-    : 'The workspace catalog could not be loaded.';
+  error instanceof Error ? error.message : '无法加载工作区列表。';
 
 const hasUnavailableRoot = (result: CatalogResult): boolean =>
   result.warnings.some((warning) => warning.code === 'ROOT_UNAVAILABLE');
@@ -83,7 +81,7 @@ function resolveCatalog(
 
   const unavailableMessage =
     next.warnings.find((warning) => warning.code === 'ROOT_UNAVAILABLE')
-      ?.message ?? 'The workspace root is unavailable.';
+      ?.message ?? '工作区目录不可用。';
   if (previous.result?.rootPath !== null && previous.result !== null) {
     return { ...previous, stale: true, error: unavailableMessage };
   }

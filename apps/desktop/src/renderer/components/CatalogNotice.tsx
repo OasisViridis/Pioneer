@@ -14,12 +14,8 @@ export function CatalogNotice({
   if (warnings.length === 0 && error === null) return null;
 
   return (
-    <section
-      aria-label="Catalog notice"
-      className="catalog-notice"
-      role="status"
-    >
-      {stale ? <strong>Showing the last available scan.</strong> : null}
+    <section aria-label="目录提示" className="catalog-notice" role="status">
+      {stale ? <strong>当前显示上次扫描结果。</strong> : null}
       {error !== null ? <p>{error}</p> : null}
       {warnings.length > 0 ? (
         <ul>

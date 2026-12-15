@@ -57,12 +57,12 @@ test('S1 poster variants retain gradients and unavailable cards recover after re
       path: info.outputPath('s1-posters-available.png'),
     });
     await page
-      .getByRole('button', { name: '更换扫描文件夹…', exact: true })
+      .getByRole('button', { name: '更换文件夹…', exact: true })
       .click();
     for (const poster of await posters.all()) {
       await expect(poster).toBeDisabled();
       await expect(poster).toHaveAccessibleDescription(
-        '目录状态已过期，请重新扫描后打开。',
+        '目录已失效，请刷新后重试。',
       );
       await expect(poster.locator('.project-poster__cover')).toHaveCSS(
         'filter',
@@ -205,10 +205,10 @@ test('S2 permission card renders four reviewed states without enabling actions',
       }),
     ).toBeVisible();
     const states = [
-      ['Awaiting', '是否批准本次读取？', '批准本次读取'],
-      ['Denied', '你已拒绝本次读取', '重新核对范围'],
-      ['Expired', '本次批准已失效', '重新核对范围'],
-      ['Approved', '本次读取已批准', '撤回本次授权'],
+      ['Awaiting', '允许读取该内容？', '允许本次'],
+      ['Denied', '已拒绝本次读取', '重新核对'],
+      ['Expired', '授权已失效', '重新核对'],
+      ['Approved', '已批准读取', '撤回授权'],
     ] as const;
     for (const [state, title, action] of states) {
       const card = page.locator(`.permission-card[data-state="${state}"]`);
@@ -217,7 +217,7 @@ test('S2 permission card renders four reviewed states without enabling actions',
       await expect(
         card.getByRole('button', { name: action, exact: true }),
       ).toBeDisabled();
-      await expect(card).toContainText('不具授权效力');
+      await expect(card).toContainText('设计预览 · 仅作展示');
     }
     await page.screenshot({
       path: info.outputPath('s2-permission-card-states.png'),

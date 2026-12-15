@@ -15,7 +15,7 @@ export function SessionList({
   openIds,
   onOpen,
   showWorkspace = false,
-  emptyCopy = '这里还没有会话。',
+  emptyCopy = '暂无会话',
 }: {
   sessions: Session[];
   openIds: SessionId[];
@@ -56,8 +56,8 @@ export function SessionList({
                 <span>
                   {showWorkspace ? `${session.project.name} · ` : ''}
                   {relativeTime(session.lastActivityAt)}
-                  {openIds.includes(session.id) ? ' · 标签已打开' : ''}
-                  {session.draft.trim() ? ' · 有草稿' : ''}
+                  {openIds.includes(session.id) ? ' · 已打开' : ''}
+                  {session.draft.trim() ? ' · 草稿' : ''}
                 </span>
               </span>
               <span className="session-list__status" data-tone={status.tone}>

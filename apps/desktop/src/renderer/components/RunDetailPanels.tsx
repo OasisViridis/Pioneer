@@ -122,18 +122,14 @@ function RunIdentity({
       <p className="metadata">
         {run.runId === null
           ? run.summaryMissing
-            ? '上次运行没有可用的终态摘要'
-            : '本会话尚未启动运行'
+            ? '上次运行无摘要'
+            : '尚未运行'
           : `运行 ${run.runId} · 修订 ${String(run.revision ?? '—')} · ${run.status ?? '未运行'}`}
       </p>
-      {run.fromSnapshot ? (
-        <p className="metadata">
-          这是本机保存的上次运行摘要；事件流不持久化，重启后只显示摘要。
-        </p>
-      ) : null}
+      {run.fromSnapshot ? <p className="metadata">上次运行摘要</p> : null}
       {run.fromSnapshot && snapshotOutOfDate(session) ? (
         <p role="alert" className="form-error">
-          {`本会话在本机保存的这次运行之后又启动过运行（会话修订 ${String(session.runRevision)}，摘要修订 ${String(run.revision ?? '—')}），那次运行没有留下摘要；这里显示的是较早运行的摘要，不代表最新结果。`}
+          {`当前显示较早运行的摘要（修订 ${String(run.revision ?? '—')}），最近一次运行（修订 ${String(session.runRevision)}）未保存摘要。`}
         </p>
       ) : null}
     </header>
@@ -155,13 +151,6 @@ export function RunContextPanel({
   const run = panelRun(session, state);
   const totalBytes = run.materials.reduce((sum, item) => sum + item.bytes, 0);
   const usage = computeContextRingUsage(totalBytes, EGRESS_FILE_BYTES);
-  const sourceNote = run.fromSnapshot
-    ? '摘要来自本机保存的上次运行；没有补造未记录的材料。'
-    : run.contextState === 'ready'
-      ? '读取状态来自 main 对本次运行的实际记录。'
-      : run.contextState === 'unavailable'
-        ? '上下文不可用；不显示材料清单，避免把未确认状态当成已读取。'
-        : '尚未取得运行上下文；只显示已批准的清单，不推断已读取。';
   return (
     <div className="module-content run-detail v22-panel-body">
       <RunIdentity session={session} run={run} />
@@ -182,37 +171,33 @@ export function RunContextPanel({
       ) : null}
       {run.runId === null ? (
         <div className="module-empty v22-panel-empty">
-          <h3>
-            {run.summaryMissing
-              ? '上次运行没有可用的终态摘要'
-              : '还没有可查看的上下文'}
-          </h3>
+          <h3>{run.summaryMissing ? '上次运行无摘要' : '暂无上下文'}</h3>
           <p>
             {run.summaryMissing
-              ? '本机记录显示此会话启动过运行，但没有可用的终态摘要；不补造材料或读取状态。'
-              : '启动一次运行后，这里列出本次批准的材料和 main 记录的实际读取状态；不会显示未批准的内容。'}
+              ? '已记录曾启动运行，但缺少终态摘要。'
+              : '运行后将在此显示授权读取的文件。'}
           </p>
         </div>
       ) : run.contextState === 'unavailable' ? (
         <p role="status" className="form-error">
           {state.contextError
-            ? '读取运行上下文失败：主进程查询没有返回可用数据。面板没有补造材料清单。'
-            : '本次运行的上下文已不可用：运行记录已过期，或只剩重启标注。没有伪造材料清单。'}
+            ? '获取运行上下文失败，请重试。'
+            : '本次运行记录已过期，无法查看上下文。'}
         </p>
       ) : run.contextState === 'loading' ? (
         <p className="metadata" role="status">
-          正在读取 main 的运行上下文…
+          正在加载上下文…
         </p>
       ) : null}
       {run.runId !== null &&
       run.contextState !== 'unavailable' &&
       run.materials.length === 0 ? (
-        <p className="metadata">本次运行没有批准任何外发材料。</p>
+        <p className="metadata">本次运行未选择文件。</p>
       ) : null}
       {run.materials.length > 0 ? (
         <section className="v22-panel-section">
           <h3 className="run-detail__heading">
-            已批准材料{' '}
+            上下文文件{' '}
             <span className="v22-count-num">{run.materials.length}</span>
           </h3>
           <ul className="run-material-list" aria-label="运行上下文材料">
@@ -256,12 +241,8 @@ export function RunContextPanel({
           </ul>
         </section>
       ) : null}
-      {run.runId !== null ? <p className="metadata">{sourceNote}</p> : null}
       <details className="run-overview v22-panel-details">
-        <summary>项目元数据（不随运行发送）</summary>
-        <p className="metadata">
-          这里只显示本机项目信息，不是本次运行批准或读取的材料。
-        </p>
+        <summary>项目信息</summary>
         <ProjectOverview project={session.project} />
       </details>
       {state.authorization !== null ? (
@@ -270,7 +251,7 @@ export function RunContextPanel({
           <dl className="metadata-list">
             <div>
               <dt>模型</dt>
-              <dd>{state.authorization.model ?? '未配置（受控运行器）'}</dd>
+              <dd>{state.authorization.model ?? '受控运行器'}</dd>
             </div>
             <div>
               <dt>运行器</dt>
@@ -299,17 +280,17 @@ const TOOL_ROWS: readonly {
   {
     tool: 'read_file',
     icon: 'eye',
-    detail: '受批准路径的只读文件读取',
+    detail: '读取授权路径下的文件',
   },
   {
     tool: 'list_directory',
     icon: 'folder',
-    detail: '工作区目录索引扫描',
+    detail: '列出工作区目录',
   },
   {
     tool: 'search_in_files',
     icon: 'search',
-    detail: '受边界约束的文本检索',
+    detail: '在授权文件中搜索文本',
   },
 ];
 
@@ -327,7 +308,7 @@ export function RunCapabilitiesPanel({
       <RunIdentity session={session} run={run} />
       {run.summaryMissing ? (
         <p className="metadata" role="status">
-          上次运行没有可用的终态摘要，无法显示授权工具或调用记录。
+          上次运行缺少终态摘要，无法查看调用记录。
         </p>
       ) : null}
       <section className="v22-panel-section">
@@ -347,11 +328,11 @@ export function RunCapabilitiesPanel({
                 <dd className="v22-cap-pill" data-tone={ok ? 'ok' : 'neutral'}>
                   {run.runId === null
                     ? run.summaryMissing
-                      ? '摘要不可用'
-                      : '尚未授权'
+                      ? '无摘要'
+                      : '未运行'
                     : ok
-                      ? '本次运行已授权 · 只读'
-                      : '本次未授权'}
+                      ? '已授权 · 只读'
+                      : '未授权'}
                 </dd>
               </div>
             );
@@ -362,15 +343,13 @@ export function RunCapabilitiesPanel({
             </span>
             <div className="v22-cap-copy">
               <dt>写入工作区</dt>
-              <span className="v22-cap-detail">
-                单文件 ≤64 KiB · 需单次 Grant
-              </span>
+              <span className="v22-cap-detail">单文件 ≤64 KiB · 逐次确认</span>
             </div>
             <dd
               className="v22-cap-pill"
               data-tone={writeAuthorized ? 'warn' : 'neutral'}
             >
-              {writeAuthorized ? '可修改所选文本文件' : '未授权'}
+              {writeAuthorized ? '已授权（单文件）' : '未授权'}
             </dd>
           </div>
           <div className="v22-cap-row">
@@ -379,21 +358,17 @@ export function RunCapabilitiesPanel({
             </span>
             <div className="v22-cap-copy">
               <dt>执行命令</dt>
-              <span className="v22-cap-detail">工程构建默认隔离命令执行</span>
+              <span className="v22-cap-detail">当前版本未开放</span>
             </div>
             <dd className="v22-cap-pill" data-tone="bad">
-              未提供（P2 只读边界）
+              未开放
             </dd>
           </div>
         </dl>
       </section>
       {state.authorization !== null ? (
         <p className="metadata">
-          {`授权于 ${state.authorization.expiresAt} 到期；授权不代表已经调用。`}
-        </p>
-      ) : run.fromSnapshot && run.tools.length > 0 ? (
-        <p className="metadata">
-          重启后只保留本次运行的工具清单，不保留授权到期时间。
+          {`授权有效期至 ${state.authorization.expiresAt}`}
         </p>
       ) : null}
       <section className="v22-panel-section">
@@ -407,11 +382,11 @@ export function RunCapabilitiesPanel({
           <p className="metadata">
             {run.runId === null
               ? run.summaryMissing
-                ? '上次运行没有可用的终态摘要，无法列出工具调用。'
-                : '还没有运行，因此没有工具调用。'
+                ? '上次运行缺少终态摘要。'
+                : '尚未运行。'
               : run.omittedHistory
-                ? '事件已截断，无法确认本次运行是否请求过工具。'
-                : '本次运行尚未请求工具。'}
+                ? '部分历史记录已省略。'
+                : '本次未调用工具。'}
           </p>
         ) : (
           <>
@@ -436,7 +411,7 @@ export function RunCapabilitiesPanel({
                     {call.target === null
                       ? call.tool === null
                         ? ''
-                        : ' · 目标不可显示（敏感或无效路径）'
+                        : ' · 路径受限'
                       : ` · ${call.target}`}
                   </p>
                   {call.code === null ? null : (
@@ -450,15 +425,12 @@ export function RunCapabilitiesPanel({
             </ol>
             {run.omittedHistory ? (
               <p className="metadata" role="status">
-                事件已截断，调用记录可能不完整。
+                部分较早记录已省略。
               </p>
             ) : null}
           </>
         )}
       </section>
-      <p className="metadata">
-        拒绝、失败与取消分别标注，不会显示成空结果；未提供的写入与命令能力不会被猜测为可用。
-      </p>
     </div>
   );
 }
@@ -499,17 +471,17 @@ export function RunLogPanel({
       <RunIdentity session={session} run={run} />
       {state.ignoredEvents > 0 ? (
         <p role="alert" className="form-error">
-          {`已忽略 ${String(state.ignoredEvents)} 条不属于当前运行身份的事件（来源或格式校验不通过）。`}
+          {`已忽略 ${String(state.ignoredEvents)} 条异常事件。`}
         </p>
       ) : null}
       {state.ignoredPages > 0 ? (
         <p role="alert" className="form-error">
-          {`已忽略 ${String(state.ignoredPages)} 个不属于当前运行身份的整页事件（会话、项目、运行或修订不符）。`}
+          {`已忽略 ${String(state.ignoredPages)} 个不匹配的事件页。`}
         </p>
       ) : null}
       {state.omittedHistory ? (
         <p className="metadata" role="status">
-          部分较早事件已省略（保留上限），不拼接成完整输出。
+          部分较早日志已省略。
         </p>
       ) : null}
       {live && entries.length > 0 ? (
@@ -586,33 +558,28 @@ export function RunLogPanel({
               );
             })}
           </ol>
-          <p className="metadata">
-            事件流仅保存在运行期间；重启后这里显示有界调用摘要，不重放未保存的事件。
-          </p>
+          <p className="metadata">重启后仅保留调用摘要。</p>
         </>
       ) : (
         <div className="module-empty v22-panel-empty">
           <h3>
             {run.runId === null
               ? run.summaryMissing
-                ? '上次运行没有可用的日志'
-                : '还没有运行日志'
+                ? '上次运行无日志'
+                : '暂无运行日志'
               : run.fromSnapshot
-                ? '上次运行没有工具调用'
-                : '等待第一批事件…'}
+                ? '上次运行未调用工具'
+                : '等待事件…'}
           </h3>
           <p>
             {run.runId === null
-              ? '运行事件只在启动后产生；这里不填入演示数据。'
+              ? '启动运行后，这里会显示实时事件与工具调用。'
               : run.fromSnapshot
-                ? '本机只保存了有界摘要，其中没有工具调用；事件流未持久化。'
-                : '事件按 main 分配的序号显示；结果到达不会自动切换面板或抢焦点。'}
+                ? '本次仅记录了摘要，未调用工具。'
+                : '运行事件将按顺序显示在此处。'}
           </p>
         </div>
       )}
-      <p className="metadata">
-        日志仅覆盖当前运行；历史运行保留任务与结果摘要，事件流不无限保存。
-      </p>
     </div>
   );
 }

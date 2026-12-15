@@ -31,7 +31,7 @@ import { ResultReviewStatus } from './ResultReviewStatus';
 import '../styles/result-review.css';
 
 const outputTabs: { id: OutputTab; label: string }[] = [
-  { id: 'preview', label: '界面预览' },
+  { id: 'preview', label: '文件预览' },
   { id: 'files', label: '文件清单' },
   { id: 'verification', label: '验收记录' },
 ];
@@ -115,12 +115,12 @@ export function RunOutputs({
     live.runId !== null
       ? `会话 · ${session.title} · 运行 ${live.runId} · 修订 ${String(live.revision ?? '—')} · ${visibleStatus(live) ?? '未运行'}`
       : runState === 'summary-missing'
-        ? `会话 · ${session.title} · 上次运行没有可用的终态摘要`
+        ? `会话 · ${session.title} · 上次运行无摘要`
         : runState === 'summary-stale'
-          ? `会话 · ${session.title} · 本机保存的是较早运行的摘要，不代表最新结果`
+          ? `会话 · ${session.title} · 当前显示较早运行摘要`
           : snapshot !== null
             ? `会话 · ${session.title} · 运行 ${snapshot.identity.runId} · 修订 ${String(snapshot.identity.revision)} · ${SNAPSHOT_STATUS[snapshot.status]}`
-            : `会话 · ${session.title} · 本会话尚未启动运行`;
+            : `会话 · ${session.title} · 尚未运行`;
   return (
     <div className="module-content run-outputs">
       <LocalTabs
@@ -200,17 +200,16 @@ function OutputPreview({
         />
         <ResultReviewStatus view={reviewView} />
         <section className="run-outputs__current" aria-label="当前文件内容">
-          <h4>当前磁盘内容</h4>
+          <h4>文件内容</h4>
           {review.current.status === 'available' ? (
             review.current.text.length === 0 ? (
-              <p className="metadata">当前文件为空。</p>
+              <p className="metadata">文件为空</p>
             ) : (
               <pre className="run-outputs__preview">{review.current.text}</pre>
             )
           ) : (
             <p role="status" className="form-error">
-              {currentStatusText(review.current.status)}
-              。不显示伪预览，也不判定与运行结果一致。
+              {currentStatusText(review.current.status)}，无法预览。
             </p>
           )}
         </section>
@@ -303,9 +302,6 @@ function OutputFiles({
           <dd>{verdictText(reviewVerdict(review))}</dd>
         </div>
       </dl>
-      <p className="metadata">
-        版本标签按写入状态区分；运行后或此前已核对版本不代表当前文件仍是该内容。
-      </p>
     </section>
   );
 }
@@ -330,37 +326,20 @@ function OutputVerification({
     </div>
   );
   if (runState === 'idle')
-    return empty(
-      '尚未执行验收',
-      '没有运行结果，也没有测试记录；不预先标记通过。',
-    );
+    return empty('尚未验收', '运行修改文件后，这里会记录文件核对结果。');
   if (runState === 'summary-missing')
-    return empty(
-      '上次运行没有可用的终态摘要',
-      '没有可验收的文件结果；不补造通过记录。',
-    );
+    return empty('上次运行无摘要', '没有可核对的文件记录。');
   if (runState === 'summary-stale')
-    return empty(
-      '本机保存的是较早运行的摘要',
-      '不代表最新结果，不能作为验收依据。',
-    );
+    return empty('当前为较早运行摘要', '无法用于验收当前结果。');
   if (review === null) {
     if (runState === 'active')
-      return empty('运行仍在进行，尚未验收', '完成后才会记录可验收结果。');
-    if (runState === 'loading')
-      return empty('正在读取运行结果…', '读取完成前不判定通过。');
+      return empty('运行进行中', '完成后将记录核对结果。');
+    if (runState === 'loading') return empty('正在读取结果…', '请稍候。');
     if (runState === 'unavailable')
-      return empty('运行结果不可用，无法验收', '没有补造结果或通过记录。');
+      return empty('结果不可用', '无法读取本次运行的文件记录。');
     if (edit === null) {
-      if (failed)
-        return empty(
-          '本次运行失败，没有可验收的文件结果',
-          '失败不会标记通过；没有伪造验收记录。',
-        );
-      return empty(
-        '本次运行没有可验收的文件结果',
-        '没有执行测试或人工验收；空结果不标记通过。',
-      );
+      if (failed) return empty('运行失败', '未生成可验收的文件结果。');
+      return empty('无文件改动', '未修改文件，也未执行测试或验收。');
     }
     return (
       <ReviewPending
@@ -375,16 +354,12 @@ function OutputVerification({
   return (
     <section className="run-outputs__verification" aria-label="验收记录">
       <h3>验收记录</h3>
-      <p className="metadata">
-        本次运行只记录了写入后的读回核对；没有执行测试、自动验收或人工验收，预览不构成“通过”。
-      </p>
+      <p className="metadata">仅校验文件内容，未跑测试或验收。</p>
       {runState === 'active' ? (
-        <p className="metadata">运行仍在进行；当前核对只对已记录内容有效。</p>
+        <p className="metadata">运行进行中，核对结果可能更新。</p>
       ) : null}
       {runState === 'unavailable' ? (
-        <p className="metadata">
-          运行上下文查询不可用；以下仅依据可读取的文件记录。
-        </p>
+        <p className="metadata">运行上下文不可用，以下基于文件记录。</p>
       ) : null}
       <dl className="metadata-list">
         <div>
@@ -408,11 +383,11 @@ function OutputVerification({
       </dl>
       {tone === 'alert' ? (
         <p role="alert" className="form-error">
-          运行时的核对只对当时的内容有效；当前文件已变化或不可核对，旧结果不能证明当前文件通过检查。
+          文件已在外部修改或不可读，旧核对结果已失效。
         </p>
       ) : null}
       <p className="metadata">
-        {`核对于 ${formatUtcTime(review.observedAt)} UTC。`}
+        {`核对时间：${formatUtcTime(review.observedAt)} UTC`}
       </p>
     </section>
   );
@@ -436,13 +411,10 @@ function ResultSource({
       <p className="metadata">
         {`会话 · ${session.title} · 运行 ${review.identity.runId} · 修订 ${String(review.identity.revision)}`}
       </p>
-      <p className="metadata">
-        来源 · 本次运行记录的 UTF-8
-        文本文件；预览来自当前磁盘，不是记录内容的回放。
-      </p>
+      <p className="metadata">预览读取自当前磁盘文件。</p>
       {review.recordedAt ? (
         <p className="metadata">
-          {`运行摘要记录于 ${formatUtcTime(review.recordedAt)} UTC。`}
+          {`记录于 ${formatUtcTime(review.recordedAt)} UTC`}
         </p>
       ) : null}
     </header>
@@ -464,12 +436,12 @@ function ReviewPending({
       <p className="metadata path-text">{editPath}</p>
       {reviewView.state === 'loading' ? (
         <p role="status" className="metadata">
-          正在读取当前文件版本…
+          正在读取当前文件…
         </p>
       ) : null}
       {reviewView.state === 'unavailable' || reviewView.state === 'error' ? (
         <p role="alert" className="form-error">
-          无法读取当前文件版本；不显示伪预览，也不把运行记录当成当前结果。
+          无法读取当前文件，暂不可预览。
         </p>
       ) : null}
       <ResultReviewStatus view={reviewView} />
@@ -487,55 +459,30 @@ function EmptyFileList({
   if (runState === 'idle')
     return (
       <OutputEmpty
-        title="尚未生成文件"
-        copy="启动一次写入运行后，这里会显示实际记录的文件路径与内容版本。"
+        title="暂无文件"
+        copy="运行修改文件后，这里会列出改动的文件与版本信息。"
       />
     );
   if (runState === 'summary-missing')
-    return (
-      <OutputEmpty
-        title="上次运行没有可用的终态摘要"
-        copy="没有可列出的文件；不补造记录。"
-      />
-    );
+    return <OutputEmpty title="上次运行无摘要" copy="缺少文件记录。" />;
   if (runState === 'summary-stale')
     return (
       <OutputEmpty
-        title="本机保存的是较早运行的摘要"
-        copy="不代表最新结果，不显示旧文件为最新。"
+        title="当前为较早运行摘要"
+        copy="不代表最新运行的文件状态。"
       />
     );
   if (runState === 'active')
-    return (
-      <OutputEmpty title="运行仍在进行" copy="尚未记录文件；不把空态当完成。" />
-    );
+    return <OutputEmpty title="运行进行中" copy="尚无文件改动记录。" />;
   if (runState === 'loading')
-    return (
-      <OutputEmpty
-        title="正在读取文件记录…"
-        copy="读取完成前不显示文件版本。"
-      />
-    );
+    return <OutputEmpty title="正在加载记录…" copy="请稍候。" />;
   if (runState === 'unavailable')
     return (
-      <OutputEmpty
-        title="运行结果不可用"
-        copy="没有可列出的文件；不显示伪造记录。"
-      />
+      <OutputEmpty title="记录不可用" copy="无法获取本次运行的文件记录。" />
     );
   if (failed)
-    return (
-      <OutputEmpty
-        title="本次运行失败，没有可审阅的文件结果"
-        copy="失败不会显示成空成功；没有伪造文件记录。"
-      />
-    );
-  return (
-    <OutputEmpty
-      title="本次运行没有修改文件"
-      copy="没有文件结果，也没有可预览的内容；这里不填入演示数据。"
-    />
-  );
+    return <OutputEmpty title="运行失败" copy="未产生可审阅的文件改动。" />;
+  return <OutputEmpty title="未修改文件" copy="本次运行未修改工作区文件。" />;
 }
 
 function NoResult({
@@ -550,65 +497,34 @@ function NoResult({
   if (runState === 'idle')
     return (
       <OutputEmpty
-        title="尚未生成"
-        copy="启动一次运行后，这里会显示本次运行实际写入或生成的文件；空态不填入样本。"
+        title="暂无预览"
+        copy="运行修改文件后，这里会显示文件预览。"
       />
     );
   if (runState === 'summary-missing')
-    return (
-      <OutputEmpty
-        title="上次运行没有可用的终态摘要"
-        copy="不补造文件结果或预览。"
-      />
-    );
+    return <OutputEmpty title="上次运行无摘要" copy="缺少文件记录。" />;
   if (runState === 'summary-stale')
     return (
       <OutputEmpty
-        title="本机保存的是较早运行的摘要"
-        copy="不代表最新结果，不显示旧文件。"
+        title="当前为较早运行摘要"
+        copy="不代表最新运行的文件状态。"
       />
     );
   if (runState === 'active')
-    return (
-      <OutputEmpty
-        title="本次运行仍在进行"
-        copy="尚未记录文件结果；不把空态当完成。"
-      />
-    );
+    return <OutputEmpty title="运行进行中" copy="尚无文件改动记录。" />;
   if (runState === 'loading')
-    return (
-      <OutputEmpty
-        title="正在读取本次运行的结果…"
-        copy="读取完成前不显示结果。"
-      />
-    );
+    return <OutputEmpty title="正在加载结果…" copy="请稍候。" />;
   if (runState === 'unavailable')
     return (
-      <OutputEmpty
-        title="本次运行的结果记录不可用"
-        copy="不显示伪造的空结果或预览。"
-      />
+      <OutputEmpty title="结果不可用" copy="无法获取本次运行的文件记录。" />
     );
   if (failed)
-    return (
-      <OutputEmpty
-        title="本次运行失败，没有可审阅的文件结果"
-        copy="失败不会显示成空成功；没有伪造预览。"
-      />
-    );
+    return <OutputEmpty title="运行失败" copy="未产生可审阅的文件改动。" />;
   if (!writeAuthorized)
     return (
-      <OutputEmpty
-        title="本次运行没有生成或修改文件"
-        copy="只读运行只返回对话与运行日志；这里不填入演示数据。"
-      />
+      <OutputEmpty title="未修改文件" copy="只读运行不会修改工作区文件。" />
     );
-  return (
-    <OutputEmpty
-      title="本次运行没有修改文件"
-      copy="已授权写入，但没有记录到文件改动；这里不补造产物。"
-    />
-  );
+  return <OutputEmpty title="未修改文件" copy="本次运行未修改工作区文件。" />;
 }
 
 function OutputEmpty({
@@ -631,9 +547,7 @@ function RevealResult({ review }: { review: ResultReview }): React.JSX.Element {
     'idle',
   );
   if (review.current.status !== 'available')
-    return (
-      <p className="metadata">当前文件不可读取，无法在文件管理器中显示。</p>
-    );
+    return <p className="metadata">文件不可读，无法在文件夹中定位。</p>;
   return (
     <div className="run-outputs__reveal">
       <button
@@ -656,12 +570,12 @@ function RevealResult({ review }: { review: ResultReview }): React.JSX.Element {
       </button>
       {status === 'done' ? (
         <p role="status" className="metadata">
-          已请求文件管理器显示该文件；没有打开或执行它。
+          已在文件管理器中定位。
         </p>
       ) : null}
       {status === 'failed' ? (
         <p role="alert" className="form-error">
-          无法在文件管理器中显示：文件记录或当前文件不可用。
+          无法在文件管理器中定位该文件。
         </p>
       ) : null}
     </div>

@@ -209,7 +209,7 @@ test('context panel shows only approved materials and marks the actually-read fi
       context
         .locator('.run-material', { hasText: 'package.json' })
         .locator('.run-material__state'),
-    ).toHaveText('已批准 · 未读取');
+    ).toHaveText('待读取');
     const materialPaths = await context
       .locator('.run-material__path')
       .allInnerTexts();
@@ -222,7 +222,7 @@ test('context panel shows only approved materials and marks the actually-read fi
       capabilities
         .locator('.capability-list > div', { hasText: '读取文件' })
         .locator('dd'),
-    ).toHaveText('本次运行已授权 · 只读');
+    ).toHaveText('已授权 · 只读');
     await expect(capabilities.locator('.capability-call')).toHaveCount(1);
     await expect(capabilities.locator('.capability-state')).toHaveText(
       '已完成',
@@ -314,7 +314,7 @@ test('rejection is not shown as an empty success', async ({}, testInfo) => {
       context
         .locator('.run-material', { hasText: 'README.md' })
         .locator('.run-material__state'),
-    ).toHaveText('已批准 · 未读取');
+    ).toHaveText('待读取');
     await expect(
       context.locator('.run-material__state', { hasText: '已读取' }),
     ).toHaveCount(0);
@@ -365,22 +365,20 @@ test('two sessions in one project never share panels', async ({}, testInfo) => {
       '会话 · beta-run',
     );
     await expect(betaContext.locator('.module-run-identity')).toContainText(
-      '本会话尚未启动运行',
+      '尚未运行',
     );
     await expect(
-      betaContext.getByRole('heading', { name: '还没有可查看的上下文' }),
+      betaContext.getByRole('heading', { name: '暂无上下文' }),
     ).toBeVisible();
     await expect(betaContext.locator('.run-material')).toHaveCount(0);
 
     const betaCapabilities = dockPanel(page, '能力');
-    await expect(
-      betaCapabilities.getByText('还没有运行，因此没有工具调用。'),
-    ).toBeVisible();
+    await expect(betaCapabilities.getByText('尚未运行。')).toBeVisible();
     await expect(betaCapabilities.locator('.capability-call')).toHaveCount(0);
 
     const betaRunlog = dockPanel(page, '运行日志');
     await expect(
-      betaRunlog.getByRole('heading', { name: '还没有运行日志' }),
+      betaRunlog.getByRole('heading', { name: '暂无运行日志' }),
     ).toBeVisible();
     await expect(betaRunlog.locator('.run-event')).toHaveCount(0);
 
@@ -593,9 +591,7 @@ test('panels survive a real restart with the persisted run summary', async ({}, 
       throw new Error(`Run identity did not carry a runId: ${identityBefore}`);
 
     await page.getByRole('button', { name: '保存布局', exact: true }).click();
-    await expect(
-      page.getByText('布局已保存 · 下次回到此会话时恢复'),
-    ).toBeVisible();
+    await expect(page.getByText('布局已保存', { exact: true })).toBeVisible();
     await application.close();
 
     application = await launchApplication(userDataDir, scriptPath);
@@ -612,7 +608,7 @@ test('panels survive a real restart with the persisted run summary', async ({}, 
       `运行 ${runId} · 修订 1 · 已完成`,
     );
     await expect(context.locator('.module-run-identity')).toContainText(
-      '这是本机保存的上次运行摘要；事件流不持久化，重启后只显示摘要。',
+      '上次运行摘要',
     );
     await expect(
       context
@@ -631,21 +627,13 @@ test('panels survive a real restart with the persisted run summary', async ({}, 
     await expect(
       runlog.locator('[aria-label="运行调用摘要"] .run-event'),
     ).toHaveCount(1);
-    await expect(
-      runlog.getByText(
-        '事件流仅保存在运行期间；重启后这里显示有界调用摘要，不重放未保存的事件。',
-      ),
-    ).toBeVisible();
+    await expect(runlog.getByText('重启后仅保留调用摘要。')).toBeVisible();
     // The wire events are not persisted, so a live-stream row must not appear.
     await expect(runlog.getByText('工具请求：read_file')).toHaveCount(0);
 
     await openPanel(page, '能力');
     const capabilities = dockPanel(page, '能力');
-    await expect(
-      capabilities.getByText(
-        '重启后只保留本次运行的工具清单，不保留授权到期时间。',
-      ),
-    ).toBeVisible();
+    await expect(capabilities.getByText('上次运行摘要')).toBeVisible();
   } finally {
     try {
       await application.close();

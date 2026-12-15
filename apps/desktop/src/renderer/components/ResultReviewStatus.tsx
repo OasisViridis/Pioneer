@@ -7,12 +7,11 @@ import {
 } from '../state/result-review';
 
 const codeText: Record<string, string> = {
-  RESULT_NOT_FOUND:
-    '找不到本次运行的文件记录（可能是只读运行，或记录已不可用）。',
-  PROJECT_UNAVAILABLE: '项目不可用，无法读取当前文件。',
-  INVALID_REQUEST: '请求无效，无法核对当前文件。',
-  UNTRUSTED_SENDER: '来源不受信任，无法核对当前文件。',
-  BINDING_MISMATCH: '窗口绑定已变化，请重新打开面板。',
+  RESULT_NOT_FOUND: '未找到本次运行的文件记录。',
+  PROJECT_UNAVAILABLE: '项目不可用，无法读取文件。',
+  INVALID_REQUEST: '请求无效。',
+  UNTRUSTED_SENDER: '来源未受信任。',
+  BINDING_MISMATCH: '会话绑定已变化，请重新打开面板。',
 };
 
 /**
@@ -34,7 +33,7 @@ export function ResultReviewStatus({
           {verdictText(verdict)}
         </p>
         <p className="metadata">
-          {`当前文件核对于 ${formatUtcTime(view.review.observedAt)} UTC`}
+          {`核对时间：${formatUtcTime(view.review.observedAt)} UTC`}
           {view.refreshing ? ' · 正在重新核对…' : ''}
         </p>
         <button
@@ -50,13 +49,12 @@ export function ResultReviewStatus({
   }
   const copy =
     view.state === 'loading'
-      ? '正在核对当前文件…'
+      ? '正在核对文件…'
       : view.state === 'unavailable'
-        ? (codeText[view.code ?? ''] ??
-          '无法核对当前文件；记录只描述本次运行时的内容。')
+        ? (codeText[view.code ?? ''] ?? '无法核对当前文件。')
         : view.state === 'error'
-          ? '核对当前文件失败：主进程没有返回可用数据。'
-          : '还没有可核对的运行结果。';
+          ? '核对失败，请重试。'
+          : '暂无可核对的结果。';
   return (
     <div className="result-review-status result-review-status--warn">
       <p role="status">{copy}</p>

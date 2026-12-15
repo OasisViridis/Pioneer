@@ -161,7 +161,7 @@ test('branches from a saved message, restores independently and handles a missin
     await input.fill('分支的新消息');
     await page.getByRole('button', { name: '保存到会话', exact: true }).click();
     await expect(page.locator('.message-list li')).toHaveCount(2);
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
     await app.close();
 
     app = await launch(userData);
@@ -281,7 +281,7 @@ test('creates independent sessions, reopens a closed tab and restores draft, mes
     await expect(
       page.getByRole('tab', { name: /^(专注|审阅|交付)$/ }),
     ).toHaveCount(0);
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
     await page.screenshot({
       path: info.outputPath('session-before-restart.png'),
     });
@@ -320,7 +320,7 @@ test('retries loading a repaired record without replacing the damaged original',
   try {
     const page = await app.firstWindow();
     await expect(
-      page.getByRole('heading', { name: '无法读取会话记录' }),
+      page.getByRole('heading', { name: '读取会话失败' }),
     ).toBeVisible();
     expect(await readFile(file, 'utf8')).toBe(original);
     // Simulate an explicit user repair only in this isolated test profile.
@@ -342,12 +342,12 @@ test('retries loading a repaired record without replacing the damaged original',
       }),
       'utf8',
     );
-    await page.getByRole('button', { name: '重试读取', exact: true }).click();
+    await page.getByRole('button', { name: '重试', exact: true }).click();
     await expect(
       page.getByRole('tab', { name: 'Library', exact: true }),
     ).toBeVisible();
     await createSession(page, '恢复后继续开发');
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
     expect(
       await readFile(path.join(userData, 'original-record.backup'), 'utf8'),
     ).toBe(original);
@@ -399,7 +399,7 @@ test('persists a moved panel and keyboard-resized single layout without changing
       String(initialHeight - 2),
     );
     await page.getByRole('button', { name: '保存布局', exact: true }).click();
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
     await app.close();
     app = await launch(userData);
     page = await app.firstWindow();
@@ -502,7 +502,7 @@ test('migrates a v4 record without restoring its intent card and keeps draft, me
     await page
       .getByRole('textbox', { name: '给 Agent 的消息', exact: true })
       .fill('继续定位缓存键冲突，仅做只读分析');
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
     const record = SessionStateRecordSchema.parse(
       JSON.parse(await readFile(file, 'utf8')),
     );
@@ -581,7 +581,7 @@ test('reads a v3 active layout without rewriting it, then preserves its history 
     await page
       .getByRole('textbox', { name: '给 Agent 的消息', exact: true })
       .fill('迁移后继续定位缓存模块');
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
     const record = SessionStateRecordSchema.parse(
       JSON.parse(await readFile(file, 'utf8')),
     );
@@ -637,7 +637,7 @@ test('preserves a failed atomic save target, keeps drafts editable and retries s
     // Remove only the empty obstruction this test created, never a user's record.
     await rmdir(target);
     await page.getByRole('button', { name: '重试保存', exact: true }).click();
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
   } finally {
     // Repair only our empty obstruction if an assertion failed before the repair.
     const obstruction = await stat(target).catch(() => null);
@@ -668,11 +668,11 @@ test('keeps an unsupported record intact and offers retry instead of silently st
   try {
     const page = await app.firstWindow();
     await expect(
-      page.getByRole('heading', { name: '无法读取会话记录', exact: true }),
+      page.getByRole('heading', { name: '读取会话失败', exact: true }),
     ).toBeVisible();
     expect(await readFile(file, 'utf8')).toBe(original);
     await expect(
-      page.getByRole('button', { name: '重试读取', exact: true }),
+      page.getByRole('button', { name: '重试', exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: '新建会话', exact: true }),
@@ -752,7 +752,7 @@ test('branch tabs reveal real origin on focus and hover and handle changed sourc
     await expect(hint).toBeVisible();
     await page.mouse.move(0, 0);
     await expect(hint).toBeHidden();
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
     await app.close();
 
     const stored = SessionStateRecordSchema.parse(

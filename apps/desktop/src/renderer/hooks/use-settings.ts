@@ -69,7 +69,7 @@ export function useSettings(): UseSettingsResult {
       })
       .catch((error: unknown) => {
         if (!current) return;
-        setLoadError(errorMessage(error, '无法读取设置文件。'));
+        setLoadError(errorMessage(error, '读取设置失败。'));
         setPhase('error');
       });
     return () => {
@@ -95,7 +95,7 @@ export function useSettings(): UseSettingsResult {
       .catch((error: unknown) => {
         if (!mounted.current || sequence !== saveSequence.current) return;
         setSaveStatus('error');
-        setSaveError(errorMessage(error, '设置尚未保存到本机。'));
+        setSaveError(errorMessage(error, '保存设置失败。'));
       });
   }, []);
 
@@ -148,7 +148,7 @@ export function useSettings(): UseSettingsResult {
       .catch((error: unknown) => {
         if (!mounted.current) return;
         setResetStatus('error');
-        setResetError(errorMessage(error, '重置失败；原设置未被删除。'));
+        setResetError(errorMessage(error, '重置失败，请重试。'));
       })
       .finally(() => {
         resetInFlight.current = false;

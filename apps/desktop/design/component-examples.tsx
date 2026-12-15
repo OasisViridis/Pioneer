@@ -37,7 +37,7 @@ export function WorkspacePosterExamples(
     'Cover=Unavailable': (
       <ProjectPoster
         {...props}
-        unavailableReason="目录状态已过期，请重新扫描后打开。"
+        unavailableReason="目录已失效，请刷新后重试。"
       />
     ),
   };
@@ -97,7 +97,7 @@ export function SessionTabExamples(
 export function PermissionCardExamples(
   props: Omit<PermissionCardProps, 'state' | 'onAction' | 'note'>,
 ) {
-  const note = '设计示例 · 尚未接入 · 不具授权效力';
+  const note = '设计预览 · 仅作展示';
   return {
     'State=Awaiting': (
       <PermissionCard {...props} state="Awaiting" note={note} />

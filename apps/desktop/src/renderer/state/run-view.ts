@@ -88,7 +88,7 @@ const failureCopy: Record<string, string> = {
   OUTPUT_LIMIT: '输出超出预算',
   RUN_DEADLINE: '运行超时',
   AUTHORIZATION_REVOKED: '授权已撤销',
-  STOP_TIMEOUT: '停止超时（已强制结束）',
+  STOP_TIMEOUT: '停止超时，已强制终止',
   ADAPTER_DISCONNECTED: '运行器连接断开',
 };
 
@@ -97,14 +97,14 @@ export const failureText = (code: string): string =>
 
 const rejectionCopy: Record<string, string> = {
   INVALID_REQUEST: '请求无效',
-  UNTRUSTED_SENDER: '来源不受信任',
+  UNTRUSTED_SENDER: '来源未受信任',
   BINDING_MISMATCH: '窗口绑定不一致，请重试',
-  STALE_REVISION: '任务修订已过期，请重新整理任务',
+  STALE_REVISION: '任务版本已过期，请重试',
   REQUEST_CONFLICT: '请求冲突，请重试',
-  AUTHORIZATION_REQUIRED: '缺少授权（真实模型未配置或未获准）',
-  RUN_ACTIVE: '该会话已有运行中的任务',
+  AUTHORIZATION_REQUIRED: '未授权或模型未配置',
+  RUN_ACTIVE: '当前会话已有运行中的任务',
   CAPACITY_EXCEEDED: '运行容量已满，请稍后再试',
-  JOURNAL_UNAVAILABLE: '运行日志不可用，无法接受新任务',
+  JOURNAL_UNAVAILABLE: '运行日志不可用，无法启动',
   RUN_NOT_FOUND: '找不到该运行',
 };
 
@@ -178,7 +178,7 @@ export function describe(event: RunEvent): RunDisplayEvent | null {
       return {
         seq: event.seq,
         kind: 'marker',
-        text: '上次运行结果未确认（重启标注）',
+        text: '上次运行中断，结果未确认',
         tone: 'host',
       };
     default:
@@ -880,7 +880,7 @@ export function visibleStatus(state: RunViewState): string | null {
     case 'failed':
       return state.failureCode ? failureText(state.failureCode) : '失败';
     case 'unknown':
-      return '结果未确认（历史标注）';
+      return '状态未确认';
     default:
       return state.phase === 'stopping' ? '正在停止' : null;
   }

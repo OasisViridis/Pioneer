@@ -421,9 +421,7 @@ export function Conversation({
     const trimmed = session.draft.trim();
     if (!trimmed) return;
     if (isSlashCommandExcluded(trimmed)) {
-      setComposerNotice(
-        '工程构建未开放 /自动、/终端、/验收 指令；请使用受控只读或写入前询问模式。',
-      );
+      setComposerNotice('当前版本暂不支持该命令。');
       return;
     }
     setComposerNotice(null);
@@ -443,7 +441,7 @@ export function Conversation({
     }
     if (command.kind === 'permission' && command.permissionMode) {
       if (command.permissionMode === 'workspace_write' && workspaceReadOnly) {
-        setComposerNotice('只读工作区锁定为只读模式，不能切换为写入前询问。');
+        setComposerNotice('只读工作区无法切换为写入模式。');
         return;
       }
       setPermMode(command.permissionMode);
@@ -452,7 +450,7 @@ export function Conversation({
     }
     if (command.kind === 'thread' && command.action === 'branch') {
       if (session.messages.length === 0) {
-        setComposerNotice('当前会话还没有已保存的消息，无法分叉。');
+        setComposerNotice('发送首条消息后才能分叉。');
         setDraft('');
         return;
       }
@@ -528,9 +526,7 @@ export function Conversation({
     if (isRunActive) return;
     const trimmed = session.draft.trim();
     if (trimmed && isSlashCommandExcluded(trimmed)) {
-      setComposerNotice(
-        '工程构建未开放 /自动、/终端、/验收 指令；请使用受控只读或写入前询问模式。',
-      );
+      setComposerNotice('当前版本暂不支持该命令。');
       return;
     }
     const taskText = trimmed || (session.messages.at(-1) ?? '');
@@ -538,9 +534,7 @@ export function Conversation({
 
     if (effectivePermMode === 'workspace_write') {
       if (!writeTargetPath) {
-        setComposerNotice(
-          '写入前询问模式需要选择一个 ≤64 KiB 的工作区文本文件作为目标。',
-        );
+        setComposerNotice('请先选择一个目标文件（≤64 KiB）。');
         setOpenMenu('files');
         return;
       }
@@ -548,9 +542,7 @@ export function Conversation({
         (item) => item.path === writeTargetPath,
       );
       if (targetCandidate && targetCandidate.bytes > EGRESS_FILE_BYTES) {
-        setComposerNotice(
-          `所选文件 ${writeTargetPath} 超过单文件 64 KiB 写入限制。`,
-        );
+        setComposerNotice(`${writeTargetPath} 超过 64 KiB 写入上限。`);
         return;
       }
       if (trimmed && session.messages.length < 100) {
@@ -722,20 +714,10 @@ export function Conversation({
                 {workspaceMonogram(session.project.name)}
               </span>
               <h2>在 {session.project.name} 里，想先做什么？</h2>
-              <p>描述你要完成什么。工作区与草稿留在这段会话里。</p>
+              <p>输入任务即可开始，用 @ 引用文件。</p>
               {showDecoration ? (
                 <HazelCompanion sessionId={session.id} />
               ) : null}
-              <div className="connection-notice">
-                <span className="status-dot" aria-hidden="true" />
-                <div>
-                  <strong>运行器默认不启动</strong>
-                  <p>
-                    先整理任务并保存。点击「运行控制」里的启动按钮或底栏「发起运行」后才会调用模型，默认只读；写入需显式单次
-                    Grant 授权。
-                  </p>
-                </div>
-              </div>
             </div>
           ) : (
             <>
@@ -747,7 +729,6 @@ export function Conversation({
                         <p>{message}</p>
                       </div>
                       <div className="v22-user-msg__meta">
-                        <span className="metadata">已保留 · 仅本机</span>
                         <div className="v22-msg-actions">
                           <button
                             type="button"
@@ -791,7 +772,7 @@ export function Conversation({
 
               {branchError ? (
                 <p role="alert" className="v22-banner v22-banner--bad">
-                  无法创建分支，请确认消息可用且会话数据未达到容量上限。
+                  无法创建分支，请检查消息状态或存储上限。
                 </p>
               ) : null}
 
@@ -810,7 +791,7 @@ export function Conversation({
                         className="v22-status-dot v22-status-dot--pulse"
                         aria-hidden="true"
                       />
-                      <span>正在校验单次 Grant 并启动运行…</span>
+                      <span>正在准备运行…</span>
                     </li>
                   ) : null}
 
@@ -952,7 +933,7 @@ export function Conversation({
                             <div className="v22-agent-msg__body">
                               {streamText.length > 0
                                 ? streamText.trimEnd()
-                                : '正在等待模型输出…'}
+                                : '思考中…'}
                               {isRunActive ? (
                                 <span
                                   className="v22-caret"
@@ -1146,7 +1127,7 @@ export function Conversation({
                           <div className="v22-agent-msg__body">
                             {latestPersistedRecord.resultText.length > 0
                               ? latestPersistedRecord.resultText
-                              : '本次运行没有产生回答文本。'}
+                              : '无文本输出。'}
                           </div>
                           {persistedSnapshot?.edit ? (
                             <div className="v22-file-chips">
@@ -1204,7 +1185,7 @@ export function Conversation({
                       {pendingPermission.status === 'open' ? (
                         <section
                           role="group"
-                          aria-label="就地授权"
+                          aria-label="写入授权"
                           className="v22-permission-card"
                         >
                           <div className="v22-permission-card__head">
@@ -1215,11 +1196,8 @@ export function Conversation({
                               <V22Icon name="shield" size={15} />
                             </span>
                             <div className="v22-permission-card__title-wrap">
-                              <h3>允许写入这个文件吗？</h3>
-                              <p>
-                                运行将向主进程申请单次写入
-                                Grant，仅允许修改下方选定文件。
-                              </p>
+                              <h3>允许写入该文件？</h3>
+                              <p>仅对本次运行的单次修改生效。</p>
                             </div>
                           </div>
                           <dl className="v22-permission-card__facts">
@@ -1234,14 +1212,12 @@ export function Conversation({
                               </dd>
                             </div>
                             <div>
-                              <dt>安全范围</dt>
-                              <dd className="v22-mono">
-                                工作区内单文件 ≤64 KiB
-                              </dd>
+                              <dt>限制</dt>
+                              <dd className="v22-mono">单文件 ≤64 KiB</dd>
                             </div>
                             <div>
                               <dt>有效期</dt>
-                              <dd>仅本轮单次 Grant</dd>
+                              <dd>仅本次运行</dd>
                             </div>
                           </dl>
                           <div className="v22-permission-card__actions">
@@ -1263,16 +1239,16 @@ export function Conversation({
                             </button>
                           </div>
                           <div className="v22-permission-card__hint">
-                            按 <kbd className="v22-kbd">Y</kbd>{' '}
-                            <kbd className="v22-kbd">N</kbd> 直接决定 ·{' '}
-                            <kbd className="v22-kbd">Esc</kbd> 回到输入框
+                            <kbd className="v22-kbd">Y</kbd> 允许 ·{' '}
+                            <kbd className="v22-kbd">N</kbd> 拒绝 ·{' '}
+                            <kbd className="v22-kbd">Esc</kbd> 返回
                           </div>
                         </section>
                       ) : pendingPermission.status === 'approved' ? (
                         <div className="v22-notice v22-notice--ok">
                           <V22Icon name="shield" size={13} />
                           <span>
-                            已签发单次 Grant ·{' '}
+                            已允许写入 ·{' '}
                             <span className="v22-mono">
                               {pendingPermission.targetPath}
                             </span>
@@ -1298,22 +1274,13 @@ export function Conversation({
                             }}
                           >
                             <V22Icon name="replay" size={11} />
-                            <span>重新核查</span>
+                            <span>重新授权</span>
                           </button>
                         </div>
                       )}
                     </li>
                   ) : null}
                 </ol>
-              ) : null}
-
-              {run.phase === 'idle' &&
-              !persistedSnapshot &&
-              !latestPersistedRecord &&
-              !pendingPermission ? (
-                <p className="connection-notice" role="status">
-                  消息已保存在本机，尚未启动运行。
-                </p>
               ) : null}
             </>
           )}
@@ -1457,9 +1424,7 @@ export function Conversation({
                   aria-hidden="true"
                 />
                 <span>
-                  {stopping
-                    ? '正在等待主进程收敛停止…'
-                    : '运行进行中 · 停止后可发起新运行'}
+                  {stopping ? '正在停止…' : '运行中 · 停止后可开始新任务'}
                 </span>
               </div>
             ) : composerNotice ? (
@@ -1502,8 +1467,8 @@ export function Conversation({
               rows={1}
               placeholder={
                 workspaceReadOnly
-                  ? '只读工作区：描述分析任务，输入 / 查看命令，@ 引用文件…'
-                  : '描述任务或修改目标，输入 / 查看命令，@ 引用文件…'
+                  ? '只读工作区：输入分析问题，/ 命令，@ 文件…'
+                  : '输入任务，/ 命令，@ 文件…'
               }
               value={session.draft}
               onChange={(event) => {
@@ -1688,7 +1653,7 @@ export function Conversation({
                       <V22Icon name="eye" size={13} />
                       <span>只读</span>
                       <span className="v22-composer-menu__hint">
-                        只读取与分析，不写入
+                        仅读取与分析
                       </span>
                     </button>
                     <button
@@ -1704,7 +1669,7 @@ export function Conversation({
                       <V22Icon name="shield" size={13} />
                       <span>写入前询问</span>
                       <span className="v22-composer-menu__hint">
-                        单文件 ≤64 KiB · 单次 Grant
+                        修改前逐次确认（≤64 KiB）
                       </span>
                     </button>
                   </div>
@@ -1766,7 +1731,7 @@ export function Conversation({
               <div className="v22-composer__submit">
                 <span className="metadata v22-composer__hint">
                   {limited
-                    ? '当前会话已达 100 条，请新建会话。'
+                    ? '消息已满 100 条，请新建会话'
                     : sendShortcut === 'enter'
                       ? 'Enter 保存'
                       : 'Ctrl+Enter 保存'}

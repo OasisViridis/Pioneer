@@ -104,7 +104,7 @@ export function approvedMaterials(
 }
 
 const MATERIAL_STATE_TEXT: Record<RunMaterialState, string> = {
-  approved: '已批准 · 未读取',
+  approved: '待读取',
   read: '已读取',
   scanned: '已扫描',
   changed: '内容已变化',
@@ -115,17 +115,17 @@ export const materialStateText = (state: RunMaterialState): string =>
   MATERIAL_STATE_TEXT[state];
 
 const MATERIAL_REASON_TEXT: Record<RunMaterialReason, string> = {
-  CONTENT_NOT_ALLOWED: '读取前内容与批准时不一致，旧授权已失效',
-  MATERIAL_NOT_ALLOWED: '请求的文件不在本次批准清单内，已拒绝',
+  CONTENT_NOT_ALLOWED: '文件内容已变更，需重新授权',
+  MATERIAL_NOT_ALLOWED: '文件不在授权范围内',
   PATH_UNAVAILABLE: '路径不存在或不可读',
   PATH_TYPE_NOT_ALLOWED: '不是可读取的文本文件',
-  LINK_NOT_ALLOWED: '链接文件不允许读取',
-  SENSITIVE_PATH: '敏感路径已拒绝',
-  PATH_OUTSIDE_PROJECT: '路径超出项目范围',
+  LINK_NOT_ALLOWED: '不支持读取链接文件',
+  SENSITIVE_PATH: '敏感路径已拦截',
+  PATH_OUTSIDE_PROJECT: '路径超出工作区范围',
   INVALID_PATH: '路径无效',
-  BINARY_CONTENT: '二进制内容，未按文本扫描',
-  TRUNCATED: '超出单文件读取预算',
-  READ_FAILED: '工具读取失败，内容不可用',
+  BINARY_CONTENT: '二进制文件，已跳过文本扫描',
+  TRUNCATED: '超出单文件读取上限',
+  READ_FAILED: '文件读取失败',
 };
 
 export const materialReasonText = (
@@ -134,9 +134,9 @@ export const materialReasonText = (
 ): string | null => {
   if (reason === null) return null;
   if (state === 'read' && reason === 'CONTENT_NOT_ALLOWED')
-    return '读取后内容发生变化，后续调用已拒绝';
+    return '读取后文件内容已变更，后续调用已拒绝';
   if (state === 'scanned' && reason === 'CONTENT_NOT_ALLOWED')
-    return '扫描后内容发生变化，后续调用已拒绝';
+    return '扫描后文件内容已变更，后续调用已拒绝';
   return MATERIAL_REASON_TEXT[reason];
 };
 
@@ -153,20 +153,20 @@ export const callStateText = (state: RunToolCallState): string =>
 
 /** Human copy for the fixed tool result codes; the raw code stays visible. */
 const CALL_CODE_TEXT: Record<string, string> = {
-  TOOL_NOT_ALLOWED: '工具不在允许清单内',
+  TOOL_NOT_ALLOWED: '工具未在允许列表中',
   INVALID_TOOL_REQUEST: '工具请求格式无效',
   INVALID_PATH: '路径无效',
   PROJECT_UNAVAILABLE: '项目不可用',
   PATH_UNAVAILABLE: '路径不存在或不可读',
-  PATH_OUTSIDE_PROJECT: '路径超出项目范围',
-  LINK_NOT_ALLOWED: '链接文件不允许读取',
+  PATH_OUTSIDE_PROJECT: '路径超出工作区范围',
+  LINK_NOT_ALLOWED: '不支持读取链接文件',
   PATH_TYPE_NOT_ALLOWED: '不是可读取的文本文件',
-  SENSITIVE_PATH: '敏感路径已拒绝',
-  MATERIAL_NOT_ALLOWED: '材料不在本次批准清单内',
-  CONTENT_NOT_ALLOWED: '内容与批准时不一致，旧授权已失效',
-  BUDGET_EXCEEDED: '超出本次调用的预算',
+  SENSITIVE_PATH: '敏感路径已拦截',
+  MATERIAL_NOT_ALLOWED: '文件不在授权范围内',
+  CONTENT_NOT_ALLOWED: '内容已变更，需重新授权',
+  BUDGET_EXCEEDED: '超出调用预算',
   TOOL_FAILED: '工具执行失败',
-  CANCELLED: '调用已取消',
+  CANCELLED: '已取消',
 };
 
 export const callCodeText = (code: string): string =>

@@ -72,7 +72,7 @@ test('reviewed Windows application pixels: normal, narrow, long text, focus and 
     await page.keyboard.press('Tab');
     await page.keyboard.press('Shift+Tab');
     await expect(draft).toBeFocused();
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
     await expectNoOverflow(page);
     await info.attach('NORMAL long text and keyboard focus', {
       body: await page.screenshot({ animations: 'disabled', caret: 'hide' }),

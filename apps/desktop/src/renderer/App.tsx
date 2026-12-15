@@ -256,12 +256,12 @@ export const App = (): React.JSX.Element => {
   );
   const saveCopy =
     sessions.saveStatus.status === 'error'
-      ? '尚未保存到本机'
+      ? '保存失败'
       : sessions.saveStatus.status === 'saving'
-        ? '正在保存到本机…'
+        ? '保存中…'
         : sessions.reloadHeld
-          ? '已保存到本机，请再次刷新。'
-          : '已保存到本机';
+          ? '已保存，请重新刷新'
+          : '已保存';
   const createSession = useCallback(
     (project: ProjectSummary, draft?: string): void => {
       const id = `session:${crypto.randomUUID()}` as const;
@@ -434,7 +434,7 @@ export const App = (): React.JSX.Element => {
                 </span>
                 {sessions.saveStatus.status === 'error' ? (
                   <>
-                    <p role="alert">保存失败。当前内容仍留在窗口里，请重试。</p>
+                    <p role="alert">保存失败，内容仍在当前窗口中。</p>
                     <button
                       type="button"
                       className="quiet-button"
@@ -488,16 +488,16 @@ export const App = (): React.JSX.Element => {
           </>
         ) : sessions.phase === 'loading' ? (
           <p className="empty-state" role="status">
-            正在读取本机会话…
+            正在加载会话…
           </p>
         ) : (
           <section className="empty-state recovery-state">
-            <h1>无法读取会话记录</h1>
-            <p>原始记录已保留，没有创建空记录覆盖它。</p>
+            <h1>读取会话失败</h1>
+            <p>原文件未改动，可排查后重试。</p>
             <p className="path-text">pioneer-session-state.json</p>
             <p>{sessions.loadError}</p>
             <button className="button" type="button" onClick={sessions.retry}>
-              重试读取
+              重试
             </button>
           </section>
         )}
@@ -510,8 +510,8 @@ export const App = (): React.JSX.Element => {
         >
           <p>
             {sessions.closePhase === 'saving'
-              ? '正在保存最新会话，请稍候。'
-              : '尚未确认保存，窗口尚未关闭。已开始的保存仍会完成。'}
+              ? '正在保存更改…'
+              : '当前更改尚未保存，重试后即可关闭。'}
           </p>
           <div className="modal-actions">
             <button
@@ -535,7 +535,7 @@ export const App = (): React.JSX.Element => {
                   className="quiet-button"
                   onClick={sessions.discardAndClose}
                 >
-                  不再重试并关闭
+                  直接关闭
                 </button>
               </>
             ) : null}

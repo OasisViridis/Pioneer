@@ -31,39 +31,26 @@ describe('PermissionCard', () => {
       [
         'Awaiting',
         [
-          '是否批准本次读取？',
-          '尚未读取；拒绝不丢失当前讨论',
-          '批准本次读取',
-          '拒绝并保留讨论',
+          '允许读取该内容？',
+          '仅本次读取有效，拒绝后可继续对话',
+          '允许本次',
+          '拒绝',
         ],
       ],
       [
         'Denied',
         [
-          '你已拒绝本次读取',
-          '未执行，可修改需求后重新核对',
-          '重新核对范围',
-          '返回讨论',
+          '已拒绝本次读取',
+          '未读取目标内容，可调整后重新核对',
+          '重新核对',
+          '返回对话',
         ],
       ],
       [
         'Expired',
-        [
-          '本次批准已失效',
-          '不得复用旧授权；先核对对象和范围',
-          '重新核对范围',
-          '返回讨论',
-        ],
+        ['授权已失效', '请重新核对对象与范围后确认', '重新核对', '返回对话'],
       ],
-      [
-        'Approved',
-        [
-          '本次读取已批准',
-          '批准不等于已执行，等待真实执行事件',
-          '撤回本次授权',
-          '查看批准范围',
-        ],
-      ],
+      ['Approved', ['已批准读取', '等待执行读取', '撤回授权', '查看范围']],
     ]);
     for (const state of states) {
       const html = render(state);
@@ -78,17 +65,17 @@ describe('PermissionCard', () => {
     const onAction = vi.fn();
     const html = render('Awaiting', { onAction });
     expect(onAction).not.toHaveBeenCalled();
-    expect(html).toContain('批准本次读取');
-    expect(html).toContain('拒绝并保留讨论');
+    expect(html).toContain('允许本次');
+    expect(html).toContain('拒绝');
   });
 
   it('keeps the design-only note out of runtime unless explicitly supplied', () => {
-    expect(render('Awaiting')).not.toContain('设计示例 · 尚未接入');
+    expect(render('Awaiting')).not.toContain('设计预览');
     expect(
       render('Awaiting', {
-        note: '设计示例 · 尚未接入 · 不具授权效力',
+        note: '设计预览 · 仅作展示',
       }),
-    ).toContain('设计示例 · 尚未接入 · 不具授权效力');
+    ).toContain('设计预览 · 仅作展示');
   });
 
   it('labels the section by its own heading and preserves scope newlines', () => {
@@ -104,7 +91,7 @@ describe('PermissionCard', () => {
   it('can disable preview actions without changing the reviewed copy', () => {
     const html = render('Awaiting', { disabled: true });
     expect(html).toContain('disabled=""');
-    expect(html).toContain('批准本次读取');
-    expect(html).toContain('拒绝并保留讨论');
+    expect(html).toContain('允许本次');
+    expect(html).toContain('拒绝');
   });
 });

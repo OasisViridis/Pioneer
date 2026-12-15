@@ -150,14 +150,14 @@ describe('result review verdict', () => {
         code: 'TARGET_CHANGED',
         preserved: false,
       }),
-    ).toContain('后续写入未应用或未确认');
+    ).toContain('后续修改未生效');
     expect(
       recordedVersionLabel({
         state: 'unverified',
         code: null,
         preserved: false,
       }),
-    ).toContain('未确认');
+    ).toContain('未核对');
     expect(
       recordedVersionLabel({
         state: 'unverified',
@@ -167,7 +167,7 @@ describe('result review verdict', () => {
     ).toBe('此前已核对版本');
     expect(
       recordedResultText({ state: 'pending', code: null, preserved: true }),
-    ).toContain('最新写入待核对');
+    ).toContain('新修改待核对');
   });
 
   it('distinguishes unchanged and changed attempts that were not applied', () => {

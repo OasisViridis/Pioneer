@@ -1155,25 +1155,6 @@
   width: 48px;
   height: 48px;
 }
-.connection-notice {
-  display: flex;
-  gap: 12px;
-  padding: 12px 16px;
-  background: var(--hazel-tool-surface);
-  border-radius: 8px;
-  font-size: 13px;
-}
-.connection-notice p {
-  margin: 4px 0 0;
-}
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--hazel-secondary);
-  margin-top: 7px;
-  flex-shrink: 0;
-}
 .message-list {
   list-style: none;
   padding: 0;

@@ -39,7 +39,7 @@ export function workspaceInitial(name: string): string {
 }
 
 export function relativeTime(value: number | string | null): string {
-  if (value === null) return '还没有活动';
+  if (value === null) return '暂无动态';
   const timestamp = typeof value === 'number' ? value : Date.parse(value);
   if (!Number.isFinite(timestamp)) return '时间未知';
   const elapsed = Date.now() - timestamp;
@@ -64,20 +64,18 @@ export interface SessionStatusView {
 /** Only persisted run summaries and drafts are known without an active run. */
 export function sessionStatusView(session: Session): SessionStatusView {
   if (session.lastRunView?.status === 'failed')
-    return { tone: 'bad', label: '上次运行失败' };
+    return { tone: 'bad', label: '运行失败' };
   if (session.lastRunView?.status === 'completed')
-    return { tone: 'ok', label: '上次运行完成' };
+    return { tone: 'ok', label: '已完成' };
   if (session.lastRunView?.status === 'stopped')
-    return { tone: 'neutral', label: '上次运行已停止' };
-  if (session.draft.trim().length > 0)
-    return { tone: 'local', label: '有草稿' };
-  return { tone: 'neutral', label: '已保存' };
+    return { tone: 'neutral', label: '已停止' };
+  if (session.draft.trim().length > 0) return { tone: 'local', label: '草稿' };
+  return { tone: 'neutral', label: '空闲' };
 }
 
 /** A real, persisted source for "needs you"; live runs are not persisted. */
 export function sessionNeedsYou(session: Session): string | null {
-  if (session.lastRunView?.status === 'failed')
-    return '上次运行失败，选择下一步';
+  if (session.lastRunView?.status === 'failed') return '上次运行失败';
   return null;
 }
 

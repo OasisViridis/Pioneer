@@ -228,9 +228,7 @@ export function DockSurface({
     >
       {temporarilyHidden.length ? (
         <div className="dock-overflow">
-          <span>
-            为保留完整输入区，已临时收起 {temporarilyHidden.length} 个面板。
-          </span>
+          <span>空间不足，已临时折叠 {temporarilyHidden.length} 个面板。</span>
           <PanelMenu label="临时收起的面板" summary="展开面板">
             {temporarilyHidden.map((panel) => (
               <button
@@ -366,7 +364,7 @@ export function DockSurface({
                           data-dock-handle={panel}
                           draggable={!compact}
                           aria-label={`拖动${names[panel]}面板`}
-                          title="拖动停靠；也可使用面板菜单"
+                          title="拖动调整位置"
                           onDragStart={(event) => {
                             event.dataTransfer.setData(dragType, panel);
                             event.dataTransfer.effectAllowed = 'move';

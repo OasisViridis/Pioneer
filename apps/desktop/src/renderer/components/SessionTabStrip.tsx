@@ -581,10 +581,10 @@ export function SessionTabStrip({
               }
             >
               <V22Icon name={isReadOnly ? 'lock' : 'folder'} size={9} />
-              {isReadOnly ? '只读归档' : '本地工作区'}
+              {isReadOnly ? '只读' : '本地工作区'}
             </span>
             {!isOpenTab ? (
-              <span className="v22-closed-pill">已关闭标签</span>
+              <span className="v22-closed-pill">未打开</span>
             ) : null}
             <span className="v22-thread-row__status" data-tone={status.tone}>
               <span className="v22-status-dot" aria-hidden="true" />
@@ -810,7 +810,7 @@ export function SessionTabStrip({
               </h2>
               {buckets.active.length === 0 ? (
                 <p className="v22-bucket-empty">
-                  {searchQuery ? '没有匹配的线程' : '没有进行中的线程'}
+                  {searchQuery ? '无匹配线程' : '暂无进行中线程'}
                 </p>
               ) : groupByProject ? (
                 groupedActive.map(({ project, items }) => {
@@ -1102,8 +1102,7 @@ export function SessionTabStrip({
                               setSettledLimit((limit) => limit + 5);
                             }}
                           >
-                            再显示 {Math.min(hiddenSettled, 5)} 个 · 共{' '}
-                            {hiddenSettled} 个
+                            展开更多 ({hiddenSettled})
                           </button>
                         </li>
                       ) : null}
@@ -1231,7 +1230,7 @@ export function SessionTabStrip({
                     }}
                     role="menu"
                   >
-                    <p>最近关闭 · Alt+Shift+T</p>
+                    <p>最近关闭 (Alt+Shift+T)</p>
                     {closedSessions.map((session) => (
                       <button
                         aria-label={`重新打开 ${session.title}`}

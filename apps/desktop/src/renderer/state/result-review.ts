@@ -15,23 +15,19 @@ import type { RunViewState } from './run-view';
  */
 
 const VERDICT_TEXT: Record<ResultReviewVerdict, string> = {
-  matches_applied: '当前文件与本次运行已核对的写入一致。',
-  applied_with_later_attempt:
-    '此前写入已核对，后续写入未应用或未确认；当前文件仍与已核对内容一致。',
-  changed_after_run:
-    '当前文件在本次运行后已变化；下面的 Diff 和核对只描述当时的内容，不能证明当前文件。',
-  unchanged_not_applied: '本次写入未应用；当前文件仍是运行前的内容。',
-  changed_since_attempt:
-    '本次写入未应用，但当前文件在尝试后已变化；旧记录不再对应当前文件。',
-  matches_unverified: '当前内容与本次运行记录的内容一致；最新写入仍未确认。',
-  unchanged_unverified: '当前内容仍是运行前的内容；最新写入未确认。',
-  changed_unverified: '当前内容与运行前和记录的内容都不同；最新写入仍未确认。',
-  pending: '写入仍在进行或等待核对；当前文件可能正在变化。',
-  missing: '目标文件已不存在；记录中的内容和 Diff 无法与当前文件核对。',
-  unsupported:
-    '当前目标不是可读取的普通 UTF-8 文本文件；不提供预览，也不判定一致。',
-  too_large: '当前文件超过 64 KiB 审阅上限；不提供预览，也不判定一致。',
-  unreadable: '当前文件不是可读取的 UTF-8 文本或无法稳定读取；不判定一致。',
+  matches_applied: '当前文件与运行写入一致。',
+  applied_with_later_attempt: '当前文件与此前已核对写入一致，后续修改未生效。',
+  changed_after_run: '文件已在外被修改，以下记录为运行当时快照。',
+  unchanged_not_applied: '写入未生效，文件保持运行前内容。',
+  changed_since_attempt: '写入未生效，且文件已在外部修改。',
+  matches_unverified: '当前内容与运行记录一致（写入未核对）。',
+  unchanged_unverified: '当前内容仍为运行前版本（写入未核对）。',
+  changed_unverified: '文件内容已变化（写入未核对）。',
+  pending: '写入或核对仍在进行中。',
+  missing: '目标文件已不存在。',
+  unsupported: '文件不是普通 UTF-8 文本，无法预览与核对。',
+  too_large: '文件超过 64 KiB 审阅上限，无法预览与核对。',
+  unreadable: '文件无法以 UTF-8 读取，无法核对。',
 };
 
 const VERDICT_TONE: Record<ResultReviewVerdict, 'ok' | 'warn' | 'alert'> = {
@@ -51,12 +47,12 @@ const VERDICT_TONE: Record<ResultReviewVerdict, 'ok' | 'warn' | 'alert'> = {
 };
 
 const WRITE_CODE_TEXT: Record<string, string> = {
-  TARGET_CHANGED: '目标在写入前已变化，未覆盖',
-  TARGET_MISSING: '目标文件已不存在，未覆盖',
-  TARGET_REPLACED: '目标文件已被替换，未覆盖',
-  TARGET_IDENTITY_UNAVAILABLE: '无法确认目标身份，未覆盖',
+  TARGET_CHANGED: '目标在写入前已变化',
+  TARGET_MISSING: '目标文件不存在',
+  TARGET_REPLACED: '目标文件已被替换',
+  TARGET_IDENTITY_UNAVAILABLE: '无法确认目标身份',
   TARGET_NOT_REGULAR_FILE: '目标不是普通文件',
-  TARGET_LINK_NOT_ALLOWED: '目标链接不允许',
+  TARGET_LINK_NOT_ALLOWED: '不允许写入链接文件',
   TARGET_TOO_LARGE: '目标超过写入上限',
   TARGET_UNREADABLE: '目标无法读取',
   TARGET_UNSTABLE: '目标读取不稳定',
@@ -65,15 +61,15 @@ const WRITE_CODE_TEXT: Record<string, string> = {
   CANCELLED: '写入已取消',
   RECOVERY_CONFLICT: '恢复冲突',
   PERMISSION_DENIED: '权限被拒绝',
-  PERMISSION_READ_ONLY: '只读权限，未写入',
+  PERMISSION_READ_ONLY: '只读权限',
   PERMISSION_OUT_OF_SCOPE: '超出写入范围',
-  PERMISSION_PROTECTED_PATH: '受保护路径，未写入',
+  PERMISSION_PROTECTED_PATH: '受保护路径',
   UNKNOWN: '写入结果未知',
   INVALID_REQUEST: '写入请求无效',
-  UNTRUSTED_SENDER: '来源不受信任',
-  BINDING_MISMATCH: '窗口或会话绑定已变化',
+  UNTRUSTED_SENDER: '来源未受信任',
+  BINDING_MISMATCH: '会话绑定已变化',
   PROJECT_UNAVAILABLE: '项目不可用',
-  CONTENT_MISMATCH: '内容与批准时不一致',
+  CONTENT_MISMATCH: '内容与授权时不一致',
 };
 
 export const verdictText = (verdict: ResultReviewVerdict): string =>
@@ -98,13 +94,13 @@ export function recordedResultText(
   if (recorded.state === 'applied')
     return recorded.code === null
       ? '已写入并核对'
-      : '此前写入已核对 · 后续写入未应用或未确认';
+      : '此前已核对 · 后续修改未生效';
   if (recorded.preserved)
     return recorded.state === 'pending'
-      ? '此前写入已核对 · 最新写入待核对'
-      : '此前写入已核对 · 最新写入未确认';
-  if (recorded.state === 'not_applied') return '未写入 · 尝试的改动';
-  if (recorded.state === 'unverified') return '写入未确认';
+      ? '此前已核对 · 新修改待核对'
+      : '此前已核对 · 新修改未核对';
+  if (recorded.state === 'not_applied') return '未写入';
+  if (recorded.state === 'unverified') return '写入未核对';
   return '写入待核对';
 }
 
@@ -115,9 +111,9 @@ export function recordedVersionLabel(
   if (recorded.state === 'applied')
     return recorded.code === null ? '运行后版本' : '此前已核对版本';
   if (recorded.preserved) return '此前已核对版本';
-  if (recorded.state === 'not_applied') return '尝试内容版本';
-  if (recorded.state === 'unverified') return '记录内容版本（未确认）';
-  return '待写入内容版本';
+  if (recorded.state === 'not_applied') return '尝试版本';
+  if (recorded.state === 'unverified') return '记录版本（未核对）';
+  return '待写入版本';
 }
 
 export const reviewVerdict = (review: ResultReview): ResultReviewVerdict =>

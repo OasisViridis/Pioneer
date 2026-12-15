@@ -172,30 +172,24 @@ export function ProjectLibrary({
   }, [sessions]);
 
   if (status === 'loading' && result === null)
-    return <p role="status">正在读取本机工作区…</p>;
+    return <p role="status">正在加载工作区…</p>;
 
   if (result?.rootPath == null) {
     return (
       <section aria-busy={busy} className="library library-first-use">
-        <h1>先选一个文件夹</h1>
-        <p>
-          Pioneer
-          以文件夹为工作区。它会把你选择的文件夹中的即时子文件夹登记为工作区；在你确认之前不会读取任何磁盘内容。
-        </p>
-        <p className="library-first-use__note">
-          只读文件夹也可以登记，历史会话仍然可以查看。
-        </p>
+        <h1>选择工作区文件夹</h1>
+        <p>将所选文件夹下的子目录作为工作区管理。</p>
         <button
           className="button button--primary"
           disabled={busy}
           onClick={() => void chooseRoot()}
           type="button"
         >
-          添加工作区…
+          选择文件夹…
         </button>
         {busy ? (
           <p aria-live="polite" role="status">
-            正在读取工作区文件夹…
+            正在扫描文件夹…
           </p>
         ) : null}
         {error ? <p role="alert">{error}</p> : null}
@@ -224,8 +218,7 @@ export function ProjectLibrary({
         <div className="library-masthead__copy">
           <p className="library-eyebrow">
             <span className="v22-seal-dot" aria-hidden="true" />
-            主页 · {result.projects.length} 个工作区 · {activeTriageCount}{' '}
-            个进行中
+            {result.projects.length} 个工作区 · {activeTriageCount} 个进行中
           </p>
           <h1 id="library-title">今天想推进哪一件事？</h1>
         </div>
@@ -276,7 +269,7 @@ export function ProjectLibrary({
               onClick={() => void chooseRoot()}
               type="button"
             >
-              更换扫描文件夹…
+              更换文件夹…
             </button>
           </div>
         </div>
@@ -285,10 +278,10 @@ export function ProjectLibrary({
       {busy ? (
         <p aria-live="polite" role="status">
           {operation === 'choosing'
-            ? '正在切换扫描文件夹…'
+            ? '正在切换文件夹…'
             : operation === 'rescanning'
               ? '正在刷新项目…'
-              : '正在读取项目…'}
+              : '正在加载项目…'}
         </p>
       ) : null}
 
@@ -441,8 +434,8 @@ export function ProjectLibrary({
               className="v22-quick-launch__input"
               placeholder={
                 selectedReadOnly
-                  ? `在 ${selected.name} 中检索或整理资料…`
-                  : `在 ${selected.name} 中开始一件事…`
+                  ? `在 ${selected.name} 中提问或分析（只读）…`
+                  : `在 ${selected.name} 中描述任务…`
               }
               value={quickLaunchDraft}
               onChange={(event) => {
@@ -484,8 +477,7 @@ export function ProjectLibrary({
           ) : null}
           {searchResults.length === 0 && filteredProjects.length === 0 ? (
             <div className="library-empty-search">
-              <p>没有标题或工作区包含「{query.trim()}」。</p>
-              <p>试试更短的词，或者直接用它开始新任务。</p>
+              <p>未找到与「{query.trim()}」相关的结果。</p>
               <button
                 className="button button--primary"
                 onClick={() => {
@@ -495,7 +487,7 @@ export function ProjectLibrary({
                 }}
                 type="button"
               >
-                以它开始新任务
+                用它新建任务
               </button>
             </div>
           ) : null}
@@ -508,13 +500,11 @@ export function ProjectLibrary({
             <h2 className="library-section-title">
               工作区 · {filteredProjects.length}
             </h2>
-            <span className="library-wall__hint">
-              单击选中 · 双击进入最近会话
-            </span>
+            <span className="library-wall__hint">双击打开最近会话</span>
           </div>
           {filteredProjects.length === 0 ? (
             <p className="library-empty-search">
-              这个文件夹里还没有工作区。换一个扫描文件夹，或把项目文件夹放进来后刷新。
+              当前文件夹下没有子目录，请切换文件夹或添加项目后刷新。
             </p>
           ) : (
             <div aria-label="项目" className="poster-grid">
@@ -536,7 +526,7 @@ export function ProjectLibrary({
                   selected={selected?.id === project.id}
                   sessions={projectSessions(sessions, project.id)}
                   unavailableReason={
-                    stale ? '目录状态已过期，请重新扫描后打开。' : undefined
+                    stale ? '目录已失效，请刷新后重试。' : undefined
                   }
                 />
               ))}
@@ -577,15 +567,15 @@ export function ProjectLibrary({
 
             {stale ? (
               <div className="library-unavailable" role="alert">
-                <strong>这个文件夹暂时不可用</strong>
-                <p>目录状态已过期。已有会话仍可查看，但无法开始新任务。</p>
+                <strong>目录暂不可用</strong>
+                <p>请刷新工作区后再开始新任务。</p>
                 <button
                   className="button"
                   disabled={busy}
                   onClick={() => void rescan()}
                   type="button"
                 >
-                  重新检测
+                  刷新
                 </button>
               </div>
             ) : (
@@ -618,10 +608,10 @@ export function ProjectLibrary({
             <SessionList
               emptyCopy={
                 stale
-                  ? '这个文件夹暂时不可用，历史会话仍会显示在这里。'
+                  ? '目录暂不可用，可查看历史会话。'
                   : readOnlyProjectIds.includes(selected.id)
-                    ? '这个文件夹只读，Agent 可以阅读与总结，但不会写入。'
-                    : '在上方写一句具体的任务，就能开始。'
+                    ? '只读工作区，仅支持读取与分析。'
+                    : '在上方输入任务即可开始。'
               }
               onOpen={onOpenSession}
               openIds={openIds}
@@ -632,7 +622,7 @@ export function ProjectLibrary({
           <aside aria-label="最近" className="library-recent">
             <h2 className="library-section-title">最近 · 全部项目</h2>
             <SessionList
-              emptyCopy="还没有会话。选一个项目开始。"
+              emptyCopy="暂无历史会话。"
               onOpen={onOpenSession}
               openIds={openIds}
               sessions={recent}

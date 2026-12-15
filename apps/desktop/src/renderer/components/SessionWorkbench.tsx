@@ -67,7 +67,7 @@ function headerRunStatus(session: Session, run: RunViewState): HeaderRunStatus {
     case 'stopped':
       return { tone: 'neutral', label: '已停止', pulsing: false };
     case 'unknown':
-      return { tone: 'neutral', label: '结果未确认', pulsing: false };
+      return { tone: 'neutral', label: '状态未确认', pulsing: false };
     default: {
       const persisted = sessionStatusView(session);
       return {
@@ -241,11 +241,7 @@ export function SessionWorkbench({
               'v22-env-pill v22-thread-env' +
               (workspaceReadOnly ? ' v22-env-pill--readonly' : '')
             }
-            title={
-              workspaceReadOnly
-                ? '只读工作区：禁止修改文件'
-                : '本地工作区：受沙箱与单次 Grant 约束'
-            }
+            title={workspaceReadOnly ? '只读工作区' : '本地工作区'}
           >
             <V22Icon name={workspaceReadOnly ? 'lock' : 'folder'} size={10} />
             <span>{workspaceReadOnly ? '只读工作区' : '本地工作区'}</span>
@@ -431,11 +427,11 @@ export function SessionWorkbench({
         <span>
           {atSaved
             ? saveStatus.status === 'saved'
-              ? '布局已保存 · 下次回到此会话时恢复'
+              ? '布局已保存'
               : saveStatus.status === 'error'
-                ? '布局尚未保存到本机，请重试。'
+                ? '布局保存失败，请重试'
                 : '正在保存布局…'
-            : '布局已调整 · 仅影响当前会话，不改变上下文'}
+            : '布局已修改'}
         </span>
         <button
           type="button"
@@ -445,7 +441,7 @@ export function SessionWorkbench({
             dispatch({ type: 'SAVE_LAYOUT', id: session.id });
           }}
         >
-          {atSaved ? '已记录布局' : '保存布局'}
+          {atSaved ? '已保存' : '保存布局'}
         </button>
         <button type="button" className="button" onClick={reset}>
           恢复默认布局
