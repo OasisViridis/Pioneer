@@ -342,7 +342,11 @@ describe('experiment capture export from real RunManager and RunJournal', () => 
         ...(manager.getRunEventsSnapshot(toolRunId) ?? []),
         ...(manager.getRunEventsSnapshot(usageRunId) ?? []),
         ...(manager.getRunEventsSnapshot(failRunId) ?? []),
-      ];
+      ].sort((left, right) => {
+        if (left.runId < right.runId) return -1;
+        if (left.runId > right.runId) return 1;
+        return left.seq - right.seq;
+      });
       const artifact = exportExperimentCapture({
         journal,
         manager,
