@@ -7,7 +7,6 @@ import {
 } from 'react';
 import { SCENARIO_DEFINITIONS, type DemoAction } from './engine/reducer';
 import type { DemoSession, DemoState, DemoWorkspace } from './engine/types';
-import { EXHIBITION_CORNER_BADGE_LABEL } from './markers';
 import type { ExhibitionWindowTarget } from './window-protocol';
 import {
   Icon,
@@ -280,7 +279,7 @@ export default function Home({ state, dispatch, onOpenWindow }: Props) {
               aria-label="发起新线程"
               placeholder={
                 selected.readOnly
-                  ? `在 ${selected.name} 中只读巡检…`
+                  ? `在 ${selected.name} 中检索或整理资料…`
                   : `在 ${selected.name} 中开始一件事…`
               }
               className="flex-1 min-w-0 h-full px-2 bg-transparent text-[14.5px] placeholder:text-control"
@@ -431,16 +430,6 @@ export default function Home({ state, dispatch, onOpenWindow }: Props) {
             </div>
           )}
         </section>
-
-        <footer className="mt-14 pt-5 border-t border-silver/60 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-2/80">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-1.5 rounded-full bg-mint-ink" />
-            {EXHIBITION_CORNER_BADGE_LABEL}
-          </span>
-          <span>
-            所有工作区、路径、主机与执行结果均为脱敏离线样本，不发起网络请求，也不读写本机文件。
-          </span>
-        </footer>
       </div>
     </div>
   );
@@ -456,7 +445,7 @@ const projectCode = (id: string) =>
     }) as Record<string, string>
   )[id] ?? 'WS';
 
-/** cloth-bound book cover: serif title block, fine-line plate by content kind, vermilion seal */
+/** cloth-bound book cover: serif title block, fine-line plate by content kind, lilac seal */
 function Cover({ w }: { w: DemoWorkspace }) {
   const tint = WS_TINT[w.id] ?? { bg: '#e7e5e0', ink: '#2c3547' };
   return (
@@ -507,10 +496,10 @@ function Cover({ w }: { w: DemoWorkspace }) {
         {w.pathLabel}
       </div>
       <span
-        className="absolute right-5 bottom-4 size-[30px] rounded-[5px] grid place-items-center font-serif text-[12px] text-paper rotate-[-4deg] shadow-[0_1px_2px_rgba(120,30,20,.35)]"
+        className="absolute right-5 bottom-4 size-[30px] rounded-[5px] grid place-items-center font-serif text-[12px] text-ink rotate-[-4deg] shadow-[0_1px_2px_rgba(44,53,71,.2)] ring-1 ring-ink/10"
         style={{
           background:
-            'radial-gradient(circle at 35% 30%, #c95a3e, var(--color-seal) 70%)',
+            'radial-gradient(circle at 35% 30%, #cac0d3, var(--color-seal) 70%)',
         }}
       >
         {projectCode(w.id)}

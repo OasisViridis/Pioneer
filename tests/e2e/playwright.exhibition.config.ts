@@ -8,7 +8,7 @@ import { defineConfig } from '@playwright/test';
  */
 export default defineConfig({
   testDir: '.',
-  testMatch: ['exhibition-demo.e2e.spec.ts'],
+  testMatch: ['exhibition-demo.e2e.spec.ts', 'exhibition-strict.e2e.spec.ts'],
   outputDir: 'test-output/exhibition',
   fullyParallel: false,
   workers: 1,

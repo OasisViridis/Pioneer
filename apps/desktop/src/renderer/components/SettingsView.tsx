@@ -580,7 +580,7 @@ function SettingsCategories({
             </div>
             <div>
               <dt>设计基线</dt>
-              <dd>Pioneer v5 · docs/design/pioneer-v5</dd>
+              <dd>Pioneer V22 · docs/design/pioneer-v22</dd>
             </div>
           </dl>
           <p className="settings-callout">

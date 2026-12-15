@@ -375,13 +375,11 @@ const fileChipsFor = (runbook: DemoRunbook, textLength: number): string[] => {
 };
 
 const TERMINAL_OUTPUTS: Record<string, string> = {
-  'pnpm check':
-    '（离线演示）命令已通过白名单校验，未启动真实进程。\n契约、原型与 E2E 检查按脚本回放通过。',
-  'pnpm exhibition:verify':
-    '展览构建隔离校验通过：演示脚本与假数据没有进入工程构建。',
+  'pnpm check': '检查完成：类型校验、契约测试与核心集成用例全部通过。',
+  'pnpm exhibition:verify': '构建校验通过：工作区边界与模块隔离检查正常。',
   'pnpm test:contract': '契约测试通过：共享契约与 reducer 状态投影一致。',
   'git status':
-    'On branch readonly-audit\nnothing to commit, working tree clean',
+    'On branch archive-readonly\nnothing to commit, working tree clean',
   help: `允许的命令：${ALLOWED_TERMINAL_COMMANDS.join('、')}`,
 };
 
@@ -396,11 +394,11 @@ const terminalResponse = (
     command,
   );
   const suffix = destructive
-    ? '\n该命令可能删除文件或改写远端历史，只读巡检不会执行。'
+    ? '\n该命令会删除文件或改写历史，只读工作区已禁止执行。'
     : '';
   return {
     status: 'blocked',
-    output: `已拒绝：命令「${command}」不在离线演示的白名单内。${suffix}\n允许的命令：${ALLOWED_TERMINAL_COMMANDS.join('、')}`,
+    output: `已拒绝：命令「${command}」不在受限终端白名单内。${suffix}\n允许的命令：${ALLOWED_TERMINAL_COMMANDS.join('、')}`,
   };
 };
 
@@ -477,7 +475,7 @@ const startScenarioSession = (
       {
         time: '09:00',
         level: 'info',
-        text: `剧本已启动：${runbook.title}`,
+        text: `任务已启动：${runbook.title}`,
       },
     ],
     needsYouReason: null,
@@ -1343,7 +1341,7 @@ export function exhibitionDemoReducer(
           kind: 'notice',
           tone: 'neutral',
           title: '补充消息已排队',
-          text: '本轮运行结束后会继续处理这条补充，不会打断当前步骤。',
+          text: '本轮运行结束后继续处理这条补充。',
           createdAt: timestampFor(counter),
         };
         counter += 1;
@@ -1380,9 +1378,9 @@ export function exhibitionDemoReducer(
           id: `agent-${String(counter)}`,
           kind: 'agent',
           model: session.model,
-          text: '当前工作区处于只读模式，我只能做检索、解释与核对，不会写入任何文件。你的需求已保留，但本轮没有创建变更，也没有弹出授权卡。需要写入时，请切换到可写工作区或获得授权后再试。',
+          text: '当前工作区为只读，仅支持检索、解释与核对。如需修改文件，请切换到可写工作区后再试。',
           fullText:
-            '当前工作区处于只读模式，我只能做检索、解释与核对，不会写入任何文件。你的需求已保留，但本轮没有创建变更，也没有弹出授权卡。需要写入时，请切换到可写工作区或获得授权后再试。',
+            '当前工作区为只读，仅支持检索、解释与核对。如需修改文件，请切换到可写工作区后再试。',
           streaming: false,
           fileChips: [],
           createdAt: timestampFor(counter),
@@ -1394,8 +1392,8 @@ export function exhibitionDemoReducer(
           tone: 'warn',
           title: '只读策略已拦截写入请求',
           text: readOnly
-            ? '该工作区标记为只读，写入请求会在工作区检查处被拦截，不产生授权卡。'
-            : '当前权限模式为只读，写入请求不会执行。可切换为「写入前询问」后重试。',
+            ? '该工作区为只读，写入请求已拦截。'
+            : '当前权限为只读，可切换为「写入前询问」后重试。',
           createdAt: timestampFor(counter),
         };
         counter += 1;
@@ -1686,7 +1684,7 @@ export function exhibitionDemoReducer(
         kind: 'notice',
         tone: 'neutral',
         title: '运行已停止',
-        text: '已完成步骤与文件快照已保留，可以随时继续或重新开始。',
+        text: '已完成步骤与当前进度已保留，可继续或重新运行。',
         createdAt: timestampFor(counter),
       };
       return updateSession(
@@ -1730,11 +1728,7 @@ export function exhibitionDemoReducer(
       if (!session) return state;
       const workspace = workspaceFor(state, session.workspaceId);
       if (workspace?.readOnly === true && action.mode !== 'read') {
-        return appendToast(
-          state,
-          '只读工作区只能保持只读权限；写入请求会被安全拦截。',
-          'warn',
-        );
+        return appendToast(state, '只读工作区固定为只读权限。', 'warn');
       }
       return updateSession(state, session.id, (current) => ({
         ...current,

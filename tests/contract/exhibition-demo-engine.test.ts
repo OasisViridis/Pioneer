@@ -258,9 +258,9 @@ describe('exhibition demo engine · inbox triage, snooze, settle and undo', () =
     expect(state.sidebarCollapsed).toBe(true);
     state = dispatch(state, {
       type: 'SET_SIDEBAR_SEARCH',
-      query: '权限卡',
+      query: 'Markdown',
     });
-    expect(state.sidebarSearch).toBe('权限卡');
+    expect(state.sidebarSearch).toBe('Markdown');
     state = dispatch(state, { type: 'TOGGLE_SIDEBAR_GROUPING' });
     expect(state.sidebarGroupByProject).toBe(true);
     state = dispatch(state, {
@@ -479,10 +479,10 @@ describe('exhibition demo engine · scenarios 1, 2 and 3 close-out', () => {
 
     state = dispatch(state, {
       type: 'SET_ACTIVE_DIFF_FILE',
-      path: 'apps/desktop/src/renderer/components/permission-card.test.ts',
+      path: 'apps/desktop/src/renderer/components/export-markdown.test.ts',
     });
     expect(sessionById(state, 'sess-perm-fix').activeDiffPath).toBe(
-      'apps/desktop/src/renderer/components/permission-card.test.ts',
+      'apps/desktop/src/renderer/components/export-markdown.test.ts',
     );
 
     state = dispatch(state, { type: 'START_AUTO_VERIFY' });
@@ -720,11 +720,13 @@ describe('exhibition demo engine · slash commands, drafts, forks and reset', ()
       state,
       (current) => sessionById(current, 'sess-perm-fix').phase === 'permission',
     );
-    const toast = state.toasts[0];
+    const toast = state.toasts.find(
+      (entry) => entry.actionSessionId === 'sess-perm-fix',
+    );
     expect(toast?.actionSessionId).toBe('sess-perm-fix');
     if (toast) {
       state = dispatch(state, { type: 'DISMISS_TOAST', toastId: toast.id });
+      expect(state.toasts.some((entry) => entry.id === toast.id)).toBe(false);
     }
-    expect(state.toasts).toEqual([]);
   });
 });

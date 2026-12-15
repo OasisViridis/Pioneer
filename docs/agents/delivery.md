@@ -15,14 +15,14 @@
 
 Issue 认领与远程回读按 issue-tracker 执行。同一执行单元只有一个写入者；不同单元可用独立工作树并行。主代理负责最终 Diff、提交与远程写入，子代理按明确文件边界协助。另一套交付系统已拥有该任务时退让，不建立竞争流程。
 
-涉及前端、视觉、交互或功能设计的任务，开工前先读 [Pioneer v5 基线](../../docs/design/pioneer-v5/README.md)、[功能规格](../../docs/design/PIONEER-V5-PRODUCT-SPEC.md)、[设计系统](../../docs/design/DESIGN-SYSTEM.md) 与[实现矩阵](../../docs/design/pioneer-v5/IMPLEMENTATION-MATRIX.md)。设计稿、Make 原型与截图是目标，不是运行证据；模拟 Git/终端/验收/交付/托盘不能写成已实现。对应实现 PR 只更新矩阵的对应行。
+涉及前端、视觉、交互或功能设计的任务，开工前先读 [Pioneer V22 基线](../../docs/design/pioneer-v22/README.md)、[V22 DESIGN-SYSTEM](../../docs/design/pioneer-v22/DESIGN-SYSTEM.md)、[V22 PRODUCT-SPEC](../../docs/design/pioneer-v22/PRODUCT-SPEC.md)、[V22 SCREEN-MAP](../../docs/design/pioneer-v22/SCREEN-MAP.md) 与 [V22 迁移矩阵](../../docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md)。v5 功能规格与设计系统只作历史参考，不得再作为当前基线。V22 的参照实现位于展览构建；工程构建按 M4 迁移矩阵逐步落地。设计基线与截图是目标，不是工程运行证据；模拟 Git/终端/验收/交付/托盘不能写成已实现。
 
 ## 开工依赖与最终验收
 
 - 原生 `Blocked by` 只记录当前实现必须消费的结果。写明所需接口/产物，不用阶段编号或“将来需要一起发布”代替真实依赖。
 - 只读能力、Windows 安装/升级、只读实验可在各自输入就绪后推进；写能力、安全恢复、命令权限仍受各自前置约束。最终里程碑条件写在验收清单，不整票阻塞可独立交付的子范围。
 - 上游实现须已合入 main，且所需结果有接受证据；文档决策使用已接受的决定链接。关闭 Issue、`ready-for-agent`、未经合并的 PR 均不能单独证明交付可消费。取消/重复关闭须重新判断。
-- v5 设计落地前先解决[实现矩阵 §5](../../docs/design/pioneer-v5/IMPLEMENTATION-MATRIX.md) 的 D-01–D-10 决策；涉及 token/资产/窗口/权限/模拟能力时，不得用 UI 先行扩大真实边界。
+- V22 设计落地涉及 token/资产/窗口/权限/模拟能力时，不得用 UI 先行扩大真实边界；v5 时期的 D-01–D-10 决策只作历史证据。
 - 下游以包含已接受结果的 main 为基线。原生依赖只是筛选信息，交付者在开工前核对具体结果；设计工具的自动门不替代这项核对。
 - 一个负责人对应一个交付单元，不等于整个仓库永远只允许一个前沿。涉及同一接口或逻辑时先明确写入者，优先复用已有任务，不新增研究→决定→实现的固定票链。
 
@@ -44,4 +44,4 @@ Issue 认领与远程回读按 issue-tracker 执行。同一执行单元只有�
 
 同机并行验证时，为各检查进程设置不同的 `TEMP`/`TMP` 目录，或串行运行打包。当前 Electron Packager 会清空共享的临时根目录，仅隔离 worktree 不能防止并发构建互相删除临时文件；不因此修改产品逻辑或跳过打包门禁。
 
-当前队列只维护在 [#9](https://github.com/OasisViridis/Pioneer/issues/9)；ROADMAP 只维护正式里程碑，规格保存行为与验收要求。一次事实保留一份版本化证据，其余入口链接，不复制会过期的测试计数、当前分支或 PR 状态。
+当前队列只看 GitHub Issues（Milestone + 标签，规范见 [issue-tracker](issue-tracker.md)）；全局排期看 [PLAN.md](../../PLAN.md)，ROADMAP 只维护正式里程碑，规格保存行为与验收要求。一次事实保留一份版本化证据，其余入口链接，不复制会过期的测试计数、当前分支或 PR 状态。

@@ -1,17 +1,20 @@
-# Pioneer v5 · 功能设计规格
+# Pioneer v5 · 功能设计规格（历史基线）
 
-> **状态：当前功能设计基线（2026-11-29 起）**
-> 设计来源：[Pioneer v5 设计基线](pioneer-v5/README.md)（源 ZIP SHA-256 `57408ba4bf51fafff3f7d2eb8bd764035d2502bdb1cf2e32b2f08839e3d63d9e`）
-> 视觉规范：[DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)
-> 屏幕地图：[SCREEN-MAP.md](pioneer-v5/SCREEN-MAP.md)
-> 实现状态：[IMPLEMENTATION-MATRIX.md](pioneer-v5/IMPLEMENTATION-MATRIX.md)
+> **状态：v5 时期功能规格（2026-11-29 – 2026-12-06），已被 V22 取代**
+> 当前功能规格：[Pioneer V22 交互与功能规格](pioneer-v22/PRODUCT-SPEC.md) · [V22 基线总览](pioneer-v22/README.md) · [V22 SCREEN-MAP](pioneer-v22/SCREEN-MAP.md)
+> 设计来源：[Pioneer v5 历史基线](pioneer-v5/README.md)（源 ZIP SHA-256 `57408ba4bf51fafff3f7d2eb8bd764035d2502bdb1cf2e32b2f08839e3d63d9e`）
+> 视觉规范（v5 时期）：[DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)
+> 屏幕地图（v5 时期）：[SCREEN-MAP.md](pioneer-v5/SCREEN-MAP.md)
+> 实现状态（v5 审计）：[IMPLEMENTATION-MATRIX.md](pioneer-v5/IMPLEMENTATION-MATRIX.md)
+>
+> **本文只作历史行为参考，禁止再作为当前设计入口或交付依据。** 新界面、新交互与新交付一律以 V22 为准。
 
 ## 0. 文档地位
 
-1. **本文件定义目标产品行为**，不是当前实现证明。文中“设计稿”“原型”“模拟”标记的内容只说明交互，不代表 Electron 已具备该能力。
-2. 与 F9/`925:3`、Hazel v3.2 的旧布局、Wonderwall 旧规范冲突时，以本文件与 [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) 为准；旧稿只作历史。
+1. **本文件记录 v5 时期的目标产品行为**，不是当前实现证明，也不是当前交付依据。文中“设计稿”“原型”“模拟”标记的内容只说明当时的交互，不代表 Electron 已具备该能力。
+2. 与 V22 冲突时以 V22 为准；F9/`925:3`、Hazel v3.2 的旧布局、Wonderwall 旧规范只作历史。
 3. 与真实运行契约、安全边界、权限合同冲突时，**不削弱真实边界**。设计稿中的模拟能力必须先有真实能力与决策，才能进入实现。
-4. 里程碑状态只看 [`themasterplan/ROADMAP.md`](../../themasterplan/ROADMAP.md)；当前执行队列只看 GitHub #9。本文不复制进度数字。
+4. 里程碑状态只看 [`themasterplan/ROADMAP.md`](../../themasterplan/ROADMAP.md)；当前执行队列以 GitHub Issues（Milestone + 标签）为准，排期见 [`PLAN.md`](../../PLAN.md)。本文不复制进度数字。
 5. 任何“已实现/已通过”必须能指向真实事件、代码与测试；设计截图、Make 原型、静态样例都不能充当运行证据。
 
 ## 1. 产品定义
@@ -509,5 +512,5 @@ empty → running → applied → verifying → verified → delivered
 - [ ] 已应用、验收、交付三态分开；交付需人工确认。
 - [ ] 模拟内容有“原型 · 模拟”标识，不进入真实运行证据。
 - [ ] 旧 F9/Hazel v3.2/Wonderwall 文档已标历史并指向本基线。
-- [ ] Issue #9/#33 与实现票引用本基线，不再使用旧意图/三模式/Dockview 口径。
+- [ ] Issue #33 与实现票引用本基线，不再使用旧意图/三模式/Dockview 口径。
 - [ ] `pnpm verify:repository` 通过；所有链接为仓库相对路径。

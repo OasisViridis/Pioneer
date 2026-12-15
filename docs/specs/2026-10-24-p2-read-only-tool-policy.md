@@ -1,6 +1,6 @@
 # P2 只读工具与项目路径边界（Issue #11）
 
-来源：[Issue #11](https://github.com/OasisViridis/Pioneer/issues/11)，属于 [主地图 #9](https://github.com/OasisViridis/Pioneer/issues/9)。承接 [#10 宿主适配器研究](../research/2026-10-23-p2-pi-host-adapter.md)。本次用户通过 implement 指令授权落实，并确认以「主进程只读工具请求边界」为 TDD seam。
+来源：[Issue #11](https://github.com/OasisViridis/Pioneer/issues/11)。承接 [#10 宿主适配器研究](../research/2026-10-23-p2-pi-host-adapter.md)。本次用户通过 implement 指令授权落实，并确认以「主进程只读工具请求边界」为 TDD seam。
 
 ## 本次决策与实现范围
 

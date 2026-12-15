@@ -58,7 +58,7 @@ Electron main 使用 Node 的模块加载器，支持 ESM；沙箱 preload 不�
 
 ## 3. 现有 RuntimeSession 与主进程边界
 
-[bootstrapRuntimeSession](../../apps/desktop/src/shared/runtime-session.ts) 当前是纯函数；[schema](../../apps/desktop/src/shared/contracts/runtime-session.ts) 将状态和三个 capabilities 固定为关闭。实际初始化由 [renderer reducer](../../apps/desktop/src/renderer/state/intent-workspace.ts) 调用。该快照锁定 ready 意图的 id/revision/projectId，**不是授权凭据，也没有 SDK 实例**。
+`apps/desktop/src/shared/runtime-session.ts`（已移除）当时是纯函数；`apps/desktop/src/shared/contracts/runtime-session.ts`（已移除）当时将状态和三个 capabilities 固定为关闭。实际初始化由 `apps/desktop/src/renderer/state/intent-workspace.ts`（已移除）调用。该快照锁定 ready 意图的 id/revision/projectId，**不是授权凭据，也没有 SDK 实例**。
 
 P2 执行接线必须另建 main 内的运行注册表，持有 runId → SDK、AbortController、订阅和授权作用域。现有 RuntimeSession schema 不偷偷扩权：运行状态与能力投影应在 #12 明确新契约后再实现，历史初始化快照继续合法。
 

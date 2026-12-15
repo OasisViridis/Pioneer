@@ -1,6 +1,6 @@
 # P4-D2 命令许可与停止规则决策（Issue #22）
 
-日期：2026-11-03。来源：[Issue #22](https://github.com/OasisViridis/Pioneer/issues/22)，属于[主地图 #9](https://github.com/OasisViridis/Pioneer/issues/9) 的 P4 决策票。前置 [#18](https://github.com/OasisViridis/Pioneer/issues/18) 已关闭。
+日期：2026-11-03。来源：[Issue #22](https://github.com/OasisViridis/Pioneer/issues/22)，P4 决策票。前置 [#18](https://github.com/OasisViridis/Pioneer/issues/18) 已关闭。
 
 > 2026-11-08 范围补充：用户接受 [#20](https://github.com/OasisViridis/Pioneer/issues/20) 改为模型连续编辑与纠错，通用快照、自动回滚及跨重启文件恢复暂缓。本文历史“#20 恢复”不再是自动恢复器的交付要求；#23 消费的是连续编辑的实际结果与停止语义。下文已接受的命令许可、进程控制及副作用报告决定继续有效，命令仍不承诺回滚。
 

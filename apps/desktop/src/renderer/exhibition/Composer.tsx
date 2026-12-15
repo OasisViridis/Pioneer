@@ -20,7 +20,7 @@ const MODELS: { id: DemoModelId; note: string }[] = [
   { id: 'Claude Opus 5.5', note: '最强 · 复杂改动' },
   { id: 'Claude Sonnet 5.5', note: '均衡 · 日常' },
   { id: 'DeepSeek V4.1', note: '长上下文' },
-  { id: 'Qwen3-Coder 32B', note: '本机离线' },
+  { id: 'Qwen3-Coder 32B', note: '本地运行' },
 ];
 const MODES: {
   id: DemoPermissionMode;
@@ -35,7 +35,7 @@ const MODES: {
     note: '每次写入前就地确认',
     icon: 'shield',
   },
-  { id: 'auto', label: '自动', note: '离线沙箱内自动允许', icon: 'bolt' },
+  { id: 'auto', label: '自动', note: '沙箱内自动允许', icon: 'bolt' },
 ];
 const ENVS: { id: DemoEnvironment; label: string; icon: string }[] = [
   { id: 'local', label: '本地沙箱', icon: 'folder' },
@@ -415,11 +415,11 @@ export default function Composer({
                     });
                   }
                 }}
-                title="从头重演这个剧本"
+                title="从头重新运行当前任务"
                 className="pi-focus h-7 px-2 rounded-lg inline-flex items-center gap-1 text-[11.5px] text-ink-2 hover:text-ink hover:bg-ink/[.05] disabled:opacity-35"
               >
                 <Icon name="replay" size={12} />
-                <span className="max-xl:hidden">重演剧本</span>
+                <span className="max-xl:hidden">重新运行</span>
               </button>
             )}
             <span className="flex-1" />
@@ -492,9 +492,6 @@ export default function Composer({
                         {m.id}
                       </MenuItem>
                     ))}
-                    <div className="px-2.5 pt-1.5 pb-1 mt-1 border-t border-silver/60 text-[10.5px] text-ink-2">
-                      离线演示 · 不调用任何模型
-                    </div>
                   </Menu>
                 )}
                 {menu === 'mode' && (

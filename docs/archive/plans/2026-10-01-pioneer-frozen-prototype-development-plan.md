@@ -2,11 +2,11 @@
 
 > **【历史归档通知 / Historical Archive Notice】（2026-10-10）**  
 > 本规划文档已作为历史编排记录归档。当前活跃的端到端全生命周期决策地图与施工前沿请移步：[Wayfinder 端到端开发计划（2026-10-10）](2026-10-10-pioneer-wayfinder-development-plan.md)。  
-> GitHub 远端决策地图见 [Issue #9: [Map] Pioneer 端到端全生命周期决策地图：从冻结原型到 2027.06 毕设终版归档](https://github.com/OasisSaber/Pioneer/issues/9)。阶段状态仍以 [ROADMAP](../../themasterplan/ROADMAP.md) 为准，历史 P0/P1 验收证据继续保留。
+> GitHub 远端决策地图见 [Issue #9: [Map] Pioneer 端到端全生命周期决策地图：从冻结原型到 2027.06 毕设终版归档](https://github.com/OasisSaber/Pioneer/issues/9)。阶段状态仍以 [ROADMAP](../../../themasterplan/ROADMAP.md) 为准，历史 P0/P1 验收证据继续保留。
 >
 > 计划基线：2026-10-01；复工：2026-10-03。P0、P1 已完成，下一片 P2 只读 Harness。用户已验收 v8 展示视频并明确恢复应用开发；按本计划继续，不自动提交、合并或发布。
 >
-> 本计划替代 [9/30 统一计划](2026-09-30-pioneer-unified-development-plan.md) 的后续队列；阶段状态仍以 [ROADMAP](../../themasterplan/ROADMAP.md) 为准。旧证据保留，不因原型验收就改写工程里程碑。
+> 本计划替代 [9/30 统一计划](2026-09-30-pioneer-unified-development-plan.md) 的后续队列；阶段状态仍以 [ROADMAP](../../../themasterplan/ROADMAP.md) 为准。旧证据保留，不因原型验收就改写工程里程碑。
 
 ## 1. 已定下来的产品方向
 
@@ -21,7 +21,7 @@ Pioneer 的两条主线一起推进：**让用户组织和操作 Agent 的交互
 - Windows 宿主采用红绿灯和 macOS 式窗口逻辑；HIG 只补窗口操作，不取代本应用规范。
 - 装饰预算不变，以已有素材复用、替换和稀疏分布增加变化；`dsh-manqu-pet` 通过薄适配接入，不再增加第二套常驻助手界面。
 
-设计／原型参考：[F9 验收](../research/figma-make-final-acceptance-2026-10-01.md)、[源码归档](../design/make/frozen/2026-10-01-f9/README.md)、[Figma 分工](../design/figma-archive-make-handoff-2026-10-01.md)。Figma Design 管可编辑规范与资产；Make F9 管交互参考；Pioneer 代码与真实验证管实现结果。
+设计／原型参考：[F9 验收](../../research/figma-make-final-acceptance-2026-10-01.md)、[源码归档](../../design/make/frozen/2026-10-01-f9/README.md)、[Figma 分工](../../design/figma-archive-make-handoff-2026-10-01.md)。Figma Design 管可编辑规范与资产；Make F9 管交互参考；Pioneer 代码与真实验证管实现结果。
 
 ## 2. 工程底座怎么选
 
@@ -56,7 +56,7 @@ Pioneer 的两条主线一起推进：**让用户组织和操作 Agent 的交互
 
 以下 P0–P5 是实施切片，不是新的里程碑编号；对应 M2/M3/M4 等阶段的证据仍回到 ROADMAP。P0、P1 已完成，P2–P5 按下述完成条件推进。
 
-2026-10-03 已保存 1467 项复工输入的可恢复 ZIP 与逐文件哈希。复工基线曾在 lint / typecheck 失败；补齐独立会话合同后完整 `pnpm check` exit 0：194 Contract、210 冻结 Prototype、9 Real Electron E2E 与最终 package。没有删候选或放宽校验。见[复工记录](../testing/development-resumption-2026-10-03.md)、[P0 收口](../testing/p0-integration-closeout-2026-10-03.md)和[组件／去向映射](2026-10-03-p0-integration-map.md)。
+2026-10-03 已保存 1467 项复工输入的可恢复 ZIP 与逐文件哈希。复工基线曾在 lint / typecheck 失败；补齐独立会话合同后完整 `pnpm check` exit 0：194 Contract、210 冻结 Prototype、9 Real Electron E2E 与最终 package。没有删候选或放宽校验。见[复工记录](../../testing/development-resumption-2026-10-03.md)、[P0 收口](../../testing/p0-integration-closeout-2026-10-03.md)和[组件／去向映射](2026-10-03-p0-integration-map.md)。
 
 ### P0 · 保住现场，统一合同和可复现参考
 
@@ -69,7 +69,7 @@ Pioneer 的两条主线一起推进：**让用户组织和操作 Agent 的交互
 
 ### P1 · 第一片：能保存与恢复的任务会话
 
-2026-10-03 已完成：生产 main / preload / App 接通，会话草稿／消息／意图／单布局与产物视图可保存和恢复，取消旧三模式。新完整 `pnpm check` exit 0：200 Contract、21 Real Electron E2E 与最终 package；冻结 Prototype 门同时通过。见[P1 收口](../testing/p1-session-closeout-2026-10-03.md)。P0 门仍保留为此前输入的历史证据。
+2026-10-03 已完成：生产 main / preload / App 接通，会话草稿／消息／意图／单布局与产物视图可保存和恢复，取消旧三模式。新完整 `pnpm check` exit 0：200 Contract、21 Real Electron E2E 与最终 package；冻结 Prototype 门同时通过。见[P1 收口](../../testing/p1-session-closeout-2026-10-03.md)。P0 门仍保留为此前输入的历史证据。
 
 把首页→新建／恢复会话→完整对话→可选意图澄清／修改／取消→本地会话初始化 连成真实 Electron 流程。先做到一个可用的对话面板和显式打开的上下文／日志入口，其他内容保持真实空态。
 
@@ -128,7 +128,7 @@ P1 之后就进入，不等待完整面板库、桌宠或全部微动效。复�
 
 ## 5. 质量门和停止点
 
-- 保留 [TEST_INFRA](../../TEST_INFRA.md) 的 Contract／冻结 M1 Prototype／真实 Electron E2E 分类；当前 [AGENTS](../../AGENTS.md) 的 `pnpm check` 不因额度宽松而减少。
+- 保留 [TEST_INFRA](../../../TEST_INFRA.md) 的 Contract／冻结 M1 Prototype／真实 Electron E2E 分类；当前 [AGENTS](../../../AGENTS.md) 的 `pnpm check` 不因额度宽松而减少。
 - 每个实现切片先做聚焦测试，交接候选跑完整门禁并独立 Diff 审阅。原生目录选择器、窗口、读屏等人工门单列，模拟器或 fixture seam 不顶替。
 - 单一主交付责任人掌管代码、schema 迁移、最终整合与 VCS。并行调查／审阅可委派，模型/provider/全局配置、共享规则、发布和数据保护不顺带调整。
 - **P0、P1 已完成，下一片 P2。** 可恢复会话已在真实 Electron 内验证；开始接第一条真实只读任务，不把会话保存通过当作运行器完成。遇到数据外发、真实写入权限、破坏性操作、合并／发布按各自人类门处理，不借“接通 Harness”扩大权限。

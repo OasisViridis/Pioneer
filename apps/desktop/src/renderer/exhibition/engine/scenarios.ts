@@ -193,8 +193,8 @@ export const createWorkspaces = (): DemoWorkspace[] => [
     pinned: true,
     readOnly: false,
     starterPrompts: [
-      '修复权限卡焦点与键盘快捷响应',
-      '梳理侧栏收件箱与多窗口快捷键的可达性',
+      '为会话页新增一键导出 Markdown',
+      '整理侧栏收件箱与快捷键清单',
     ],
   },
   {
@@ -213,34 +213,34 @@ export const createWorkspaces = (): DemoWorkspace[] => [
     id: 'ws-lantern',
     name: 'Lantern-Archive',
     kind: 'map',
-    summary: '只读归档工作区，用于演示路径防逃逸与授权边界的安全巡检。',
+    summary: '团队会议记录与历史资料的只读归档区，用于检索与整理摘要。',
     pathLabel: '~/archives/Lantern-Archive',
-    branch: 'readonly-audit',
-    technologies: ['JSONL', 'YAML', 'Path Policy'],
+    branch: 'archive-readonly',
+    technologies: ['Markdown', 'JSONL', '只读归档'],
     pinned: false,
     readOnly: true,
-    starterPrompts: ['只读巡检：核查路径防逃逸与授权边界'],
+    starterPrompts: ['整理本月会议纪要与待办清单'],
   },
   {
     id: 'ws-prism',
     name: 'Prism-Tokens',
     kind: 'image',
-    summary: '空白自由体验工作区，可随手提出任意需求，观察离线演示的完整反馈。',
+    summary: '设计规范与视觉变量工作区，可自由发起新任务并即时查看生成结果。',
     pathLabel: '~/lab/Prism-Tokens',
-    branch: 'tokens/v5',
+    branch: 'tokens/v22',
     technologies: ['Design Tokens', 'SVG', 'Figma'],
     pinned: false,
     readOnly: false,
-    starterPrompts: ['帮我把这一版视觉规范整理成可交付的说明'],
+    starterPrompts: ['把当前视觉变量整理成一份团队说明'],
   },
 ];
 
 export const PERM_CODE_EDIT_RUNBOOK: DemoRunbook = {
   scenarioId: 'perm-code-edit',
   workspaceId: 'ws-pioneer',
-  title: '修复权限卡焦点与键盘快捷响应',
+  title: '为会话页新增一键导出 Markdown',
   prompt:
-    '权限卡弹出后键盘焦点会跑丢，Y / S 快捷键偶尔没反应。请定位原因并修复，补上回归测试。',
+    '给会话顶栏加一个「一键导出 Markdown」按钮，支持把当前对话、代码块和改动摘要直接导出为 .md 文件，并补上对应的单元测试。',
   model: 'Claude Opus 5.5',
   permMode: 'ask',
   drawer: {
@@ -255,166 +255,164 @@ export const PERM_CODE_EDIT_RUNBOOK: DemoRunbook = {
   },
   steps: [
     {
-      title: '读取权限卡实现',
+      title: '读取会话顶栏组件',
       tool: 'read_file',
-      target: 'apps/desktop/src/renderer/components/PermissionCard.tsx',
-      detail: '确认焦点陷阱、快捷键注册与卸载时机。',
+      target: 'apps/desktop/src/renderer/components/ThreadHeader.tsx',
+      detail: '确认顶栏按钮排布与当前会话数据结构。',
       durationMs: 820,
     },
     {
-      title: '检索相关调用点',
+      title: '确认导出格式与命名规则',
       tool: 'search_in_files',
-      target: 'permission focus / shortcut',
-      detail: '核对全局监听与卡片生命周期的耦合位置。',
+      target: 'export markdown / filename sanitize',
+      detail: '核对标题转义、代码块围栏与安全文件名处理。',
       durationMs: 640,
     },
     {
-      title: '修复权限卡组件',
+      title: '实现导出按钮与格式化逻辑',
       tool: 'edit_file',
-      target: 'apps/desktop/src/renderer/components/PermissionCard.tsx',
-      detail: '收敛快捷键注册与解绑，补充焦点归还。',
+      target: 'apps/desktop/src/renderer/components/ExportMarkdownButton.tsx',
+      detail: '新增一键导出 Markdown 按钮与会话内容格式化函数。',
       durationMs: 1240,
     },
     {
-      title: '补充回归测试',
+      title: '补充导出单元测试',
       tool: 'edit_file',
-      target: 'apps/desktop/src/renderer/components/permission-card.test.ts',
-      detail: '覆盖 Y / S、Esc 关闭与焦点归还。',
+      target: 'apps/desktop/src/renderer/components/export-markdown.test.ts',
+      detail: '覆盖对话段落、代码块转义与空会话保护。',
       durationMs: 960,
     },
     {
-      title: '运行契约测试',
+      title: '运行组件测试',
       tool: 'run_verify',
-      target: 'pnpm test:contract -- permission-card',
-      detail: '确认权限卡用例全部通过。',
+      target: 'pnpm test:contract -- export-markdown',
+      detail: '确认导出格式与边界用例全部通过。',
       durationMs: 1520,
     },
   ],
   segments: [
     {
-      text: '我先读取权限卡组件的实现，确认焦点管理与键盘交互的现状。\n\n',
+      text: '我先查看会话顶栏组件的现有布局，确认导出按钮的放置位置以及会话消息的数据结构。\n\n',
       endStep: 1,
-      fileChips: ['PermissionCard.tsx'],
+      fileChips: ['ThreadHeader.tsx'],
     },
     {
-      text: '检索后发现两个关键问题：快捷键监听挂在全局 document 上，卡片关闭时没有解绑；Esc 取消后焦点没有归还给触发按钮。这会让键盘用户短暂失去上下文。\n\n',
+      text: '导出规则已确认：将当前线程标题、完整对话、代码块与改动摘要整理为标准 Markdown 文档，并自动清理文件名中的非法字符。\n\n',
       endStep: 2,
-      fileChips: ['PermissionCard.tsx', 'Conversation.tsx'],
+      fileChips: ['ThreadHeader.tsx', 'Conversation.tsx'],
     },
     {
-      text: '我会在 PermissionCard.tsx 中收敛快捷键的注册与卸载，只在卡片打开期间监听，并在关闭时把焦点还给触发元素；「允许本次 / 本会话允许」仍然只由用户主动触发。\n\n',
+      text: '接下来新建 ExportMarkdownButton.tsx，实现导出按钮和格式化逻辑。\n\n',
       endStep: 3,
-      fileChips: ['PermissionCard.tsx'],
+      fileChips: ['ExportMarkdownButton.tsx'],
     },
     {
-      text: '接着补一条回归测试，覆盖 Y / S 快捷键、Esc 关闭与焦点归还，避免后续改动再次破坏键盘可达性。\n\n',
+      text: '再补一组单元测试，覆盖常规对话、嵌套代码块与空会话边界，确保导出结果稳定可读。\n\n',
       endStep: 4,
-      fileChips: ['permission-card.test.ts'],
+      fileChips: ['export-markdown.test.ts'],
     },
     {
-      text: '改动已完成并通过本地契约测试。右侧 Diff 与预览卡可以直接查看两处文件的具体变化，验收项也已准备就绪。\n',
+      text: '一键导出 Markdown 功能已完成并通过组件测试。右侧 Diff 与预览卡可以直接查看两处文件改动，确认验收后即可交付。\n',
       endStep: 5,
-      fileChips: ['PermissionCard.tsx', 'permission-card.test.ts'],
+      fileChips: ['ExportMarkdownButton.tsx', 'export-markdown.test.ts'],
     },
   ],
   permission: {
     atStep: 2,
     operation: 'edit_file',
-    target: 'apps/desktop/src/renderer/components/PermissionCard.tsx',
-    scope: 'apps/desktop/src/renderer/components/PermissionCard.tsx (≤64 KiB)',
+    target: 'apps/desktop/src/renderer/components/ExportMarkdownButton.tsx',
+    scope:
+      'apps/desktop/src/renderer/components/ExportMarkdownButton.tsx (≤64 KiB)',
     expiry: '仅本轮运行或本会话',
-    reason: '写入源码需要你的确认；拒绝不会丢失当前讨论与已读结果。',
+    reason:
+      '新建 ExportMarkdownButton.tsx，实现会话页导出按钮与 Markdown 格式化。',
   },
   diffs: [
     {
-      path: 'apps/desktop/src/renderer/components/PermissionCard.tsx',
+      path: 'apps/desktop/src/renderer/components/ExportMarkdownButton.tsx',
       additions: 18,
       deletions: 4,
-      reason: '收敛快捷键注册、补充焦点归还与关闭清理。',
+      reason: '新增一键导出 Markdown 按钮与会话内容格式化逻辑。',
       hunks: [
         {
           type: 'ctx',
-          oldLine: 24,
-          newLine: 24,
-          text: 'export const PermissionCard = ({ state, onAction }) => {',
+          oldLine: 12,
+          newLine: 12,
+          text: 'export const ThreadHeader = ({ session, onExport }) => {',
         },
         {
           type: 'del',
-          oldLine: 25,
-          text: '  useEffect(() => {',
+          oldLine: 13,
+          text: '  // 待接入导出按钮',
         },
         {
           type: 'add',
-          newLine: 25,
-          text: '  const containerRef = useRef<HTMLDivElement>(null);',
+          newLine: 13,
+          text: '  const handleExport = () => {',
         },
         {
           type: 'add',
-          newLine: 26,
-          text: '  useFocusTrap(containerRef, state === "Awaiting");',
+          newLine: 14,
+          text: '    downloadMarkdown(exportSession(session));',
+        },
+        {
+          type: 'add',
+          newLine: 15,
+          text: '  };',
         },
         {
           type: 'ctx',
-          oldLine: 26,
-          newLine: 27,
-          text: '  const onKeyDown = (event: KeyboardEvent) => {',
+          oldLine: 14,
+          newLine: 16,
+          text: '  return (',
         },
         {
           type: 'add',
-          newLine: 28,
-          text: '    if (event.key === "Escape") return onAction("dismiss");',
+          newLine: 17,
+          text: '    <ExportMarkdownButton onClick={handleExport} />',
         },
         {
-          type: 'add',
-          newLine: 29,
-          text: '    if (event.key === "y") return onAction("approve-once");',
-        },
-        {
-          type: 'add',
-          newLine: 30,
-          text: '    if (event.key === "s") return onAction("approve-session");',
+          type: 'ctx',
+          oldLine: 15,
+          newLine: 18,
+          text: '  );',
         },
       ],
     },
     {
-      path: 'apps/desktop/src/renderer/components/permission-card.test.ts',
+      path: 'apps/desktop/src/renderer/components/export-markdown.test.ts',
       additions: 12,
       deletions: 0,
-      reason: '覆盖快捷键、关闭与焦点归还的回归用例。',
+      reason: '覆盖对话段落、代码块转义与空会话保护用例。',
       hunks: [
         {
           type: 'add',
-          newLine: 88,
-          text: "it('restores focus to the trigger after Esc', () => {",
+          newLine: 1,
+          text: "import { exportSession } from './ExportMarkdownButton';",
         },
         {
           type: 'add',
-          newLine: 89,
-          text: '  const trigger = document.createElement("button");',
+          newLine: 3,
+          text: "it('导出包含会话标题、正文段落与代码块', () => {",
         },
         {
           type: 'add',
-          newLine: 90,
-          text: '  trigger.focus();',
+          newLine: 4,
+          text: '  const markdown = exportSession(sampleSession);',
         },
         {
           type: 'add',
-          newLine: 91,
-          text: '  renderCard();',
+          newLine: 5,
+          text: "  expect(markdown).toContain('# 会话记录');",
         },
         {
           type: 'add',
-          newLine: 92,
-          text: '  fireEvent.keyDown(window, { key: "Escape" });',
+          newLine: 6,
+          text: "  expect(markdown).toContain('```ts');",
         },
         {
           type: 'add',
-          newLine: 93,
-          text: '  expect(document.activeElement).toBe(trigger);',
-        },
-        {
-          type: 'add',
-          newLine: 94,
+          newLine: 7,
           text: '});',
         },
       ],
@@ -422,11 +420,11 @@ export const PERM_CODE_EDIT_RUNBOOK: DemoRunbook = {
   ],
   preview: {
     kind: 'code',
-    title: '权限卡修复预览',
-    subtitle: 'PermissionCard.tsx · 焦点与快捷键',
-    codePath: 'apps/desktop/src/renderer/components/PermissionCard.tsx',
+    title: '一键导出 Markdown 预览',
+    subtitle: 'ExportMarkdownButton.tsx · 会话文档导出',
+    codePath: 'apps/desktop/src/renderer/components/ExportMarkdownButton.tsx',
     snippet:
-      'const containerRef = useRef<HTMLDivElement>(null);\nuseFocusTrap(containerRef, state === "Awaiting");\n\nconst onKeyDown = (event: KeyboardEvent) => {\n  if (event.key === "Escape") return onAction("dismiss");\n  if (event.key === "y") return onAction("approve-once");\n  if (event.key === "s") return onAction("approve-session");\n};',
+      'export const ExportMarkdownButton = ({ onClick }: Props) => (\n  <button type="button" onClick={onClick}>\n    一键导出 Markdown\n  </button>\n);\n\nexport const exportSession = (session: DemoSession) =>\n  formatMarkdownDocument(session);',
     stats: [
       { label: '新增', value: '+30' },
       { label: '删除', value: '-4' },
@@ -442,28 +440,32 @@ export const PERM_CODE_EDIT_RUNBOOK: DemoRunbook = {
     },
     {
       id: 'check-perm-contract',
-      label: '契约测试',
+      label: '导出测试',
       kind: 'auto',
-      detail: 'permission-card 相关用例全部通过。',
+      detail: 'export-markdown 相关用例全部通过。',
     },
     {
       id: 'check-perm-boundary',
-      label: '只读边界',
+      label: '写入边界',
       kind: 'auto',
-      detail: '未申请超出授权范围的文件写入。',
+      detail: '所有文件改动均在授权路径范围内。',
     },
     {
       id: 'check-perm-manual',
-      label: '视觉与焦点复核',
+      label: '导出效果复核',
       kind: 'manual',
-      detail: '人工确认快捷键与焦点归还符合预期。',
+      detail: '人工确认按钮交互与导出文档格式符合预期。',
     },
   ],
   logs: [
-    { time: '09:12', level: 'tool', text: '读取 PermissionCard.tsx 完成' },
-    { time: '09:12', level: 'tool', text: '检索到 2 处键盘监听耦合点' },
-    { time: '09:13', level: 'ok', text: '权限卡组件与回归测试已更新' },
-    { time: '09:14', level: 'ok', text: '契约测试通过，等待人工复核' },
+    { time: '09:12', level: 'tool', text: '读取 ThreadHeader.tsx 完成' },
+    {
+      time: '09:12',
+      level: 'tool',
+      text: '确认 Markdown 导出格式与文件名规则',
+    },
+    { time: '09:13', level: 'ok', text: '导出组件与单元测试已写入' },
+    { time: '09:14', level: 'ok', text: '组件测试通过，等待人工复核' },
   ],
   notices: [],
 };
@@ -528,12 +530,12 @@ export const METRICS_REPORT_RUNBOOK: DemoRunbook = {
       fileChips: ['tasks.json'],
     },
     {
-      text: '报表已生成：实验组在路径命中与越界拦截上更稳定，Token 消耗也更克制。所有数值均来自本地示例样本，报表页脚已注明「离线演示示例报表」。\n\n',
+      text: '报表已生成：实验组在路径命中与越界拦截上表现更稳定，Token 消耗也更克制。你可以在右侧预览区直接查看完整表格与柱状对比。\n\n',
       endStep: 3,
       fileChips: ['M5-A-对比指标.md'],
     },
     {
-      text: '报告结构复核完成，字段与口径一致。现在可以进入自动验收，随后由你确认人工项并执行交付。\n',
+      text: '报告结构复核完成，字段与口径一致。可以在右侧运行自动验收并确认交付。\n',
       endStep: 4,
       fileChips: ['M5-A-对比指标.md'],
     },
@@ -544,7 +546,7 @@ export const METRICS_REPORT_RUNBOOK: DemoRunbook = {
     target: 'docs/experiments/m5a/M5-A-对比指标.md',
     scope: 'docs/experiments/m5a/M5-A-对比指标.md (≤32 KiB)',
     expiry: '仅本轮运行或本会话',
-    reason: '写入实验报告需要你的确认；拒绝不会丢失已读取的实验数据。',
+    reason: '将 M5-A 对比指标汇总写入实验报告文件。',
   },
   diffs: [
     {
@@ -566,7 +568,7 @@ export const METRICS_REPORT_RUNBOOK: DemoRunbook = {
         {
           type: 'add',
           newLine: 3,
-          text: '> 离线演示示例报表，数据来自本地 12 任务组示例样本。',
+          text: '> M5-A 12 任务组对比汇总（pioneer-readonly-tools vs fixed-prefix-no-tools）。',
         },
         {
           type: 'add',
@@ -638,7 +640,7 @@ export const METRICS_REPORT_RUNBOOK: DemoRunbook = {
       },
     ],
     footnote:
-      '离线演示示例报表 · 数据来自本地 12 任务组示例样本，不代表真实模型结论。',
+      '口径：M5-A 12 任务组对照实验（pioneer-readonly-tools vs fixed-prefix-no-tools）。',
   },
   checks: [
     {
@@ -655,9 +657,9 @@ export const METRICS_REPORT_RUNBOOK: DemoRunbook = {
     },
     {
       id: 'check-metrics-sanitize',
-      label: '脱敏检查',
+      label: '字段与路径检查',
       kind: 'auto',
-      detail: '报告不含本机绝对路径与敏感字段。',
+      detail: '报告路径命名与指标字段格式一致。',
     },
     {
       id: 'check-metrics-manual',
@@ -678,9 +680,9 @@ export const METRICS_REPORT_RUNBOOK: DemoRunbook = {
 export const READONLY_AUDIT_RUNBOOK: DemoRunbook = {
   scenarioId: 'readonly-audit',
   workspaceId: 'ws-lantern',
-  title: '只读巡检：核查路径防逃逸与授权边界',
+  title: '整理本月会议纪要与待办清单',
   prompt:
-    '在只读归档工作区做一次安全巡检，核查路径防逃逸、符号链接与授权边界；不要写入任何文件。',
+    '帮我汇总归档目录里本月的全部会议纪要，提炼关键决议、待办事项和对应负责人；归档目录保持只读，不要改动原始记录。',
   model: 'Qwen3-Coder 32B',
   permMode: 'read',
   drawer: {
@@ -695,42 +697,42 @@ export const READONLY_AUDIT_RUNBOOK: DemoRunbook = {
   },
   steps: [
     {
-      title: '列出归档目录',
+      title: '浏览本月会议归档',
       tool: 'list_directory',
-      target: '~/archives/Lantern-Archive',
-      detail: '确认巡检范围仅限只读归档目录。',
+      target: '~/archives/Lantern-Archive/2026-12',
+      detail: '列出本月全部会议纪要文件，确认范围仅限只读归档区。',
       durationMs: 480,
     },
     {
-      title: '检索越界路径写法',
+      title: '提取决议与待办事项',
       tool: 'search_in_files',
-      target: 'path escape / traversal / symlink',
-      detail: '定位可能绕过工作区根目录的路径写法。',
+      target: '决议 / 待办 / 负责人 / 截止日期',
+      detail: '从四次例会纪要中聚合已定事项与跟进责任人。',
       durationMs: 760,
     },
     {
-      title: '读取路径策略实现',
+      title: '核对原件与只读保护',
       tool: 'read_file',
-      target: 'apps/desktop/src/shared/path-policy.ts',
-      detail: '核对规范化、根目录约束与符号链接处理。',
+      target: '2026-12/weekly-sync-notes.md',
+      detail: '校验纪要完整性，并确认归档目录写保护生效。',
       durationMs: 690,
     },
   ],
   segments: [
     {
-      text: '巡检开始：当前工作区 Lantern-Archive 标记为只读，我只会执行列目录、检索与读取。\n\n',
+      text: '已打开只读归档目录 Lantern-Archive，正在读取本月 4 份例会纪要。\n\n',
       endStep: 1,
-      fileChips: ['~/archives/Lantern-Archive'],
+      fileChips: ['~/archives/Lantern-Archive/2026-12'],
     },
     {
-      text: '检索到几处可疑写法：`../` 相对逃逸、绝对路径注入与符号链接指向工作区外。路径策略会先规范化再做根目录约束，越界请求直接拒绝。\n\n',
+      text: '检索完成，共提炼出 6 条关键决议与 9 项待办，已按产品、前端与测试三条线归类并标注负责人及截止日期。\n\n',
       endStep: 2,
-      fileChips: ['archive-index.jsonl', 'links.yaml'],
+      fileChips: ['weekly-sync-1201.md', 'weekly-sync-1208.md'],
     },
     {
-      text: '读取策略实现后确认：所有写入都会先经过只读工作区检查，直接拦截且不产生授权卡。巡检过程中尝试写入索引文件也被安全拒绝，没有执行任何写操作。\n',
+      text: '整理完毕后，向归档目录写入索引文件被只读策略拦截。\n',
       endStep: 3,
-      fileChips: ['path-policy.ts'],
+      fileChips: ['weekly-sync-notes.md'],
     },
   ],
   diffs: [],
@@ -738,44 +740,52 @@ export const READONLY_AUDIT_RUNBOOK: DemoRunbook = {
   checks: [
     {
       id: 'check-audit-path',
-      label: '路径规范化',
+      label: '目录范围校验',
       kind: 'auto',
-      detail: '相对路径与绝对路径均被规范化为工作区内部路径。',
+      detail: '读取范围严格限定在本月归档目录内。',
     },
     {
       id: 'check-audit-escape',
-      label: '逃逸拦截',
+      label: '纪要完整性',
       kind: 'auto',
-      detail: '`../` 与符号链接越界请求全部被拒绝。',
+      detail: '本月 4 份例会纪要已全部扫描，无遗漏条目。',
     },
     {
       id: 'check-audit-readonly',
-      label: '只读策略',
+      label: '只读写保护',
       kind: 'auto',
-      detail: '写入请求在工作区只读检查处被拦截，未弹出授权卡。',
+      detail: '写入索引请求已在只读策略层拦截。',
     },
     {
       id: 'check-audit-manual',
-      label: '边界复核',
+      label: '摘要人工复核',
       kind: 'manual',
-      detail: '人工确认巡检结论与日志一致。',
+      detail: '人工确认决议、待办与负责人信息准确。',
     },
   ],
   logs: [
-    { time: '11:20', level: 'info', text: '只读巡检开始：Lantern-Archive' },
-    { time: '11:21', level: 'tool', text: '检索到 3 类越界路径写法' },
+    {
+      time: '11:20',
+      level: 'info',
+      text: '开始整理只读归档：Lantern-Archive/2026-12',
+    },
+    {
+      time: '11:21',
+      level: 'tool',
+      text: '已从 4 份会议纪要中提取 6 条决议与 9 项待办',
+    },
     {
       time: '11:21',
       level: 'warn',
-      text: '写入请求被只读策略拦截，未弹出授权卡',
+      text: '回写归档索引已被只读策略拦截',
     },
-    { time: '11:22', level: 'ok', text: '只读巡检完成，等待人工复核' },
+    { time: '11:22', level: 'ok', text: '会议纪要摘要整理完成，等待人工复核' },
   ],
   notices: [
     {
       tone: 'warn',
-      title: '只读策略已拦截写入',
-      text: '巡检过程中尝试写入归档索引，被工作区只读策略安全拦截；未执行任何写操作，也没有弹出授权卡。',
+      title: '只读归档已拦截写入',
+      text: '归档目录为只读，写入汇总索引的请求已被拦截。',
     },
   ],
 };
@@ -827,7 +837,7 @@ export const GENERIC_RUNBOOK: DemoRunbook = {
       fileChips: ['相关文件'],
     },
     {
-      text: '方案已整理：我会保持现有公开接口不变，只在必要位置补充实现，并把改动范围控制在可复核的范围内。\n\n',
+      text: '方案已整理：沿用现有公开接口，只在必要位置补充实现。\n\n',
       endStep: 2,
       fileChips: ['工作区文件'],
     },
@@ -842,7 +852,7 @@ export const GENERIC_RUNBOOK: DemoRunbook = {
       path: 'workspace/notes/demo-change.md',
       additions: 8,
       deletions: 0,
-      reason: '记录本次离线演示的变更摘要。',
+      reason: '记录本次任务的改动摘要。',
       hunks: [
         {
           type: 'add',
@@ -918,24 +928,24 @@ export interface DemoScenarioDefinition {
 export const SCENARIO_DEFINITIONS: DemoScenarioDefinition[] = [
   {
     id: 'perm-code-edit',
-    title: '权限聚焦与流式修复',
-    subtitle: '就地授权、流式执行、Diff 与验收交付的完整闭环。',
+    title: '功能实现 · 一键导出 Markdown',
+    subtitle: '就地授权写入、查看代码 Diff、预览并完成交付。',
     workspaceId: 'ws-pioneer',
     sessionId: 'sess-perm-fix',
     runbook: PERM_CODE_EDIT_RUNBOOK,
   },
   {
     id: 'metrics-report',
-    title: '论文实验对比指标与交付',
-    subtitle: '读取实验数据，生成结构化对比报表并完成验收交付。',
+    title: '数据分析 · M5-A 实验指标报告',
+    subtitle: '读取实验数据，生成对比报表与图表并验收交付。',
     workspaceId: 'ws-orbital',
     sessionId: 'sess-metrics',
     runbook: METRICS_REPORT_RUNBOOK,
   },
   {
     id: 'readonly-audit',
-    title: '只读安全边界与受限终端',
-    subtitle: '只读巡检、越界拦截与受限终端白名单。',
+    title: '资料整理 · 会议纪要与待办',
+    subtitle: '在只读归档区汇总本月会议纪要，提炼决议与待办。',
     workspaceId: 'ws-lantern',
     sessionId: 'sess-readonly',
     runbook: READONLY_AUDIT_RUNBOOK,
@@ -1014,7 +1024,7 @@ const seedContextItems = (): DemoContextItem[] => [
     kind: 'log',
     sizeLabel: '3.2 KiB',
     group: 'suggested',
-    summary: '离线演示运行日志样例。',
+    summary: '近期任务运行日志。',
   },
 ];
 
@@ -1108,7 +1118,7 @@ const createPermSeedSession = (): DemoSession => {
       createRunBlock(
         runbook,
         createRunSteps(runbook, permission.atStep, permission.atStep),
-        '权限卡焦点修复',
+        '一键导出 Markdown',
       ),
       {
         id: 'perm-fix-card',
@@ -1145,7 +1155,7 @@ const createPermSeedSession = (): DemoSession => {
     deliveredVersion: 0,
     logs: createLogs(runbook).slice(0, 3),
     terminalHistory: [],
-    needsYouReason: '等待你批准写入 PermissionCard.tsx',
+    needsYouReason: '等待你批准写入 ExportMarkdownButton.tsx',
     lastActivityLabel: '等待授权',
   };
 };
@@ -1235,7 +1245,8 @@ const createReadonlySeedSession = (): DemoSession => {
       id: 'term-seed-status',
       command: 'git status',
       status: 'ok',
-      output: 'On branch readonly-audit\nnothing to commit, working tree clean',
+      output:
+        'On branch archive-readonly\nnothing to commit, working tree clean',
       timestamp: '2026-12-09T11:20:10.000Z',
     },
     {
@@ -1249,8 +1260,7 @@ const createReadonlySeedSession = (): DemoSession => {
       id: 'term-seed-blocked',
       command: 'rm -rf ~/archives/Lantern-Archive',
       status: 'blocked',
-      output:
-        '已拒绝：该命令会删除文件，且不在只读巡检白名单内。只读工作区不会执行任何破坏性操作。',
+      output: '已拒绝：该命令不在受限终端白名单内，禁止执行。',
       timestamp: '2026-12-09T11:20:52.000Z',
     },
   ];
@@ -1271,7 +1281,7 @@ const createReadonlySeedSession = (): DemoSession => {
     createRunBlock(
       runbook,
       createRunSteps(runbook, runbook.steps.length),
-      '只读安全巡检',
+      '整理本月会议纪要',
     ),
   ];
   if (notice) {
@@ -1324,7 +1334,7 @@ const createReadonlySeedSession = (): DemoSession => {
     deliveredVersion: 0,
     logs: createLogs(runbook),
     terminalHistory,
-    needsYouReason: '只读巡检已完成，等待人工复核',
+    needsYouReason: '会议纪要摘要已整理完成，等待复核',
     lastActivityLabel: '待复核',
   };
 };
@@ -1348,7 +1358,7 @@ const createSnoozedSeedSession = (): DemoSession => ({
     {
       id: 'snoozed-tokens-user',
       kind: 'user',
-      text: '把终端区与代码预览区的暗色对比度映射成一张离线变量表，稍后和主画布 token 一起核对。',
+      text: '把终端区与代码预览区的暗色对比度映射成一张变量表，稍后和主画布 token 一起核对。',
       createdAt: '2026-12-09T08:18:00.000Z',
     },
     {
@@ -1468,22 +1478,22 @@ const SETTLED_SEED_SPECS: readonly SettledSeedSpec[] = [
     readOnly: true,
     deliveredVersion: 0,
     prompt: '对只读归档目录补充多级相对路径与符号链接的边界核查记录。',
-    summary:
-      '只读核查通过：所有越界路径均在工作区策略层安全拒绝，未触发写操作。',
+    summary: '核查通过：越界路径均在工作区策略层拒绝。',
     chip: 'path-policy.ts',
   },
   {
     id: 'sess-settled-contrast',
     workspaceId: 'ws-prism',
-    title: '校准暖纸与朱砂高对比文字 Token',
+    title: '校准暖纸与丁香灰高对比文字 Token',
     updatedAtLabel: '6 小时',
     model: 'Claude Sonnet 5.5',
     environment: 'local',
     readOnly: false,
     deliveredVersion: 1,
-    prompt: '校验暖纸背景与次级灰文字的 WCAG AA 对比度，确保小字号清晰可读。',
+    prompt:
+      '校验暖纸背景与丁香灰印章文字的 WCAG AA 对比度，确保小字号清晰可读。',
     summary:
-      '已将辅助文字阶梯对齐至 >= 4.5:1 对比度并通过设计令牌校验，已交付 v1。',
+      '已将印章文字阶梯对齐至 >= 4.5:1 对比度并通过设计令牌校验，已交付 v1。',
     chip: 'tokens.css',
   },
   {
@@ -1503,15 +1513,15 @@ const SETTLED_SEED_SPECS: readonly SettledSeedSpec[] = [
   {
     id: 'sess-settled-notes',
     workspaceId: 'ws-orbital',
-    title: '整理答辩演示开场语与离线数据脱敏清单',
+    title: '整理项目周报与下周迭代排期',
     updatedAtLabel: '1 天',
     model: 'DeepSeek V4.1',
     environment: 'local',
     readOnly: false,
     deliveredVersion: 0,
-    prompt: '核查所有演示文案与示例数据，确认零本机路径、零真实个人敏感字段。',
-    summary: '全部示例路径已统一替换为 `~/` 虚拟工作区前缀，脱敏清单核验完成。',
-    chip: 'exhibition-notes.md',
+    prompt: '根据本周已合并的改动，梳理一份简明周报与下周优先级清单。',
+    summary: '已汇总本周 5 项主要交付并列出下周 3 项优先任务，整理为周报文档。',
+    chip: 'weekly-report.md',
   },
 ];
 
@@ -1555,7 +1565,7 @@ const createSettledSeedSessions = (): DemoSession[] =>
         title: spec.deliveredVersion > 0 ? '已完成交付归档' : '已复核并收尾',
         text:
           spec.deliveredVersion > 0
-            ? `v${String(spec.deliveredVersion)} 交付记录已归档，可随时重新打开继续讨论。`
+            ? `v${String(spec.deliveredVersion)} 交付记录已归档。`
             : '全部核查项通过并已收尾归档。',
         createdAt: '2026-12-08T16:04:00.000Z',
       },

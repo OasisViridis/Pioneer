@@ -598,7 +598,7 @@ export default function Sidebar({
           {pending > 0 && (
             <span
               aria-hidden
-              className="pointer-events-none absolute top-0.5 right-0.5 min-w-[14px] h-[14px] px-[3px] rounded-full bg-seal text-paper text-[9px] font-semibold grid place-items-center tabular-nums ring-2 ring-rail"
+              className="pointer-events-none absolute top-0.5 right-0.5 min-w-[14px] h-[14px] px-[3px] rounded-full bg-seal text-ink text-[9px] font-semibold grid place-items-center tabular-nums ring-2 ring-rail"
             >
               {pending}
             </span>
@@ -620,7 +620,7 @@ export default function Sidebar({
             setDemoOpen((o) => !o);
           }}
           aria-expanded={demoOpen}
-          aria-label="离线演示控制"
+          aria-label="展台工作区控制"
           className="pi-focus h-6 pl-1.5 pr-2 rounded-full border border-dashed border-control/50 text-[10.5px] text-ink-2 hover:text-ink hover:border-control inline-flex items-center gap-1.5"
         >
           <span className="size-1.5 rounded-full bg-mint-ink" />
@@ -633,15 +633,15 @@ export default function Sidebar({
           ref={demoRef}
           className="absolute bottom-12 right-2 z-50 w-[248px]"
         >
-          <Menu label="离线演示控制" className="p-3">
-            <div className="text-[12.5px] font-medium">离线演示模式</div>
+          <Menu label="展台工作区控制" className="p-3">
+            <div className="text-[12.5px] font-medium">展台工作区</div>
             <p className="text-[11.5px] leading-[17px] text-ink-2 mt-0.5">
-              全部数据、路径与执行结果均为脱敏离线样本，不访问网络或磁盘。
+              可在此调节输出节奏，或将全部工作区与线程恢复为初始状态。
             </p>
-            <div className="mt-3 text-[11px] text-ink-2 mb-1">流式播放速度</div>
+            <div className="mt-3 text-[11px] text-ink-2 mb-1">输出节奏</div>
             <div
               role="radiogroup"
-              aria-label="流式播放速度"
+              aria-label="输出节奏"
               className="grid grid-cols-3 gap-0.5 p-0.5 rounded-lg bg-ink/[.05]"
             >
               {SPEEDS.map((o) => (
@@ -663,7 +663,7 @@ export default function Sidebar({
               {confirmReset ? (
                 <div className="flex items-center gap-1.5">
                   <span className="text-[11.5px] text-berry flex-1">
-                    确定恢复全部样本？
+                    确认恢复初始状态？
                   </span>
                   <button
                     type="button"
@@ -695,7 +695,7 @@ export default function Sidebar({
                   className="pi-focus h-6 px-2 -ml-2 rounded-md text-[11.5px] text-ink-2 hover:text-berry hover:bg-rose/40 inline-flex items-center gap-1.5"
                 >
                   <Icon name="replay" size={11} />
-                  重置演示数据…
+                  重置工作区状态…
                 </button>
               )}
             </div>

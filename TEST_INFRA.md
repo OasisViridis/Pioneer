@@ -15,7 +15,7 @@
 
 ## Aggregate gate
 
-The primary gate is `pnpm check`. It runs, in order: design check; format check; strict lint; desktop typecheck; Contract Tests; frozen Prototype Tests; Real E2E (including its package build); and a final package smoke. The duplicate final build is intentional. M2 is **COMPLETE**; `pnpm check` continues as the primary quality gate for M3.
+The primary gate is `pnpm check`. It runs, in order: design check; format check; strict lint; desktop typecheck; Contract Tests; frozen Prototype Tests; Real E2E (including its package build); and a final package smoke. The duplicate final build is intentional. M3 is **COMPLETE**; `pnpm check` continues as the primary quality gate for M4.
 
 Visual Regression is deliberately outside `pnpm check` and runs as a second required job in `quality.yml`; the separate job keeps the pixel comparison on one Windows runner and uploads its diff artifacts. A green `pnpm check` alone does not claim the visual baseline passed.
 
@@ -26,7 +26,7 @@ Packaged Acceptance is deliberately outside `pnpm check` because it repackages t
 - The frozen M1 **Prototype Tests** result is **210/210 passed** and covers the historical 18-function simulator plus static/adversarial probes. It is not Electron proof.
 - The native directory picker is outside the deterministic E2E fixture seam; M2 manual acceptance evidence was completed in [`docs/testing/m2-native-picker-smoke.md`](docs/testing/m2-native-picker-smoke.md), and subsequent fixture seams must not pretend to substitute for manual verification.
 - No renderer mock can support a Real E2E claim: that claim requires the Electron main → preload → renderer flow against filesystem fixtures.
-- The v5 interaction prototype and Make screenshots belong to no test-evidence layer; visual regression only accepts real Electron baselines.
+- The V22 (and historical v5) interaction prototype and Make screenshots belong to no test-evidence layer; visual regression only accepts real Electron baselines.
 - Packaged Acceptance is a packaged-artifact proof, not a provider proof: it uses the deterministic controlled adapter, so it does not show a real model provider working inside the shipped build. See [`docs/testing/issue53-packaged-acceptance.md`](docs/testing/issue53-packaged-acceptance.md) and [`docs/testing/issue13-real-provider.md`](docs/testing/issue13-real-provider.md).
 - Playwright's `_electron.launch` cannot attach to the shipped build because the `EnableNodeCliInspectArguments` fuse is off; the packaged acceptance spec therefore drives the renderer over CDP. The run journal carries the terminal state; the main-process startup report carries the launch facts, while the renderer is only asked what a person would see: the run status, the run-log panel and the tool result text.
 - The report's `channels` field and the spec's expectation both come from `acceptanceChannels()`, which reads the shared contract maps. Agreeing lists therefore prove the packaged asar carries the current channel table rather than a stale one; they do not prove a handler was registered or exercised at runtime.

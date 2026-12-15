@@ -383,7 +383,7 @@ CI：`.github/workflows/quality.yml:22,45,60,63,69` 依次 `verify:repository` �
 | §当前状态表 · P3 行 | "16 张子 Issue（#17 至 #32）已发布" | 仓库内只有未提交计划文档的自述（`git diff -- docs/plans/2026-10-10-…md`）；GitHub 实时状态**未查询（无网络）** | 未证实（保留但别当已核事实） |
 | §文档入口 · Hazel 行 | `docs/design/hazel-v3/tokens.json` | `Test-Path` = `True` | 准确 |
 
-**门禁复核**：在本工作树跑 `node --test tests/repository/normalization.test.mjs` → **6/6 pass，exit 0**（2026-10-26 20:12），与另一会话的记录一致。该门禁只校验固定文档清单（`tests/repository/normalization.test.mjs:8-27` 的 9 份 `currentDocs` + 7 份 `testTruthDocs`），`docs/research/` 下文件不在其内，因此本文不会影响该门禁结论；同时说明重写版 README 已满足「`210` 行必须带 Prototype 限定且不得出现 E2E」与「必须以 `[含 apps/desktop 的标签](apps/desktop/)` 链接桌面工程」两条机械校验。
+**门禁复核**：在本工作树跑 `node --test tests/repository/normalization.test.mjs` → **6/6 pass，exit 0**（2026-10-26 20:12），与另一会话的记录一致。该门禁只校验固定文档清单（`tests/repository/normalization.test.mjs:8-27` 的 9 份 `currentDocs` + 7 份 `testTruthDocs`），`docs/research/` 下文件不在其内，因此本文不会影响该门禁结论；同时说明重写版 README 已满足「`210` 行必须带 Prototype 限定且不得出现 E2E」与「必须以 `[含 apps/desktop 的标签](../../apps/desktop/)` 链接桌面工程」两条机械校验。
 
 > 另外：重写版把旧 README 的"Prototype Tests 冒充 Electron 证据"风险规避得很好——它明确写"冻结的 M1 模拟器 210 项用例，属 Prototype Tests 证据，不是 Electron 证据"（`TEST_INFRA.md:19` 同口径）。这一点**不要**在后续修改中退回去。
 

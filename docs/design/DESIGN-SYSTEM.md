@@ -1,15 +1,18 @@
-# Pioneer · Design System v4.0（Pioneer v5 基线）
+# Pioneer · Design System v4.0（v5 历史基线）
 
-> **状态：当前视觉与组件规范（2026-11-29 起）**
-> 来源：[Pioneer v5 设计基线](pioneer-v5/README.md)（Figma Make 源 ZIP SHA-256 `57408ba4bf51fafff3f7d2eb8bd764035d2502bdb1cf2e32b2f08839e3d63d9e`）
-> 功能行为：[PIONEER-V5-PRODUCT-SPEC.md](PIONEER-V5-PRODUCT-SPEC.md)
+> **状态：v5 时期视觉与组件规范（2026-11-29 – 2026-12-06），已被 V22 取代**
+> 当前设计规范：[Pioneer V22 视觉与组件规范](pioneer-v22/DESIGN-SYSTEM.md) · [V22 基线总览](pioneer-v22/README.md) · [V22 SCREEN-MAP](pioneer-v22/SCREEN-MAP.md) · [V22 design-tokens.json](pioneer-v22/design-tokens.json)
+> 来源：[Pioneer v5 历史基线](pioneer-v5/README.md)（Figma Make 源 ZIP SHA-256 `57408ba4bf51fafff3f7d2eb8bd764035d2502bdb1cf2e32b2f08839e3d63d9e`）
+> 功能行为（v5 时期）：[PIONEER-V5-PRODUCT-SPEC.md](PIONEER-V5-PRODUCT-SPEC.md)
 > 旧 v3.2 原文：[历史快照](DESIGN-SYSTEM-v3.2.md)
+>
+> **本文只作历史视觉参考，禁止再作为当前设计入口或交付依据。** 新界面、新组件与新截图一律以 V22 为准。
 
 ## 1. 权威与边界
 
-1. **本文件是前端视觉与组件规范。** v5 基线的截图、组件与 token 参考值决定目标外观；功能行为以 [PIONEER-V5-PRODUCT-SPEC.md](PIONEER-V5-PRODUCT-SPEC.md) 为准。
+1. **本文件是 v5 时期的前端视觉与组件规范，已被 V22 取代。** 当前目标外观以 [V22 基线](pioneer-v22/README.md) 与 [V22 design-tokens.json](pioneer-v22/design-tokens.json) 为准；本文只作历史参考。
 2. **设计参考不等于生产 token。** 生产唯一输入仍是 [`design/tokens/pioneer.tokens.json`](../../design/tokens/pioneer.tokens.json)，运行时 [`tokens.css`](../../apps/desktop/src/renderer/styles/tokens.css) 由 `pnpm tokens:build` 生成。v5 的基础色板、离线字体栈与圆角尺度已按 D-07 / #100 迁入生产链路（见 §12）；12 主题资产策略与 6 个 SVG 哈希仍是未完成项。
-3. **与 v3.2/F9 冲突时以 v5 为准**，但 Hazel 的身份（暖纸面、银灰、藏蓝、薄荷、果冻标记）与装饰克制原则保留。v3.2 的布局、组件尺寸与“应用开发暂停”时态只作历史。
+3. **本文记录 v5 时期的视觉决定**；V22 延续 Hazel 的身份（暖纸面、银灰、藏蓝、薄荷、果冻标记）与装饰克制原则，并加入侧栏、检查器与终端层。v3.2 的布局、组件尺寸与“应用开发暂停”时态只作历史。
 4. **不伪造真实能力。** 设计稿中的模拟执行器、模拟 Git、模拟终端、模拟验收/交付、模拟桌面与托盘不得写成已实现；实现必须使用真实数据或明确空态/禁用态。
 
 ## 2. 设计原则
@@ -209,10 +212,10 @@ v5 的 `@theme` 色板（设计参考值）：
 
 | 层级 | 交付 | 边界 |
 | --- | --- | --- |
-| 设计基线 | v5 ZIP、manifest、屏幕地图、功能规格、组件/ token 参考 | 不是运行证据 |
-| 生产 token | `design/tokens/pioneer.tokens.json` + 生成 `tokens.css` | 已迁移 v5 基础色板、字体栈与圆角尺度；资产策略仍为 11 + dormant，6 个 SVG 哈希待登记 |
-| 组件映射 | `design/sync/component-mappings.json`（F9 三组件 + PermissionCard） | 不代表 v5 组件已映射 |
-| 视觉回归 | 真实 Electron 1440/900/640 基线 | 不代表 v5 全屏状态已覆盖 |
+| 设计基线 | v5 历史 ZIP、manifest、屏幕地图、功能规格、组件/ token 参考 | 不是运行证据 |
+| 生产 token | `design/tokens/pioneer.tokens.json` + 生成 `tokens.css` | 已迁移 v5 时期基础色板、字体栈与圆角尺度；资产策略仍为 11 + dormant，6 个 SVG 哈希待登记 |
+| 组件映射 | `design/sync/component-mappings.json`（F9 三组件 + PermissionCard） | 不代表 v5 或 V22 组件已映射 |
+| 视觉回归 | 真实 Electron 1440/900/640 基线 | 不代表 V22 全屏状态已覆盖 |
 | 真实门禁 | `pnpm check` / `pnpm test:visual` / `pnpm acceptance:packaged` | 各层证据不可混用 |
 
 ## 14. 历史与维护
@@ -220,4 +223,4 @@ v5 的 `@theme` 色板（设计参考值）：
 - v3.2 原文：[DESIGN-SYSTEM-v3.2.md](DESIGN-SYSTEM-v3.2.md)。
 - F9 设计回填：[figma-make-f9-writeback-2026-10-02.md](figma-make-f9-writeback-2026-10-02.md)（历史参考，不再是当前入口）。
 - Hazel v3 资产/来源：[hazel-v3/README.md](hazel-v3/README.md)。
-- 维护：更新 v5 基线时先改 [pioneer-v5/README.md](pioneer-v5/README.md) 与 manifest，再改本文件；单个实现 PR 只更新实现矩阵，不宣称设计已全量落地。
+- 维护：本文件只保留 v5 时期历史；当前设计基线更新见 [pioneer-v22/README.md](pioneer-v22/README.md)。单个实现 PR 不宣称设计已全量落地。

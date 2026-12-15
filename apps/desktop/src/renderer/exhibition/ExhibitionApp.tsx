@@ -91,7 +91,7 @@ export function ExhibitionApp() {
           .then((r) => {
             if (!r.ok)
               pushLocal(
-                `最多同时打开 ${String(r.windowCount)} 个独立演示窗口，请先关闭其他窗口`,
+                `最多同时打开 ${String(r.windowCount)} 个独立窗口，请先关闭其他窗口`,
               );
           })
           .catch(() => {

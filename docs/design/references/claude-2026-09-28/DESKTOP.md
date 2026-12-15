@@ -20,9 +20,9 @@
 
 ## 视觉参考与采集物
 
-- [Claude Code Desktop 文章全页](./.firecrawl/code-desktop-full.png)、[文中官方视频静帧](./.firecrawl/code-desktop-video-still.webp)；静帧可见并排会话及中间的 Preview / Diff / Terminal / Tasks / Plan，但属于**宣传视频封面，不是可量取的当前客户端截屏**。
-- [统一 Claude 文章全页](./.firecrawl/unified-claude-full.png)。另两张视频封面分别是 [Docs/Slides/Designs 图标](./.firecrawl/unified-chat-video-still.jpg)和[旧 Chat/Cowork 切换演示](./.firecrawl/unified-artifacts-video-still.webp)，**不能作为现行导航规格**。
-- 两篇文章分别用 Firecrawl `branding,images` 与全页 screenshot 抓取；结构化图片列表见 `.firecrawl/code-desktop-branding-images.json`、`.firecrawl/unified-claude-branding-images.json`。这些 `branding` 数值描述文章网页，不描述客户端。
+- [Claude Code Desktop 重新设计文章](https://claude.com/blog/claude-code-desktop-redesign) 的全页与官方视频静帧显示并排会话及中间的 Preview / Diff / Terminal / Tasks / Plan，但属于**宣传视频封面，不是可量取的当前客户端截屏**；本地 Firecrawl 采集文件已在 2026-12-06 清理。
+- [统一 Claude 文章](https://claude.com/blog/cowork-is-now-claude) 的全页与两张视频封面展示 Docs/Slides/Designs 图标和旧 Chat/Cowork 切换演示，**不能作为现行导航规格**；本地采集文件已清理。
+- 两篇文章曾用 Firecrawl `branding,images` 与全页 screenshot 抓取；结构化列表已随本地 `.firecrawl/` 清理，不作为当前依据。这些 `branding` 数值描述文章网页，不描述客户端。
 
 ## 可移植模式 / 明确不移植
 

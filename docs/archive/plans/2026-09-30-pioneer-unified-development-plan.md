@@ -2,11 +2,11 @@
 
 > **2026-10-01 冻结后更新：本文转为历史编排记录。** 当前唯一队列见[冻结原型开发计划](2026-10-01-pioneer-frozen-prototype-development-plan.md)。应用开发仍暂停；下文“已恢复／自动开发／无需复工许可”是先前授权记录，不能继续执行。旧三布局与固定槽位／断点不再作为新前端的验收条件，原有安全与测试合同保留。
 
-> 2026-09-30整合。**历史编排记录**；阶段状态仍只由[ROADMAP](../../themasterplan/ROADMAP.md)决定。本次仅整合计划和证据，不执行应用实现、Figma修改、发布或完整工程测试。
+> 2026-09-30整合。**历史编排记录**；阶段状态仍只由[ROADMAP](../../../themasterplan/ROADMAP.md)决定。本次仅整合计划和证据，不执行应用实现、Figma修改、发布或完整工程测试。
 
-> 2026-10-01同步：按当前活动目标恢复本地开发。以[Hazel × Claude设计规范](../design/DESIGN-SYSTEM.md)（v3.2）和[产品合同](../design/workbench-product-spec.md)为当前基准；新增 **WC1 · macOS式窗口操作**只补充窗口层，不重置原规范。9/30历史快照保留在证据记录中，不再按旧v2队列重复施工。
+> 2026-10-01同步：按当前活动目标恢复本地开发。以[Hazel × Claude设计规范](../../design/DESIGN-SYSTEM.md)（v3.2）和[产品合同](../../design/workbench-product-spec.md)为当前基准；新增 **WC1 · macOS式窗口操作**只补充窗口层，不重置原规范。9/30历史快照保留在证据记录中，不再按旧v2队列重复施工。
 
-> 同日新增 **PET · dsh-manqu-pet（满区）适配**要求，见[范围与验收](../specs/2026-10-01-manqu-pet-adaptation.md)。当前仅添加计划并只读核对插件；PET1先做宿主/资源/交互，PET2另接真实事件，不覆盖现有设计或假装插件已接入。
+> 同日新增 **PET · dsh-manqu-pet（满区）适配**要求，见[范围与验收](../../specs/2026-10-01-manqu-pet-adaptation.md)。当前仅添加计划并只读核对插件；PET1先做宿主/资源/交互，PET2另接真实事件，不覆盖现有设计或假装插件已接入。
 
 ## 1. 目标与执行节奏
 
@@ -20,7 +20,7 @@
 
 ## 2. 当前基线：已有 / 未实现 / 待验收
 
-证据详见[工程账本](../testing/pioneer-evidence-ledger.md)、[当前v3.2设计交付](../design/hazel-v3/README.md)、[测试层级](../../TEST_INFRA.md)。[v2交付](../design/development-reset.md)为历史资料。
+证据详见[工程账本](../../testing/pioneer-evidence-ledger.md)、[当前v3.2设计交付](../../design/hazel-v3/README.md)、[测试层级](../../../TEST_INFRA.md)。[v2交付](../../design/development-reset.md)为历史资料。
 
 | 范围          | 当前事实                                                                                                                                                 | 本计划处理                                                                                            |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -35,7 +35,7 @@
 | M3-A          | 3个已跟踪源码/测试文件存在，纯意图转换，无执行权                                                                                                         | 复验现有实现，不重写已存在的模型；独立关闭该切片                                                      |
 | M3-B / M4     | 无主进程任务授权链、真实运行器/Pi接入证据                                                                                                                | 分别先定合同、核实实际Pi接口，后接通真实运行                                                          |
 | 历史测试      | 9/30后续`engineering-final`为exit0：124 Contract / 210 Prototype / 18 Electron + package；10/1核对其13项指纹相同                                         | 不用早期中断日志抹掉后续PASS；13项指纹不是全树身份，本轮重新留证                                      |
-| 当前工程候选  | 10/1基线111文件`6433382b…c95d`；F1a候选114文件`e42ce03b…a621`，[新门禁](../testing/resumption-v31-full-gate-2026-10-01.json) exit0：124/210/19 + package | F1c后候选123输入`ee45eea2…cd6f`，完整新门禁124/210/20 + package；WC1再留新身份，均不是Windows人工验收 |
+| 当前工程候选  | 10/1基线111文件`6433382b…c95d`；F1a候选114文件`e42ce03b…a621`，[新门禁](../../testing/resumption-v31-full-gate-2026-10-01.json) exit0：124/210/19 + package | F1c后候选123输入`ee45eea2…cd6f`，完整新门禁124/210/20 + package；WC1再留新身份，均不是Windows人工验收 |
 
 ## 3. 统一依赖与并行方式
 
@@ -68,7 +68,7 @@ E0 当前候选/范围/证据冻结
 
 ### E0 · 固定工程候选和证据范围（10/1基线已捕获，集成前后复核）
 
-**输入：**当前脏树、`fix/m2-final-gate`（9/30与HEAD同为`cc82d8a`）、[picker人工记录](../testing/m2-native-picker-smoke.md)、历史日志。
+**输入：**当前脏树、`fix/m2-final-gate`（9/30与HEAD同为`cc82d8a`）、[picker人工记录](../../testing/m2-native-picker-smoke.md)、历史日志。
 
 **输出：**M2基础 / Workbench / M3-A / 设计文档的路径和职责清单；明确M2被审候选及其基线/内容摘要；picker敏感路径的逐项差异和“沿用/复验”决定。已入基线的M3文件不必删除，审阅范围仍只证明M2。
 
@@ -88,7 +88,7 @@ E0 当前候选/范围/证据冻结
 
 ### D1 · P12当前v3主流程原型（与后端并行）
 
-**输入：**当前v3 main `824:1279`、[产品合同](../design/workbench-product-spec.md)和[当前交付状态](../design/hazel-v3/figma-state.json)。[v2交接矩阵](../design/design-reset-handoff.md)只作异常态历史参考。
+**输入：**当前v3 main `824:1279`、[产品合同](../../design/workbench-product-spec.md)和[当前交付状态](../../design/hazel-v3/figma-state.json)。[v2交接矩阵](../../design/design-reset-handoff.md)只作异常态历史参考。
 
 **输出：**可点击的当前v3流程及有日期/节点/版本的实点记录；旧`docs/design/workbench-p12-flow-audit.md`的v2五起点/57反应保留，不覆盖或倒填为v3通过。建议五组流程为当前验收口径，不倒填旧私人计划：
 
@@ -102,7 +102,7 @@ E0 当前候选/范围/证据冻结
 
 ### B1 · 最近活跃：复用已有领域、迁移、查询
 
-**输入：**[活动规格](../specs/2026-09-30-session-activity.md)、现有schema v3/活动查询、`App.tsx`的MRU继续行为、userData存储；[后续成功工程门禁](../design/hazel-v3/qa/engineering-final.json)及其完整日志含B1重启查询通过。
+**输入：**[活动规格](../../specs/2026-09-30-session-activity.md)、现有schema v3/活动查询、`App.tsx`的MRU继续行为、userData存储；[后续成功工程门禁](../../design/hazel-v3/qa/engineering-final.json)及其完整日志含B1重启查询通过。
 
 **处理：**已有规格、活动时间/排序、工作区聚合、无损迁移及可信IPC不从零重建。先核对当前源码与记录的差异；仅修真实缺陷，并在F1b接入用户可见排序/继续路径。保持关闭≠删除，项目mtime不冒充活动时间。
 
@@ -136,11 +136,11 @@ E0 当前候选/范围/证据冻结
 
 **F1a范围与测试接缝：**复用`HazelCompanion`及现有真实Electron界面测试，读取当前Figma四个空态槽位；只增加3张精确来源的本地PNG与布局语境选择，不增加关于页/配饰或任务状态。验证离线加载、每屏最多1张、88/64px与24px文字安全距、窄会话隐藏、首条消息后移除、布局切换不赋予权限；fixture/profile隔离，测试不使用个人userData或模型调用。窗口控件本片不实施。
 
-**F1a当前交付：**10/1已完成上述源接入，补充真实保存失败时不渲染插画；[运行时记录](../design/hazel-v3/qa/runtime-integration-2026-10-01.json)包含9修改/3新增、114输入身份、新鲜完整门禁exit0（124 Contract / 210 Prototype / 19 Electron + package）、实际截图和只读聚焦独立审阅。只关闭此增量的自动化/审阅门，不宣称W、Windows人工项或M2完成。
+**F1a当前交付：**10/1已完成上述源接入，补充真实保存失败时不渲染插画；[运行时记录](../../design/hazel-v3/qa/runtime-integration-2026-10-01.json)包含9修改/3新增、114输入身份、新鲜完整门禁exit0（124 Contract / 210 Prototype / 19 Electron + package）、实际截图和只读聚焦独立审阅。只关闭此增量的自动化/审阅门，不宣称W、Windows人工项或M2完成。
 
 **F1c · v3.2资产重审（用户新增要求）：**复用6件闲置配饰，补2件原生可编辑SVG；同一88/64px欢迎槽最多1张，配饰48px，24px安全距不变。按会话身份与布局稳定选主题，不轮播、不随任务或活动事件变图；徽章及近重复品牌源保留设计专用。工作区引导窄屏也缩为64px。Figma保留4活动页+10历史页、86变量/11样式/7主屏，新增24槽位变体并替换W02/R02实例，不重建原画面。
 
-**F1c当前自动门：**[资产审阅](../design/hazel-v3/qa/decoration-review-2026-10-01.json)、[123输入候选](../testing/decoration-v32-candidate-2026-10-01.json)和[新鲜完整门禁](../testing/decoration-v32-full-gate-2026-10-01.json)记录124 Contract /210 Prototype /20真实Electron +最终package，exit0、输入哈希不变；真实11会话主题、引导、重启/草稿稳定、窄屏、消息/错误撤图分别验证。聚焦只读独立审阅PASS（含引导紧凑预算修复后复核），范围只看本轮审阅记录；旧F1a/扩展日志不倒填，W与Windows人工项仍未关闭。
+**F1c当前自动门：**[资产审阅](../../design/hazel-v3/qa/decoration-review-2026-10-01.json)、[123输入候选](../../testing/decoration-v32-candidate-2026-10-01.json)和[新鲜完整门禁](../../testing/decoration-v32-full-gate-2026-10-01.json)记录124 Contract /210 Prototype /20真实Electron +最终package，exit0、输入哈希不变；真实11会话主题、引导、重启/草稿稳定、窄屏、消息/错误撤图分别验证。聚焦只读独立审阅PASS（含引导紧凑预算修复后复核），范围只看本轮审阅记录；旧F1a/扩展日志不倒填，W与Windows人工项仍未关闭。
 
 **完成门：**当前实现正常/空/错/慢写/关闭恢复、各布局与会话隔离的真实Electron测试；640/900/1280/1440及短高下Windows可用性（最低原生窗口约束须明确），键盘/IME/焦点/读屏、200%/强制颜色/降低动效独立记录；新鲜完整门禁和独立最终Diff审阅。P11运行时与Workbench完成只据这些证据，不据Figma。
 
@@ -148,7 +148,7 @@ E0 当前候选/范围/证据冻结
 
 ### WC1 · Windows宿主上的macOS式窗口操作（接线/自动门通过；Windows人工待验）
 
-**聚焦规格：**[WC1窗口合同](../specs/2026-10-01-window-chrome.md)。审批恢复后原生API探针实际跑通三种候选样式，选`hidden/no-overlay/thickFrame`作接线候选；复用既有保存门完成close/quit/reopen、托盘与失败降级、窄IPC和三点。[136输入运行时记录](../testing/wc1-runtime-2026-10-01.md)的新鲜完整`pnpm check` exit0（180 Contract /210 Prototype /29 Electron +最终package），输入身份不变，聚焦独立审阅通过。Figma仅补11个窗口变体与8项专用变量，原86变量/业务组件未改。先前[预接线174 Contract与审批阻断](../testing/wc1-prewiring-2026-10-01.md)保留历史，不倒填；[Windows人工门](../testing/wc1-windows-manual-2026-10-01.md)均待验，WC1不关闭。
+**聚焦规格：**[WC1窗口合同](../../specs/2026-10-01-window-chrome.md)。审批恢复后原生API探针实际跑通三种候选样式，选`hidden/no-overlay/thickFrame`作接线候选；复用既有保存门完成close/quit/reopen、托盘与失败降级、窄IPC和三点。[136输入运行时记录](../../testing/wc1-runtime-2026-10-01.md)的新鲜完整`pnpm check` exit0（180 Contract /210 Prototype /29 Electron +最终package），输入身份不变，聚焦独立审阅通过。Figma仅补11个窗口变体与8项专用变量，原86变量/业务组件未改。先前[预接线174 Contract与审批阻断](../../testing/wc1-prewiring-2026-10-01.md)保留历史，不倒填；[Windows人工门](../../testing/wc1-windows-manual-2026-10-01.md)均待验，WC1不关闭。
 
 **范围：**应用仍是Windows Electron应用，但窗口左上角采用红、黄、绿三点及macOS式操作逻辑。Apple HIG仅补充窗口外壳、状态反馈、拖拽/缩放、全屏与可访问性；**不覆盖Hazel × Claude原有配色、字体、密度、组件、装饰、导航或业务交互合同**。三点颜色使用专用窗口控制token，不重定义应用的危险/成功色；不借此引入全局SF Pro、Liquid Glass或整套macOS皮肤。
 
@@ -171,7 +171,7 @@ E0 当前候选/范围/证据冻结
 
 ### PET · dsh-manqu-pet（满区）适配（用户新增要求，PLANNED）
 
-**范围入口：**[PET适配要求](../specs/2026-10-01-manqu-pet-adaptation.md)，[只读源审计](../testing/manqu-pet-plan-audit-2026-10-01.json)。本机插件当前是DSH Web bundle，不能当作现成Pioneer/Codex原生悬浮接口；复用原图集与播放器，不重建满区，也不引入整套DSH宿主。
+**范围入口：**[PET适配要求](../../specs/2026-10-01-manqu-pet-adaptation.md)，[只读源审计](../../testing/manqu-pet-plan-audit-2026-10-01.json)。本机插件当前是DSH Web bundle，不能当作现成Pioneer/Codex原生悬浮接口；复用原图集与播放器，不重建满区，也不引入整套DSH宿主。
 
 **PET1：**宿主形态/预算去重探针后，接本地图集、显式启用/隐藏/恢复、拖拽/点击/键盘与位置持久化；原生部分复用WC1主窗/辅助窗/退出重开协调。配置隔离、固定资源白名单、窄IPC、卸载清理与重复挂载均须验证；不改原DSH/Codex配置，不复制未清权素材进公开包，不手改`client.js`生成物。
 
@@ -212,4 +212,4 @@ M5/M6目标月份沿用ROADMAP，不把时间或可用额度当作通过证明�
 
 - [9/28融合收口计划](2026-09-28-pioneer-integrated-closeout.md)：保留当时步骤与设计终审出处；后续编排由本文接手，不运行两套重复队列。
 - [M2原计划](2026-09-04-m2-desktop-foundation.md)、[M3-A原计划](2026-09-09-m3-intent-review.md)：聚焦合同/历史步骤参考，实际已有文件先复核再施工；旧checkbox不是当前完成状态。
-- [v2静态交付账本](../design/design-reset-state-2026-09-28.json)保持已完成，不因为新增工程计划重开或改写历史证据。
+- [v2静态交付账本](../../design/design-reset-state-2026-09-28.json)保持已完成，不因为新增工程计划重开或改写历史证据。

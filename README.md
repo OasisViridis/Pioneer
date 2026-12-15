@@ -2,15 +2,15 @@
 
 > **基于TypeScript的模块化智能体交互系统设计与实现**（毕业设计课题）
 
-Pioneer 是一个桌面端模块化智能体工作台，工程源码位于 [apps/desktop](apps/desktop/)。它用工作区首页（Library）管理本地项目，用全局会话标签（Session Tabs）承载多任务对话，并将上下文、改动对比、运行日志、能力与授权等内容按需展开为工作台面板。
+Pioneer 是一个桌面端模块化智能体工作台，工程源码位于 [apps/desktop](apps/desktop/)。它用工作区首页管理本地项目，用左侧栏与线程承载多任务对话，并将上下文、改动对比、运行日志、能力与授权等内容按需展开为右侧检查器。
 
 ## 导航入口
 
 - **当前开发计划与排期**：[PLAN.md](PLAN.md)
 - **核心术语与建筑边界**：[GLOSSARY.md](GLOSSARY.md) · [docs/adr/](docs/adr/)
-- **12/9 展览交付清单**：[docs/exhibition/README.md](docs/exhibition/README.md)
+- **2026-12 展览归档与收尾**：[docs/exhibition/README.md](docs/exhibition/README.md)
 - **里程碑状态表**：[themasterplan/ROADMAP.md](themasterplan/ROADMAP.md)
-- **设计基线（v5）**：[docs/design/pioneer-v5/README.md](docs/design/pioneer-v5/README.md) · [DESIGN-SYSTEM.md](docs/design/DESIGN-SYSTEM.md)
+- **设计基线（V22）**：[docs/design/pioneer-v22/README.md](docs/design/pioneer-v22/README.md) · [视觉规范](docs/design/pioneer-v22/DESIGN-SYSTEM.md) · [交互规格](docs/design/pioneer-v22/PRODUCT-SPEC.md) · [屏幕地图](docs/design/pioneer-v22/SCREEN-MAP.md) · [迁移矩阵](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md)
 - **测试分层与证据边界**：[TEST_INFRA.md](TEST_INFRA.md)
 - **Agent 协作与 Issue 规范**：[AGENTS.md](AGENTS.md) · [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)
 
@@ -55,7 +55,7 @@ pnpm exhibition:start
 apps/desktop/src/
 ├── main/        Electron 主进程（窗口、存储、扫描、Harness 宿主、展览隔离入口）
 ├── preload/     contextBridge 暴露的窄接口 window.pioneer
-├── renderer/    React 界面（海报墙、会话标签、对话与工作台面板）
+├── renderer/    React 界面（工程构建：Library / 会话标签 / Dock；展览构建：V22 左侧栏 / 首页 / 线程 / 检查器）
 └── shared/      跨进程共享的 Zod schema、IPC 通道与状态契约
 tests/           contract / e2e / prototype / repository / design-sync / experiments
 docs/            adr / exhibition / design / agents / testing / archive

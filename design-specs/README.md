@@ -1,6 +1,6 @@
 # design-specs · 已归档的旧规范
 
-> **历史（2026-11-29）：** 本目录三个 HTML 是 **Wonderwall-Pi / Apple 蓝时期**的规范样例，已归档，不作为实现依据。当前规范以 [docs/design/DESIGN-SYSTEM.md](../docs/design/DESIGN-SYSTEM.md) 与 [Pioneer v5 基线](../docs/design/pioneer-v5/README.md) 为准；现行功能行为见 [PIONEER-V5-PRODUCT-SPEC.md](../docs/design/PIONEER-V5-PRODUCT-SPEC.md)。
+> **历史（2026-11-29）：** 本目录三个 HTML 是 **Wonderwall-Pi / Apple 蓝时期**的规范样例，已归档，不作为实现依据。当前规范以 [Pioneer V22 基线](../docs/design/pioneer-v22/README.md) 与 [V22 SCREEN-MAP](../docs/design/pioneer-v22/SCREEN-MAP.md) 为准；v5 规范只作历史参考。
 
 | 文件 | 原内容 | 现值 |
 | --- | --- | --- |

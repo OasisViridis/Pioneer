@@ -6,9 +6,9 @@
 
 **Goal:** Close the design P11/P12 and engineering M2 evidence gaps without conflating Figma, historical logs, local-only Workbench functionality, or future Agent execution.
 
-**2026-09-30 design closeout:** The user's later goal expands the design lane to a global Claude × Hazel v2 specification and development-draft reset. Follow [DESIGN-SYSTEM](../design/DESIGN-SYSTEM.md) and the [reset ledger](../design/development-reset.md): the static v2 reset is complete, with 13 main windows, 8 responsive samples, and 81 state compositions. P11 static checks pass; runtime accessibility and the legacy private checklist remain unverified. Current v2 main has zero prototype starts/reaction-bearing nodes, so P12 must first build its v2 flows. The narrow original Task 2 is not a substitute for the expanded deliverable. M2 and publication gates remain unchanged; local backend resumption is separately authorized as above.
+**2026-09-30 design closeout:** The user's later goal expands the design lane to a global Claude × Hazel v2 specification and development-draft reset. Follow [DESIGN-SYSTEM](../../design/DESIGN-SYSTEM.md) and the [reset ledger](../../design/development-reset.md): the static v2 reset is complete, with 13 main windows, 8 responsive samples, and 81 state compositions. P11 static checks pass; runtime accessibility and the legacy private checklist remain unverified. Current v2 main has zero prototype starts/reaction-bearing nodes, so P12 must first build its v2 flows. The narrow original Task 2 is not a substitute for the expanded deliverable. M2 and publication gates remain unchanged; local backend resumption is separately authorized as above.
 
-**Architecture:** The [authoritative ROADMAP](../../themasterplan/ROADMAP.md) keeps M-stage status. This plan has independent design and engineering lanes that meet at explicit evidence gates. Historical [M2](2026-09-04-m2-desktop-foundation.md) and [M3-A](2026-09-09-m3-intent-review.md) implementation plans remain slice-specific; distant M3-B/M4 features need their own specs and plans rather than fabricated file-level instructions now.
+**Architecture:** The [authoritative ROADMAP](../../../themasterplan/ROADMAP.md) keeps M-stage status. This plan has independent design and engineering lanes that meet at explicit evidence gates. Historical [M2](2026-09-04-m2-desktop-foundation.md) and [M3-A](2026-09-09-m3-intent-review.md) implementation plans remain slice-specific; distant M3-B/M4 features need their own specs and plans rather than fabricated file-level instructions now.
 
 **Tech Stack:** Figma Design/Prototype; Electron + React + TypeScript; Zod/Vitest; Playwright Electron; pnpm on Windows. Current checkout is Git-only even though older governance text assumes jj.
 
@@ -38,7 +38,7 @@
 
 ### Task 2: Finish P11 · 可读性与状态表达 — Figma lane, no code
 
-**Files/objects:** Current v2 [main `717:1578`](https://www.figma.com/design/EQis9ep9ZQsEenrUVXwlFU/Pioneer?node-id=717-1578), states `743:1574` and responsive `757:1574`; follow [reset handoff](../design/design-reset-handoff.md) and [current static QA](../design/design-reset-final-qa-2026-09-30.json). The former workbench `299:725` and P10 `686:2824` are archived references, not active edit targets.
+**Files/objects:** Current v2 [main `717:1578`](https://www.figma.com/design/EQis9ep9ZQsEenrUVXwlFU/Pioneer?node-id=717-1578), states `743:1574` and responsive `757:1574`; follow [reset handoff](../../design/design-reset-handoff.md) and [current static QA](../../design/design-reset-final-qa-2026-09-30.json). The former workbench `299:725` and P10 `686:2824` are archived references, not active edit targets.
 
 **Delivered static acceptance (2026-09-30), not a fresh TODO list:**
 

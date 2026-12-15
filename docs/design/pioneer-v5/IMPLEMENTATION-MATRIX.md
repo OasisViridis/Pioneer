@@ -1,8 +1,9 @@
-# Pioneer v5 · 实现矩阵
+# Pioneer v5 · 实现矩阵（历史审计）
 
-> **状态：当前实现审计（2026-11-29，Asia/Shanghai）**
-> 设计基线：[Pioneer v5 设计基线](README.md) · [功能设计规格](../PIONEER-V5-PRODUCT-SPEC.md) · [DESIGN-SYSTEM](../DESIGN-SYSTEM.md) · [屏幕地图](SCREEN-MAP.md)
-> 审计对象：`origin/main` `9849378`（2026-11-29）；本地工作副本 HEAD `b8fc61d` 落后 15 个提交，代码行号以本地可读文件为准，合并后需复核受影响行。实现证据以当前代码与既有真实测试记录为准。
+> **状态：v5 历史实现审计（2026-11-29 基线；2026-12-06 核对合并状态）。已被 V22 取代。**
+> 当前迁移矩阵：[Pioneer V22 工程迁移矩阵](../pioneer-v22/IMPLEMENTATION-MATRIX.md) · [Pioneer V22](../pioneer-v22/README.md) · [V22 SCREEN-MAP](../pioneer-v22/SCREEN-MAP.md)。本矩阵只作历史证据，不再代表当前设计目标。
+> 设计基线（v5）：[Pioneer v5 历史基线](README.md) · [功能设计规格](../PIONEER-V5-PRODUCT-SPEC.md) · [DESIGN-SYSTEM](../DESIGN-SYSTEM.md) · [屏幕地图](SCREEN-MAP.md)
+> 审计对象：2026-11-29 的 `origin/main` `9849378` 与本地工作副本 `b8fc61d`；该快照已随后续合并进入 `main`（2026-12-06 HEAD `4f6c1a8`）。下列代码行号来自 11-29 审计，合并后未逐行重审；行号漂移时以当前代码与测试为准。展览构建新增的 T3 Code 演示外壳属于独立演示构建，不在本矩阵的工程构建（Engineering Build）行内。实现证据以当前代码与既有真实测试记录为准。
 > 本文件只回答“设计项现在到哪一步、下一步归哪张票”，不替代 `pnpm check`、Real E2E、Visual Regression 或 Packaged Acceptance 的任何证据。
 
 ## 1. 四态定义与证据规则
@@ -291,4 +292,4 @@
 - 每个 `已实现` 行至少保留一个代码路径；每个“已通过”必须另附绑定版本的测试/运行记录，不能只写 Issue 编号。
 - 设计基线更新时，先改 [README](README.md) 与 [manifest](manifest.json)，再改本矩阵；不要把 F9/Hazel v3.2 的旧状态抄回。
 - 新增实施票后，在 §6.1 与对应矩阵行填入真实 Issue 编号；未创建 Issue 前不要写“下一步已安排”。
-- 文档对齐的跟踪票是 [#96](https://github.com/OasisViridis/Pioneer/issues/96)（2026-11-29 已关闭）；设计基线入口是 #33，主地图是 #9。
+- 文档对齐的跟踪票是 [#96](https://github.com/OasisViridis/Pioneer/issues/96)（2026-11-29 已关闭）；设计基线入口是 #33。工作流与排期以 [ADR-0002](../../adr/0002-flat-plan-and-issue-governance.md)、[PLAN.md](../../../PLAN.md) 与 GitHub Issues 为准；旧 #9 总地图已废除。

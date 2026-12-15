@@ -1,0 +1,121 @@
+{
+  "baselineId": "pioneer-v22-2026-12-15",
+  "status": "adopted-visual-baseline",
+  "declaredOn": "2026-12-06",
+  "adoptedOn": "2026-12-15",
+  "supersedes": "pioneer-v5-2026-11-29",
+  "designSource": "2026-12-08 Finalized Exhibition Demo (Figma Make V22 + T3-Code Desktop Workbench)",
+  "changelog": [
+    {
+      "date": "2026-12-06",
+      "summary": "确立 Pioneer V22 取代 v5 为当前设计基线。"
+    },
+    {
+      "date": "2026-12-08",
+      "summary": "展览定稿视觉更新：品牌与书封印章色由旧朱砂 #B8492F 更新为丁香灰紫 #B4A6BF（高光 #CAC0D3，前景改为深墨 #2C3547 确保 AA 对比度），收紧展台文案与三套主线任务。"
+    },
+    {
+      "date": "2026-12-15",
+      "summary": "展览结束后正式采纳 2026-12-08 定稿展览 Demo 为全新视觉基线；重采 11 张 1440x900 真实 Electron 截图替换旧 12-05 展板截图，并补齐 DESIGN-SYSTEM.md、PRODUCT-SPEC.md、IMPLEMENTATION-MATRIX.md 与 design-tokens.css。"
+    }
+  ],
+  "primaryBaseline": {
+    "renderer": "apps/desktop/src/renderer/exhibition",
+    "stylesheet": "apps/desktop/src/renderer/exhibition/styles/exhibition-make.css",
+    "sealToken": {
+      "color": "#B4A6BF",
+      "highlight": "#CAC0D3",
+      "foreground": "#2C3547",
+      "replacedColor": "#B8492F"
+    },
+    "note": "采纳 2026-12-08 定稿展览 Demo 作为 Pioneer 全新视觉与交互基线"
+  },
+  "baselineScreenshots": [
+    {
+      "id": "V22-H01",
+      "path": "docs/design/pioneer-v22/screenshots/01-home.png",
+      "viewport": "1440x900",
+      "sha256": "4d25e7ac6fcf24d3da7a8f2e0e929328249486c7dc4518467b891c04e97ad142"
+    },
+    {
+      "id": "V22-T01/P01",
+      "path": "docs/design/pioneer-v22/screenshots/02-thread-permission.png",
+      "viewport": "1440x900",
+      "sha256": "8befa4144a767c99a23807d8dc3dbf85f2158a7805103365a7ac158bb723c2e4"
+    },
+    {
+      "id": "V22-I01",
+      "path": "docs/design/pioneer-v22/screenshots/03-inspector-diff.png",
+      "viewport": "1440x900",
+      "sha256": "d28d665dfc94b3701e5fabd22f1924b0e7c880b21263f89fc7dc7bdff232a378"
+    },
+    {
+      "id": "V22-I02",
+      "path": "docs/design/pioneer-v22/screenshots/04-inspector-preview.png",
+      "viewport": "1440x900",
+      "sha256": "4998a31030d2331682723cdbc99a5988e51b97b7f4260ec07bb9674c1ebd7ae6"
+    },
+    {
+      "id": "V22-I03",
+      "path": "docs/design/pioneer-v22/screenshots/05-inspector-deliver.png",
+      "viewport": "1440x900",
+      "sha256": "f1bf0458cf731dcba5e4f55b747951a2091d761891959fda884945c8acb83389"
+    },
+    {
+      "id": "V22-I04",
+      "path": "docs/design/pioneer-v22/screenshots/06-inspector-context.png",
+      "viewport": "1440x900",
+      "sha256": "553777d43c29ca7623efbc7a8ab1ddf94bac1f49ba127d6e4eb13309576683a9"
+    },
+    {
+      "id": "V22-I06",
+      "path": "docs/design/pioneer-v22/screenshots/07-inspector-caps.png",
+      "viewport": "1440x900",
+      "sha256": "44b84f3b10d839020d5a5c0963f03dce4340a5c58ee7532a37f45e7b0629e95d"
+    },
+    {
+      "id": "V22-T02",
+      "path": "docs/design/pioneer-v22/screenshots/08-terminal-drawer.png",
+      "viewport": "1440x900",
+      "sha256": "d4155622cd2fa5ffa06c81b0804b40b6dce97feeff888e304fe91dfcf1e27b3a"
+    },
+    {
+      "id": "V22-O01",
+      "path": "docs/design/pioneer-v22/screenshots/09-command-palette.png",
+      "viewport": "1440x900",
+      "sha256": "3f61aa8e8ae30b26bbace64946f71a163667df55c2a8ec35821ed6cb10b75bd9"
+    },
+    {
+      "id": "V22-O02",
+      "path": "docs/design/pioneer-v22/screenshots/10-inbox-popover.png",
+      "viewport": "1440x900",
+      "sha256": "c56eb4a5edfc1d9f094be08427657ee09673f472b758d100e76c87e2b29e8819"
+    },
+    {
+      "id": "V22-S01",
+      "path": "docs/design/pioneer-v22/screenshots/11-settings-modal.png",
+      "viewport": "1440x900",
+      "sha256": "87dc626904e5334b87a00465f7dab642fee2eae10c703092e5f77217e2da218c"
+    }
+  ],
+  "componentConceptReference": {
+    "path": "docs/design/pioneer-v22/reference/v22-review-orchestration.png",
+    "sha256": "a4b7e8bf84bb1dabdca8a5de71754191ee910422cd45bc1b633a3a9377115d8d",
+    "note": "仅作「评审编排 / 子代理调度」局部单组件概念参考，未并入 V22 主外壳"
+  },
+  "implementation": {
+    "exhibition": "apps/desktop/src/renderer/exhibition",
+    "integrationCommit": "189582d57cff02581f157b98e7aa2a514f86ab56",
+    "engineeringBuild": "pending-m4-migration",
+    "note": "展览构建已完成 2026-12-08 定稿并采纳为全新视觉基线；工程构建将在 M4（#129 / #130 / #131）按 IMPLEMENTATION-MATRIX.md 逐步迁入"
+  },
+  "references": {
+    "readme": "docs/design/pioneer-v22/README.md",
+    "designSystem": "docs/design/pioneer-v22/DESIGN-SYSTEM.md",
+    "productSpec": "docs/design/pioneer-v22/PRODUCT-SPEC.md",
+    "screenMap": "docs/design/pioneer-v22/SCREEN-MAP.md",
+    "implementationMatrix": "docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md",
+    "tokensJson": "docs/design/pioneer-v22/design-tokens.json",
+    "tokensCss": "docs/design/pioneer-v22/design-tokens.css"
+  }
+}

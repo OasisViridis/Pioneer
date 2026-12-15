@@ -1,3 +1,5 @@
+> **历史快照（2026-12-06 标注）：** 本文是已退役的 M3-A Intent Review 切片设计；意图核对已由 #41 移除，不再代表当前主线。现行设计基线见 [Pioneer V22](../design/pioneer-v22/README.md)。归档副本见 [docs/archive/specs/](../archive/specs/2026-09-09-m3-intent-review-design.md)。
+
 # M3-A intent review domain — design
 
 Date: 2026-09-09
