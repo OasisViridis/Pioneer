@@ -175,7 +175,7 @@ test('S1 decoration follows the current single-workspace pool, geometry and empt
     await page
       .getByRole('textbox', { name: '给 Agent 的消息' })
       .fill('装饰保持静态，本机草稿不丢失');
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
     const source = await image.getAttribute('src');
     await page.screenshot({ path: info.outputPath('s1-decoration-1440.png') });
     await app.close();

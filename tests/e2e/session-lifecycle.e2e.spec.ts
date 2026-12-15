@@ -92,17 +92,15 @@ test('reload with an in-flight save preserves the window and draft, then safely 
     });
     await page.getByRole('button', { name: 'Open project alpha-app' }).click();
     await page.getByRole('button', { name: '新建会话', exact: true }).click();
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
     await page
       .getByRole('textbox', { name: '给 Agent 的消息' })
       .fill('刷新不能变成关闭窗口');
-    await expect(page.locator('.save-status')).toHaveText('正在保存到本机…');
+    await expect(page.locator('.save-status')).toHaveText('保存中…');
     await app.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0]?.webContents.reload();
     });
-    await expect(page.locator('.save-status')).toHaveText(
-      '已保存到本机，请再次刷新。',
-    );
+    await expect(page.locator('.save-status')).toHaveText('已保存，请重新刷新');
     await expect(
       page.getByRole('textbox', { name: '给 Agent 的消息' }),
     ).toHaveValue('刷新不能变成关闭窗口');
@@ -114,7 +112,7 @@ test('reload with an in-flight save preserves the window and draft, then safely 
     await expect(
       page.getByRole('textbox', { name: '给 Agent 的消息' }),
     ).toHaveValue('刷新不能变成关闭窗口');
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
   } finally {
     await app.close();
     expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
@@ -151,7 +149,7 @@ test('canceling a slow close prevents its late save completion from closing the 
     await page
       .getByRole('textbox', { name: '给 Agent 的消息' })
       .fill('取消后仍然可以修改');
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机', {
+    await expect(page.locator('.save-status')).toHaveText('已保存', {
       timeout: 6000,
     });
     await expect(
@@ -201,9 +199,7 @@ test('closing without retry preserves the obstructing target after a save failur
     });
     const process = app.process();
     const closed = page.waitForEvent('close');
-    await page
-      .getByRole('button', { name: '不再重试并关闭', exact: true })
-      .click();
+    await page.getByRole('button', { name: '直接关闭', exact: true }).click();
     await closed;
     await expect.poll(() => process.exitCode).toBe(0);
     expect((await stat(target)).isDirectory()).toBe(true);
@@ -217,7 +213,7 @@ test('closing without retry preserves the obstructing target after a save failur
       });
       if (!page.isClosed())
         await page
-          .getByRole('button', { name: '不再重试并关闭', exact: true })
+          .getByRole('button', { name: '直接关闭', exact: true })
           .click({ timeout: 4000 });
     }
     await app.close();
@@ -245,17 +241,17 @@ test('closing without retry after timeout still waits for an accepted atomic wri
     const page = await app.firstWindow();
     await page.getByRole('button', { name: 'Open project alpha-app' }).click();
     await page.getByRole('button', { name: '新建会话', exact: true }).click();
-    await expect(page.locator('.save-status')).toHaveText('正在保存到本机…');
+    await expect(page.locator('.save-status')).toHaveText('保存中…');
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0]?.close(),
     );
     const closeButton = page.getByRole('button', {
-      name: '不再重试并关闭',
+      name: '直接关闭',
       exact: true,
     });
     await expect(closeButton).toBeVisible({ timeout: 10000 });
     await expect(
-      page.getByText('尚未确认保存，窗口尚未关闭。已开始的保存仍会完成。', {
+      page.getByText('当前更改尚未保存，重试后即可关闭。', {
         exact: true,
       }),
     ).toBeVisible();

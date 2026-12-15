@@ -193,7 +193,7 @@ test('artifact panel shows the recorded file, current version and no fake verifi
       '已写入并核对',
     );
     await expect(
-      outputs.getByText('当前文件与本次运行已核对的写入一致。', {
+      outputs.getByText('当前文件与运行写入一致。', {
         exact: true,
       }),
     ).toBeVisible();
@@ -220,10 +220,7 @@ test('artifact panel shows the recorded file, current version and no fake verifi
     await expect(outputs.getByText('独立验收', { exact: true })).toBeVisible();
     await expect(outputs.getByText('未运行', { exact: true })).toBeVisible();
     await expect(
-      outputs.getByText(
-        '本次运行只记录了写入后的读回核对；没有执行测试、自动验收或人工验收，预览不构成“通过”。',
-        { exact: true },
-      ),
+      outputs.getByText('仅校验文件内容，未跑测试或验收。', { exact: true }),
     ).toBeVisible();
 
     // A later external edit flips the same record to stale.
@@ -231,13 +228,12 @@ test('artifact panel shows the recorded file, current version and no fake verifi
       copy.target,
       `${copy.after}\n## Changed outside Pioneer\n\nNot part of the run.\n`,
     );
-    await outputs.getByRole('tab', { name: '界面预览' }).click();
+    await outputs.getByRole('tab', { name: '文件预览' }).click();
     await outputs.getByRole('button', { name: '重新核对' }).click();
     await expect(
-      outputs.getByText(
-        '当前文件在本次运行后已变化；下面的 Diff 和核对只描述当时的内容，不能证明当前文件。',
-        { exact: true },
-      ),
+      outputs.getByText('文件已在外被修改，以下记录为运行当时快照。', {
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(outputs.locator('.run-outputs__preview')).toContainText(
       'Changed outside Pioneer',
@@ -251,10 +247,9 @@ test('artifact panel shows the recorded file, current version and no fake verifi
     ).toBeVisible();
     await diff.getByRole('button', { name: '重新核对' }).click();
     await expect(
-      diff.getByText(
-        '当前文件在本次运行后已变化；下面的 Diff 和核对只描述当时的内容，不能证明当前文件。',
-        { exact: true },
-      ),
+      diff.getByText('文件已在外被修改，以下记录为运行当时快照。', {
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(diff.getByLabel('文本改动')).toContainText(
       '+ A result-reviewed application fixture.',
@@ -310,10 +305,9 @@ test('a restart keeps the recorded result bound and detects a changed file', asy
     await expect.poll(() => readFile(copy.target, 'utf8')).toBe(expected);
     await openPanel(page, '产物');
     await expect(
-      dockPanel(page, '产物').getByText(
-        '当前文件与本次运行已核对的写入一致。',
-        { exact: true },
-      ),
+      dockPanel(page, '产物').getByText('当前文件与运行写入一致。', {
+        exact: true,
+      }),
     ).toBeVisible();
     await page.getByRole('button', { name: '保存布局', exact: true }).click();
     await expect
@@ -341,7 +335,7 @@ test('a restart keeps the recorded result bound and detects a changed file', asy
       '会话 · restart-result',
     );
     await expect(
-      outputs.getByText('当前文件与本次运行已核对的写入一致。', {
+      outputs.getByText('当前文件与运行写入一致。', {
         exact: true,
       }),
     ).toBeVisible();
@@ -352,10 +346,9 @@ test('a restart keeps the recorded result bound and detects a changed file', asy
     await writeFile(copy.target, `${expected}\n## Changed after restart\n`);
     await outputs.getByRole('button', { name: '重新核对' }).click();
     await expect(
-      outputs.getByText(
-        '当前文件在本次运行后已变化；下面的 Diff 和核对只描述当时的内容，不能证明当前文件。',
-        { exact: true },
-      ),
+      outputs.getByText('文件已在外被修改，以下记录为运行当时快照。', {
+        exact: true,
+      }),
     ).toBeVisible();
   } finally {
     await app.close();
@@ -405,9 +398,7 @@ test('an empty result is shown as empty, not a fake preview', async ({}, info) =
     await expect(outputs.locator('.run-outputs__badge')).toHaveText(
       '已写入并核对',
     );
-    await expect(
-      outputs.getByText('当前文件为空。', { exact: true }),
-    ).toBeVisible();
+    await expect(outputs.getByText('文件为空', { exact: true })).toBeVisible();
     await expect(outputs.locator('.run-outputs__preview')).toHaveCount(0);
 
     await outputs.getByRole('tab', { name: '文件清单' }).click();
@@ -455,7 +446,7 @@ test('a failed run shows a real failure, not an empty success', async ({}, info)
     const outputs = dockPanel(page, '产物');
     await expect(
       outputs.getByRole('heading', {
-        name: '本次运行失败，没有可审阅的文件结果',
+        name: '运行失败',
       }),
     ).toBeVisible();
     await expect(outputs.locator('.run-outputs__preview')).toHaveCount(0);
@@ -464,21 +455,19 @@ test('a failed run shows a real failure, not an empty success', async ({}, info)
     await outputs.getByRole('tab', { name: '文件清单' }).click();
     await expect(
       outputs.getByRole('heading', {
-        name: '本次运行失败，没有可审阅的文件结果',
+        name: '运行失败',
       }),
     ).toBeVisible();
     await outputs.getByRole('tab', { name: '验收记录' }).click();
     await expect(
       outputs.getByRole('heading', {
-        name: '本次运行失败，没有可验收的文件结果',
+        name: '运行失败',
       }),
     ).toBeVisible();
 
     await openPanel(page, '改动');
     const diff = dockPanel(page, '改动');
-    await expect(
-      diff.getByText('暂无改动可查看。', { exact: true }),
-    ).toBeVisible();
+    await expect(diff.getByText('暂无改动', { exact: true })).toBeVisible();
     await expect(diff.getByText('已写入并核对')).toHaveCount(0);
   } finally {
     await app.close();

@@ -210,9 +210,9 @@ describe('run panel projections (#17)', () => {
   });
 
   it('keeps fixed user-facing copy for states, reasons and tools', () => {
-    expect(materialStateText('approved')).toBe('已批准 · 未读取');
+    expect(materialStateText('approved')).toBe('待读取');
     expect(materialStateText('scanned')).toBe('已扫描');
-    expect(materialReasonText('CONTENT_NOT_ALLOWED')).toContain('不一致');
+    expect(materialReasonText('CONTENT_NOT_ALLOWED')).toContain('已变更');
     expect(materialReasonText(null)).toBeNull();
     expect(callStateText('rejected')).toBe('已拒绝');
     expect(callStateText('failed')).toBe('失败');
@@ -277,14 +277,14 @@ describe('run panel projections (#17)', () => {
         at: '2026-10-27T10:00:02.000Z',
       },
     ]);
-    expect(callCodeText('MATERIAL_NOT_ALLOWED')).toContain('批准清单');
+    expect(callCodeText('MATERIAL_NOT_ALLOWED')).toContain('授权范围');
     expect(callCodeText('UNKNOWN_CODE')).toBe('UNKNOWN_CODE');
     expect(formatUtcTime('2026-10-27T10:00:02.000Z')).toBe('10:00:02');
     expect(materialReasonText('CONTENT_NOT_ALLOWED', 'read')).toBe(
-      '读取后内容发生变化，后续调用已拒绝',
+      '读取后文件内容已变更，后续调用已拒绝',
     );
     expect(materialReasonText('CONTENT_NOT_ALLOWED', 'changed')).toContain(
-      '不一致',
+      '已变更',
     );
   });
 });

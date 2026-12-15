@@ -22,7 +22,7 @@
         "exportName": "ProjectPoster",
         "path": "apps/desktop/src/renderer/components/ProjectPoster.tsx",
         "commit": null,
-        "blob": "78b5550a75cbb79d1a36b0c3a4ad635d48ef1425",
+        "blob": "e96960dd984ea3439d89adf6cdd47b73a30fffef",
         "inAcceptedMain": false,
         "mainBlob": "5d906b384f7f1297182986844cd8882d148dccc9",
         "props": {
@@ -148,7 +148,7 @@
         "exportName": "DockSurface",
         "path": "apps/desktop/src/renderer/components/DockSurface.tsx",
         "commit": null,
-        "blob": "2115c72a6eea31add700cf8492048fb281f93772",
+        "blob": "7e26428f56c99f6564be62ddadc2388cc4e26fc9",
         "inAcceptedMain": true,
         "mainBlob": "74dcbed5af0ca5f7935cd09360386d5b83129802",
         "props": {
@@ -235,7 +235,7 @@
         "exportName": "SessionTabStrip",
         "path": "apps/desktop/src/renderer/components/SessionTabStrip.tsx",
         "commit": null,
-        "blob": "81bbed63ca37979de54eb032a060ee65c0af1b07",
+        "blob": "51b7d38db8361c5e158f287995e8dede4e579e17",
         "inAcceptedMain": false,
         "mainBlob": "01ce7abe75914f3b6b5a7696b7c1de7428e1780d",
         "props": {
@@ -351,7 +351,7 @@
         "exportName": "PermissionCard",
         "path": "apps/desktop/src/renderer/components/PermissionCard.tsx",
         "commit": null,
-        "blob": "aac39b4a76b656272ac9ea42571e990d7f722cff",
+        "blob": "6bc2fb5d954762cbd198c6c78acc5dd8b84988ba",
         "inAcceptedMain": false,
         "mainBlob": "0000000000000000000000000000000000000000",
         "props": {
@@ -384,7 +384,7 @@
           "name": "State=Awaiting",
           "status": "preserved-difference",
           "reason": "The runtime card keeps the reviewed title, message, four fields and action labels. The design-only 'not connected / no authorization effect' note is rendered only by the preview via note; the component reports an action and never grants.",
-          "exercise": "Open Settings, verify the Awaiting card shows 是否批准本次读取 and both disabled actions; confirm the design note is visible and no permission is recorded.",
+          "exercise": "Open Settings, verify the Awaiting card shows 允许读取该内容？ and both disabled actions; confirm the design note is visible and no permission is recorded.",
           "evidence": [
             {
               "path": "tests/e2e/design-mappings.e2e.spec.ts",
@@ -397,7 +397,7 @@
           "name": "State=Denied",
           "status": "preserved-difference",
           "reason": "The runtime card keeps the Denied title, message and actions. The preview disables the controls until #19 wires a real approval flow; no denial is recorded by the component.",
-          "exercise": "Verify the Denied card shows 你已拒绝本次读取, 重新核对范围 and 返回讨论, both disabled, with no state mutation.",
+          "exercise": "Verify the Denied card shows 已拒绝本次读取, 重新核对 and 返回对话, both disabled, with no state mutation.",
           "evidence": [
             {
               "path": "tests/e2e/design-mappings.e2e.spec.ts",
@@ -410,7 +410,7 @@
           "name": "State=Expired",
           "status": "preserved-difference",
           "reason": "The runtime card keeps the Expired title, message and actions. It does not reuse or infer an old authorization; the preview is read-only.",
-          "exercise": "Verify the Expired card shows 本次批准已失效 with the two reviewed actions disabled.",
+          "exercise": "Verify the Expired card shows 授权已失效 with the two reviewed actions disabled.",
           "evidence": [
             {
               "path": "tests/e2e/design-mappings.e2e.spec.ts",
@@ -423,7 +423,7 @@
           "name": "State=Approved",
           "status": "preserved-difference",
           "reason": "The runtime card keeps the Approved title, message and actions. Approving is not execution; the component never records a grant.",
-          "exercise": "Verify the Approved card shows 本次读取已批准 and both actions disabled; confirm no execution or permission event is produced.",
+          "exercise": "Verify the Approved card shows 已批准读取 and both actions disabled; confirm no execution or permission event is produced.",
           "evidence": [
             {
               "path": "tests/e2e/design-mappings.e2e.spec.ts",
@@ -485,13 +485,13 @@
     "tests/e2e/design-decoration.e2e.spec.ts"
   ],
   "evidenceFiles": {
-    "apps/desktop/design/component-examples.tsx": "bb364dae7c005c484b3dd1690d2983a76e3c9699",
-    "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "a135b9d8746e06cc7c669c6a00818491c282fdf1",
-    "apps/desktop/src/renderer/components/Conversation.tsx": "12af62f6a547c27890ae8b437c6b32a88d7905db",
+    "apps/desktop/design/component-examples.tsx": "a3d52a29d21b8b2e920bcafbc508cf0785728b50",
+    "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "63829e3ceb573e704bbbd8cbb9aef6b7823dac5a",
+    "apps/desktop/src/renderer/components/Conversation.tsx": "bc233528444d2833b3546a061da51077682baf57",
     "apps/desktop/src/renderer/styles/app.css": "cfce7cf1c923f3e0b4febc85b49a3d1e96b15658",
-    "apps/desktop/src/renderer/styles/session-workbench.css": "183448e7d2bc390f3e71c13f4b901c1b31a48145",
-    "tests/e2e/design-mappings.e2e.spec.ts": "b4a24f51c7bab9f2e798b9c2d3c97c269e647cc3",
+    "apps/desktop/src/renderer/styles/session-workbench.css": "a3356370d5c25ae5c509281a89be32efbbcfa3bf",
+    "tests/e2e/design-mappings.e2e.spec.ts": "f160399e8f104815fcd1fd2ed7b9a03d7d05a08b",
     "tests/e2e/p2-run.e2e.spec.ts": "9b2a3a984c9e96c4b5ad8304fe9fd3983cc3ee73",
-    "tests/e2e/design-decoration.e2e.spec.ts": "658bd8d6014cf1de0e37c794b2b8a6f97e631ecd"
+    "tests/e2e/design-decoration.e2e.spec.ts": "0e94c321cdea56d26478aceb2e637b950a69db46"
   }
 }

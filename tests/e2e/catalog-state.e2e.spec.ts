@@ -77,11 +77,11 @@ test('Settings keeps stale state for unavailable roots and surfaces the failure'
   try {
     const page = await application.firstWindow();
     await page.getByRole('tab', { name: 'Settings' }).click();
-    await page.getByRole('button', { name: 'Change workspace' }).click();
+    await page.getByRole('button', { name: '更换文件夹…' }).click();
     const settings = page.locator('.settings-view');
     await expect(settings).toHaveAttribute('aria-busy', 'false');
     await expect(settings).toContainText('Workspace root is unavailable.');
-    await expect(settings).toContainText('Showing the last available scan.');
+    await expect(settings).toContainText('当前显示上次扫描结果。');
     await expect(settings).toContainText(fixtureRoot);
   } finally {
     await closeAndVerify(application, beforeHash);
@@ -99,11 +99,11 @@ test('Settings exposes persistence errors and succeeds on a later retry', async 
     const page = await application.firstWindow();
     await page.getByRole('tab', { name: 'Settings' }).click();
     const settings = page.locator('.settings-view');
-    await page.getByRole('button', { name: 'Change workspace' }).click();
+    await page.getByRole('button', { name: '更换文件夹…' }).click();
     await expect(settings).toContainText('E2E settings persistence rejection.');
     await expect(settings).toContainText(fixtureRoot);
 
-    await page.getByRole('button', { name: 'Change workspace' }).click();
+    await page.getByRole('button', { name: '更换文件夹…' }).click();
     await expect(settings).toHaveAttribute('aria-busy', 'false');
     await expect(settings).toContainText(alternateRoot);
     await page.getByRole('tab', { name: 'Library' }).click();
@@ -125,7 +125,7 @@ test('Settings cancellation leaves the current root unchanged after deferred pic
     const page = await application.firstWindow();
     await page.getByRole('tab', { name: 'Settings' }).click();
     const settings = page.locator('.settings-view');
-    await page.getByRole('button', { name: 'Change workspace' }).click();
+    await page.getByRole('button', { name: '更换文件夹…' }).click();
     await expect(settings).toHaveAttribute('aria-busy', 'true');
     await expect(settings).toHaveAttribute('aria-busy', 'false');
     await expect(settings).toContainText(fixtureRoot);
@@ -164,7 +164,7 @@ test('Library exposes deferred refresh progress, coalesces repeats, recovers fro
     await expect(library).toHaveAttribute('aria-busy', 'false');
     await expect(library).not.toContainText('E2E rescan failure.');
 
-    await page.getByRole('button', { name: '更换扫描文件夹…' }).click();
+    await page.getByRole('button', { name: '更换文件夹…' }).click();
     await expect(library).toContainText(alternateRoot);
     await expect(
       page.getByRole('button', { name: 'Open project alternate-project' }),

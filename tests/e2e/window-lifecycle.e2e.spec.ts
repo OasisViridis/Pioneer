@@ -12,7 +12,7 @@ test('native window resize, minimize and restore preserve a draft saved through 
       exact: true,
     });
     await draft.fill('原生窗口变化不丢失草稿');
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0]?.minimize(),
     );

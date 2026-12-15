@@ -21,7 +21,7 @@ export function WindowChrome({
           setError(null);
         },
         () => {
-          setError('暂时无法读取窗口状态，请重试。');
+          setError('无法获取窗口状态，请重试。');
         },
       ),
     [api, retry],
@@ -29,7 +29,7 @@ export function WindowChrome({
   const run = (operation: () => Promise<void>): void => {
     setError(null);
     void operation().catch(() => {
-      setError('窗口操作未完成，请重试。');
+      setError('操作未完成，请重试。');
     });
   };
   const fullscreenLabel = state?.fullscreen ? '退出全屏' : '进入全屏';
@@ -37,7 +37,7 @@ export function WindowChrome({
     !state || state.fullscreen || state.fullscreenTransitioning;
   const warning =
     state?.closeBlockedReason === 'tray-unavailable'
-      ? '托盘不可用，已保留窗口。请用窗口菜单退出 Pioneer。'
+      ? '托盘不可用，请从窗口菜单退出 Pioneer。'
       : error;
   return (
     <div className="window-chrome" data-focused={state?.focused ?? false}>
@@ -51,7 +51,7 @@ export function WindowChrome({
             className="window-control window-control--close"
             type="button"
             aria-label="关闭窗口"
-            title="关闭窗口，不退出应用"
+            title="关闭窗口"
             onClick={() => {
               run(() => api.closeWindow());
             }}

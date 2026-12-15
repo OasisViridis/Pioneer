@@ -123,9 +123,9 @@ export function RunPanel({
         <span className="metadata">
           {effectiveEditMode === 'read_only'
             ? workspaceReadOnly === true
-              ? '工作区只读 · 仅可读取'
-              : '只读运行'
-            : '工作区修改 · 所选文本文件'}
+              ? '只读工作区'
+              : '只读模式'
+            : '允许修改所选文件'}
         </span>
       </header>
       {state.rejectionCode !== null ? (
@@ -162,20 +162,15 @@ export function RunPanel({
         >
           <option value="read_only">只读</option>
           <option disabled={workspaceReadOnly === true} value="workspace_write">
-            工作区内修改{workspaceReadOnly === true ? '（工作区只读）' : ''}
+            允许修改{workspaceReadOnly === true ? '（只读）' : ''}
           </option>
         </select>
       </label>
       {workspaceReadOnly === true ? (
-        <p className="metadata">
-          工作区标记为只读：本次运行只能读取，不能写入。
-        </p>
+        <p className="metadata">当前工作区只读，无法修改文件。</p>
       ) : null}
       {effectiveEditMode === 'workspace_write' ? (
-        <p className="metadata">
-          选择一个文本文件（最多 64 KiB）。Agent
-          选定文件后可编辑，完成后可查看改动。
-        </p>
+        <p className="metadata">选择一个目标文件（≤64 KiB）。</p>
       ) : null}
       <MaterialPicker
         key={project.id}
@@ -210,9 +205,6 @@ export function RunPanel({
           {authorizing ? '正在授权…' : '启动运行'}
         </button>
       )}
-      <p className="metadata">
-        事件流在「运行日志」面板；打开面板不会停止运行、清除草稿或抢占焦点。
-      </p>
       <button type="button" className="quiet-button" onClick={onOpenLog}>
         打开运行日志
       </button>
@@ -254,11 +246,9 @@ export function RunPanel({
                 {record.resultText.length > 0 ? (
                   <pre className="run-history__result">{record.resultText}</pre>
                 ) : (
-                  <p className="metadata">本次运行没有产生回答文本。</p>
+                  <p className="metadata">无文本输出。</p>
                 )}
-                {record.truncated ? (
-                  <p className="metadata">结果已截断。</p>
-                ) : null}
+                {record.truncated ? <p className="metadata">已截断</p> : null}
               </li>
             ))}
           </ol>
@@ -320,14 +310,11 @@ function MaterialPicker({
     <fieldset
       className="run-materials"
       disabled={disabled}
-      aria-label="外发材料"
+      aria-label="允许读取的文件"
     >
-      <legend>外发材料</legend>
-      <p className="metadata">
-        只有勾选的文件内容可以进入模型请求；未勾选的文件结果会被拒绝。
-      </p>
+      <legend>允许读取的文件</legend>
       {candidates.length === 0 ? (
-        <p className="metadata">项目内没有可选的文本材料。</p>
+        <p className="metadata">工作区内暂无可选文件。</p>
       ) : (
         <ul>
           {candidates.map((candidate) => (

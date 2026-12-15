@@ -16,33 +16,33 @@ const ACTIONS: Record<
   PermissionCardAction,
   { label: string; tone: 'primary' | 'secondary' }
 > = {
-  approve: { label: '批准本次读取', tone: 'primary' },
-  deny: { label: '拒绝并保留讨论', tone: 'secondary' },
-  recheck: { label: '重新核对范围', tone: 'secondary' },
-  back: { label: '返回讨论', tone: 'secondary' },
-  withdraw: { label: '撤回本次授权', tone: 'secondary' },
-  'view-scope': { label: '查看批准范围', tone: 'secondary' },
+  approve: { label: '允许本次', tone: 'primary' },
+  deny: { label: '拒绝', tone: 'secondary' },
+  recheck: { label: '重新核对', tone: 'secondary' },
+  back: { label: '返回对话', tone: 'secondary' },
+  withdraw: { label: '撤回授权', tone: 'secondary' },
+  'view-scope': { label: '查看范围', tone: 'secondary' },
 };
 
 const STATES: Record<PermissionCardState, PermissionCardCopy> = {
   Awaiting: {
-    title: '是否批准本次读取？',
-    message: '尚未读取；拒绝不丢失当前讨论',
+    title: '允许读取该内容？',
+    message: '仅本次读取有效，拒绝后可继续对话',
     actions: ['approve', 'deny'],
   },
   Denied: {
-    title: '你已拒绝本次读取',
-    message: '未执行，可修改需求后重新核对',
+    title: '已拒绝本次读取',
+    message: '未读取目标内容，可调整后重新核对',
     actions: ['recheck', 'back'],
   },
   Expired: {
-    title: '本次批准已失效',
-    message: '不得复用旧授权；先核对对象和范围',
+    title: '授权已失效',
+    message: '请重新核对对象与范围后确认',
     actions: ['recheck', 'back'],
   },
   Approved: {
-    title: '本次读取已批准',
-    message: '批准不等于已执行，等待真实执行事件',
+    title: '已批准读取',
+    message: '等待执行读取',
     actions: ['withdraw', 'view-scope'],
   },
 };
@@ -85,7 +85,7 @@ export function PermissionCard({
     >
       {note ? <p className="permission-card__note">{note}</p> : null}
       <header className="permission-card__header">
-        <p className="permission-card__eyebrow">Permission Card</p>
+        <p className="permission-card__eyebrow">权限确认</p>
         <h2 id={titleId}>{copy.title}</h2>
         <p className="permission-card__message" aria-live="polite">
           {copy.message}
@@ -93,19 +93,19 @@ export function PermissionCard({
       </header>
       <dl className="permission-card__details">
         <div>
-          <dt>Operation</dt>
+          <dt>操作</dt>
           <dd>{operation}</dd>
         </div>
         <div>
-          <dt>Scope</dt>
+          <dt>范围</dt>
           <dd>{scope}</dd>
         </div>
         <div>
-          <dt>Recipient</dt>
+          <dt>接收方</dt>
           <dd>{recipient}</dd>
         </div>
         <div>
-          <dt>Expiry</dt>
+          <dt>有效期</dt>
           <dd>{expiry}</dd>
         </div>
       </dl>

@@ -145,7 +145,7 @@ export function ProjectPoster({
                   ? project.description
                   : project.technologies.length > 0
                     ? project.technologies.slice(0, 2).join(' · ')
-                    : '本地文件夹'}
+                    : '本地项目'}
               </span>
             </span>
             <span
@@ -155,9 +155,9 @@ export function ProjectPoster({
               }
             >
               {unavailable ? (
-                '文件夹不可用'
+                '暂不可用'
               ) : sessions.length === 0 ? (
-                <span>还没有会话</span>
+                <span>暂无会话</span>
               ) : (
                 <>
                   <span className="project-poster__dots" aria-hidden="true">
@@ -196,7 +196,7 @@ export function ProjectPoster({
       </div>
       {unavailable ? (
         <p className="project-poster__unavailable" id={reasonId}>
-          {unavailableReason.trim() || 'Project is unavailable.'}
+          {unavailableReason.trim() || '目录暂不可用'}
         </p>
       ) : null}
     </article>

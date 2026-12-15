@@ -43,7 +43,7 @@ test('current Hazel conversation supports narrow windows, long text, keyboard fo
       ),
     ).toBe(true);
     await expectNoOverflow(page);
-    await expect(page.locator('.save-status')).toHaveText('已保存到本机');
+    await expect(page.locator('.save-status')).toHaveText('已保存');
     await page.screenshot({
       path: info.outputPath('s3-long-focus-reduced-motion.png'),
       animations: 'disabled',

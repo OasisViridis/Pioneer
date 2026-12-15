@@ -74,7 +74,7 @@ function sessionInboxState(
   ) {
     return {
       phase: 'denied',
-      reason: '上次运行失败，选择下一步',
+      reason: '上次运行失败',
       dotTone: 'bad',
     };
   }
@@ -310,7 +310,7 @@ function CommandPaletteDialog({
       id: 'nav-home',
       group: 'navigation',
       label: '返回主页',
-      hint: '工作区书封首页',
+      hint: '工作区首页',
       keywords: ['home', 'library', '主页'],
       icon: 'home',
       kbd: 'Alt 0',
@@ -363,7 +363,7 @@ function CommandPaletteDialog({
       id: 'nav-settings',
       group: 'navigation',
       label: '打开设置',
-      hint: '本机偏好与快捷键',
+      hint: '偏好与快捷键',
       keywords: ['settings', '偏好', '设置'],
       icon: 'gear',
       kbd: 'Alt ,',
@@ -711,9 +711,7 @@ export function InboxPopover({
           <div className="v22-inbox__section-head">等你处理</div>
         ) : null}
         {attention.length === 0 ? (
-          <div className="v22-inbox__empty">
-            当前没有待处理事项，新的待办会汇总在这里。
-          </div>
+          <div className="v22-inbox__empty">暂无待处理事项</div>
         ) : (
           <ul className="v22-inbox__list" aria-label="等你处理">
             {attention.map((entry) => {

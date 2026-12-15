@@ -81,9 +81,7 @@ test('persists real preferences across an Electron restart', async ({}, testInfo
 
     await page.getByRole('radio', { name: '减少', exact: true }).check();
     await page.getByRole('radio', { name: 'Enter', exact: true }).check();
-    await expect(page.locator('.settings-save-status')).toHaveText(
-      '设置已保存到本机',
-    );
+    await expect(page.locator('.settings-save-status')).toHaveText('已保存');
 
     await page.getByRole('tab', { name: '会话与布局', exact: true }).click();
     const restoreTabs = page.getByRole('switch', {
@@ -92,9 +90,7 @@ test('persists real preferences across an Electron restart', async ({}, testInfo
     });
     await restoreTabs.click();
     await expect(restoreTabs).toHaveAttribute('aria-checked', 'false');
-    await expect(page.locator('.settings-save-status')).toHaveText(
-      '设置已保存到本机',
-    );
+    await expect(page.locator('.settings-save-status')).toHaveText('已保存');
 
     const record = JSON.parse(
       await readFile(path.join(userDataDir, settingsFileName), 'utf8'),
@@ -176,13 +172,9 @@ test('backs up a corrupt record, reports it, and resets with confirmation', asyn
     ).resolves.toBe(corruptContents);
 
     await page.getByRole('radio', { name: '减少', exact: true }).check();
-    await expect(page.locator('.settings-save-status')).toHaveText(
-      '设置已保存到本机',
-    );
+    await expect(page.locator('.settings-save-status')).toHaveText('已保存');
 
-    await page
-      .getByRole('tab', { name: '演示数据与本地数据', exact: true })
-      .click();
+    await page.getByRole('tab', { name: '本地数据', exact: true }).click();
     await expect(page.getByText(userDataDir, { exact: true })).toBeVisible();
     await page
       .getByRole('button', { name: '重置本地偏好…', exact: true })
