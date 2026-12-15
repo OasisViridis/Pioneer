@@ -18,6 +18,7 @@ export default defineConfig({
     'p3-panels.e2e.spec.ts',
     'agent-edit.e2e.spec.ts',
     'result-review.e2e.spec.ts',
+    'v22-inspector-overlays.e2e.spec.ts',
   ],
   outputDir: 'test-output/artifacts',
   fullyParallel: false,

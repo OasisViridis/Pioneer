@@ -1,10 +1,19 @@
-import { useSyncExternalStore, type CSSProperties, type Dispatch } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type CSSProperties,
+  type Dispatch,
+} from 'react';
 import type {
   PanelId,
   Session,
   SessionId,
 } from '../../shared/contracts/session-workspace';
-import { createDockLayout } from '../../shared/docking';
+import { createDockLayout, visibleDockPanels } from '../../shared/docking';
+import { shouldIgnoreComposerShortcut } from '../state/composer-commands';
+import { inspectorUiStore, surfaceToPanel } from '../state/inspector-ui-store';
 import { resolveBranchOrigin } from '../state/session-branch-origin';
 import type { SessionSaveStatus } from '../state/session-save-queue';
 import type { SessionWorkspaceAction } from '../state/session-workspace-reducer';
@@ -98,6 +107,80 @@ export function SessionWorkbench({
   const run = useSyncExternalStore(runViews.subscribe, () =>
     runViews.get(session.id),
   );
+  const inspectorUi = useSyncExternalStore(inspectorUiStore.subscribe, () =>
+    inspectorUiStore.get(session.id),
+  );
+  const openOptionalPanels = visibleDockPanels(dock).filter(
+    (panel): panel is PanelId => panel !== 'conversation',
+  );
+  const openKey = openOptionalPanels.join(',');
+  const prevOpenRef = useRef<readonly PanelId[]>(openOptionalPanels);
+
+  useEffect(() => {
+    const prev = prevOpenRef.current;
+    prevOpenRef.current = openOptionalPanels;
+    const added = openOptionalPanels.find((panel) => !prev.includes(panel));
+    if (added) {
+      inspectorUiStore.focusPanel(session.id, added);
+    } else if (
+      openOptionalPanels.length === 0 &&
+      inspectorUi.inspector.maximized
+    ) {
+      inspectorUiStore.setMaximized(session.id, false);
+    }
+  }, [
+    inspectorUi.inspector.maximized,
+    openKey,
+    openOptionalPanels,
+    session.id,
+  ]);
+
+  const toggleInspector = useCallback((): void => {
+    if (openOptionalPanels.length > 0) {
+      inspectorUiStore.setCollapsed(session.id, !inspectorUi.collapsed);
+      return;
+    }
+    inspectorUiStore.setCollapsed(session.id, false);
+    dispatch({
+      type: 'SHOW_PANEL',
+      id: session.id,
+      panel: inspectorUi.lastPanel,
+    });
+  }, [
+    dispatch,
+    inspectorUi.collapsed,
+    inspectorUi.lastPanel,
+    openOptionalPanels.length,
+    session.id,
+  ]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (
+        event.defaultPrevented ||
+        shouldIgnoreComposerShortcut(event) ||
+        event.altKey ||
+        event.shiftKey ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.code !== 'KeyI'
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"], dialog[open]')) return;
+      event.preventDefault();
+      toggleInspector();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [toggleInspector]);
+
+  const inspectorOpen = openOptionalPanels.length > 0 && !inspectorUi.collapsed;
+  const activeInspectorPanel =
+    inspectorUi.inspector.activeSurface !== null
+      ? surfaceToPanel(inspectorUi.inspector.activeSurface)
+      : (openOptionalPanels[0] ?? null);
   const status = headerRunStatus(session, run);
   const triage = triageStatusOf(session);
   const tint = V22_COVER_TINT[projectCoverKind(session.project)];
@@ -275,6 +358,21 @@ export function SessionWorkbench({
 
           <span className="v22-toolbar-sep" aria-hidden="true" />
 
+          <button
+            type="button"
+            className={
+              'v22-toolbar-btn' +
+              (inspectorOpen ? ' v22-toolbar-btn--active' : '')
+            }
+            aria-label="检查器"
+            aria-pressed={inspectorOpen}
+            title="展开 / 收起检查器 (Ctrl+I)"
+            onClick={toggleInspector}
+          >
+            <V22Icon name="panel" size={13} />
+            <span className="v22-toolbar-btn__label">检查器</span>
+          </button>
+
           {dock.hidden.includes('conversation') ? (
             <button
               className="button v22-toolbar-btn"
@@ -356,6 +454,18 @@ export function SessionWorkbench({
       <DockSurface
         session={session}
         dispatch={dispatch}
+        inspectorCollapsed={inspectorUi.collapsed}
+        inspectorMaximized={inspectorUi.inspector.maximized}
+        activeInspectorPanel={activeInspectorPanel}
+        onSelectInspectorPanel={(panel) => {
+          inspectorUiStore.focusPanel(session.id, panel);
+        }}
+        onToggleInspectorMaximize={() => {
+          inspectorUiStore.toggleMaximize(session.id);
+        }}
+        onCollapseInspector={() => {
+          inspectorUiStore.setCollapsed(session.id, true);
+        }}
         renderPanel={(panel) =>
           panel === 'conversation' ? (
             <Conversation

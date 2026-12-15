@@ -34,6 +34,11 @@ import {
   type InboxItem,
   type PaletteCommand,
 } from '../../apps/desktop/src/renderer/state/command-palette';
+import {
+  inspectorUiStore,
+  panelToSurface,
+  surfaceToPanel,
+} from '../../apps/desktop/src/renderer/state/inspector-ui-store';
 
 describe('V22 composer commands and triggers', () => {
   it('exposes only engineering-safe slash commands and excludes demo-only ones', () => {
@@ -680,6 +685,43 @@ describe('V22 command palette, sidebar search and inbox priority', () => {
     expect(
       prioritizeInboxItems(items).attention.map((item) => item.id),
     ).toEqual(['first', 'second', 'third']);
+  });
+});
+
+describe('V22 per-session inspector UI store', () => {
+  it('tracks collapse, maximize, diffMode and hideTests per session independently', () => {
+    const a = 'session:a' as const;
+    const b = 'session:b' as const;
+
+    expect(panelToSurface('outputs')).toBe('preview');
+    expect(surfaceToPanel('preview')).toBe('outputs');
+
+    inspectorUiStore.focusPanel(a, 'diff');
+    expect(inspectorUiStore.get(a)).toMatchObject({
+      collapsed: false,
+      lastPanel: 'diff',
+      inspector: { activeSurface: 'diff', open: true, maximized: false },
+    });
+
+    inspectorUiStore.toggleMaximize(a);
+    expect(inspectorUiStore.get(a).inspector.maximized).toBe(true);
+
+    inspectorUiStore.setCollapsed(a, true);
+    expect(inspectorUiStore.get(a)).toMatchObject({
+      collapsed: true,
+      inspector: { maximized: false },
+    });
+
+    inspectorUiStore.setDiffMode(a, 'split');
+    inspectorUiStore.setHideTests(a, true);
+    expect(inspectorUiStore.get(a).inspector.diffMode).toBe('split');
+    expect(inspectorUiStore.get(a).inspector.hideTests).toBe(true);
+
+    expect(inspectorUiStore.get(b)).toMatchObject({
+      collapsed: false,
+      lastPanel: 'diff',
+      inspector: { diffMode: 'inline', hideTests: false, maximized: false },
+    });
   });
 });
 

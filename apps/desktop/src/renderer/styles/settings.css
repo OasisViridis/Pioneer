@@ -19,14 +19,17 @@
 .settings-workspace {
   align-items: center;
   background: var(--pioneer-surface);
-  border: 1px solid var(--pioneer-border);
-  border-radius: var(--pioneer-radius);
+  border: 0;
+  border-radius: var(--pioneer-radius-16);
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 1px 3px rgb(44 53 71 / 4%);
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem 1rem;
   justify-content: space-between;
   margin-block: 1rem;
-  padding: 1rem;
+  padding: 1rem 1.15rem;
 }
 
 .settings-workspace h2 {
@@ -55,22 +58,31 @@
 .settings-nav__tab {
   background: transparent;
   border-color: transparent;
-  border-radius: var(--pioneer-radius);
+  border-radius: var(--pioneer-radius-8);
+  color: var(--pioneer-muted);
+  font-size: 13px;
   padding: 0.5rem 0.75rem;
   text-align: left;
 }
 
 .settings-nav__tab[aria-selected='true'] {
-  background: var(--pioneer-surface-muted);
-  font-weight: 650;
+  background: var(--pioneer-surface);
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 1px 2px rgb(44 53 71 / 5%);
+  color: var(--pioneer-foreground);
+  font-weight: 600;
 }
 
 .settings-panels {
   background: var(--pioneer-surface);
-  border: 1px solid var(--pioneer-border);
-  border-radius: var(--pioneer-radius);
+  border: 0;
+  border-radius: var(--pioneer-radius-16);
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 1px 3px rgb(44 53 71 / 4%);
   min-width: 0;
-  padding: 0.5rem 1rem 1rem;
+  padding: 0.5rem 1.15rem 1.15rem;
 }
 
 .settings-panel:focus-visible {
@@ -80,7 +92,8 @@
 
 .settings-row {
   align-items: center;
-  border-bottom: 1px solid var(--pioneer-border);
+  border-bottom: 1px solid
+    color-mix(in oklab, var(--pioneer-border) 60%, transparent);
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.5rem;
@@ -118,23 +131,23 @@
 }
 
 .settings-seg {
-  border: 1px solid var(--pioneer-border);
-  border-radius: var(--pioneer-radius);
+  background: color-mix(in oklab, var(--pioneer-foreground) 5%, transparent);
+  border: 0;
+  border-radius: var(--pioneer-radius-10);
   display: inline-flex;
+  gap: 2px;
   margin: 0;
   min-inline-size: 0;
-  overflow: hidden;
-  padding: 0;
+  padding: 2px;
 }
 
 .settings-seg__option {
+  border-radius: var(--pioneer-radius-8);
+  color: var(--pioneer-muted);
   cursor: pointer;
   display: inline-flex;
+  font-size: 12.5px;
   position: relative;
-}
-
-.settings-seg__option + .settings-seg__option {
-  border-left: 1px solid var(--pioneer-border);
 }
 
 .settings-seg__option input {
@@ -145,7 +158,7 @@
 }
 
 .settings-seg__option span {
-  padding: 0.4rem 0.7rem;
+  padding: 0.35rem 0.75rem;
 }
 
 .settings-seg__option .settings-seg__check {
@@ -155,12 +168,14 @@
 }
 
 .settings-seg__option:hover {
-  background: var(--pioneer-surface-muted);
+  color: var(--pioneer-foreground);
 }
 
 .settings-seg__option:has(input:checked) {
-  background: var(--pioneer-foreground);
-  color: var(--pioneer-surface);
+  background: var(--pioneer-surface);
+  box-shadow: 0 1px 2px rgb(44 53 71 / 14%);
+  color: var(--pioneer-foreground);
+  font-weight: 500;
 }
 
 .settings-seg__option:has(input:focus-visible) {
@@ -360,6 +375,57 @@
 
 .settings-permission-preview {
   margin-top: 2rem;
+}
+
+.settings-shortcuts {
+  background: var(--pioneer-surface);
+  border-radius: var(--pioneer-radius-16);
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 1px 3px rgb(44 53 71 / 4%);
+  margin-block: 1.5rem;
+  padding: 1rem 1.15rem;
+}
+
+.settings-shortcuts__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid
+    color-mix(in oklab, var(--pioneer-border) 60%, transparent);
+}
+
+.settings-shortcuts__head h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.settings-shortcuts__hint {
+  font-size: 11.5px;
+  color: var(--pioneer-muted);
+}
+
+.settings-shortcuts__grid {
+  list-style: none;
+  margin: 0.65rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.25rem 1.5rem;
+}
+
+.settings-shortcuts__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 28px;
+  font-size: 12.5px;
+  color: var(--pioneer-muted);
 }
 
 .settings-permission-preview__grid {

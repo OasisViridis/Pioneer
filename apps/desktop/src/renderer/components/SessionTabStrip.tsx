@@ -56,6 +56,10 @@ export interface SessionTabStripProps {
   readOnlyProjectIds?: readonly string[];
   pinnedProjectIds?: readonly string[];
   onCreateSession?: (project: ProjectSummary) => void;
+  onOpenCommandPalette?: () => void;
+  inboxOpen?: boolean;
+  inboxCount?: number;
+  onToggleInbox?: () => void;
 }
 
 interface TabEntry {
@@ -105,6 +109,10 @@ export function SessionTabStrip({
   readOnlyProjectIds = [],
   pinnedProjectIds = [],
   onCreateSession,
+  onOpenCommandPalette,
+  inboxOpen = false,
+  inboxCount = 0,
+  onToggleInbox,
 }: SessionTabStripProps): React.JSX.Element | null {
   const elements = useRef(new Map<string, HTMLButtonElement>());
   const restoreFocus = useRef(false);
@@ -1154,6 +1162,7 @@ export function SessionTabStrip({
                   ? ' v22-footer-tab--active'
                   : '')
               }
+              title="设置 (Alt+,)"
               onClick={() => {
                 activateTab('settings');
               }}
@@ -1164,6 +1173,37 @@ export function SessionTabStrip({
               <V22Icon name="gear" size={15} />
               <span>设置</span>
             </button>
+            {onOpenCommandPalette ? (
+              <button
+                type="button"
+                className="v22-icon-btn"
+                aria-label="命令面板"
+                title="命令面板 (Ctrl+K)"
+                onClick={onOpenCommandPalette}
+              >
+                <V22Icon name="command" size={14} />
+              </button>
+            ) : null}
+            {onToggleInbox ? (
+              <button
+                type="button"
+                data-inbox-anchor="true"
+                className={
+                  'v22-icon-btn v22-inbox-trigger' +
+                  (inboxOpen ? ' v22-icon-btn--active' : '')
+                }
+                aria-label="收件箱"
+                aria-haspopup="dialog"
+                aria-expanded={inboxOpen}
+                title="收件箱"
+                onClick={onToggleInbox}
+              >
+                <V22Icon name="bell" size={14} />
+                {inboxCount > 0 ? (
+                  <span className="v22-inbox-badge">{inboxCount}</span>
+                ) : null}
+              </button>
+            ) : null}
             <span className="v22-spacer" />
             {closedSessions.length > 0 ? (
               <div className="session-tabs-overflow">

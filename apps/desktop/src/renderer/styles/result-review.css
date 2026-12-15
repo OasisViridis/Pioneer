@@ -1,11 +1,13 @@
 .result-review-status {
   display: grid;
-  gap: 4px;
+  gap: 5px;
   justify-items: start;
-  padding: 8px 10px;
-  border: 1px solid var(--hazel-line);
-  border-radius: 8px;
-  background: var(--hazel-surface);
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--pioneer-radius-10);
+  background: var(--pioneer-surface);
+  box-shadow: 0 0 0 1px var(--pioneer-border);
+  font-size: 12px;
 }
 
 .result-review-status p {
@@ -13,36 +15,74 @@
 }
 
 .result-review-status--ok {
-  border-color: var(--hazel-line);
-  background: color-mix(in srgb, var(--hazel-jade) 55%, transparent);
+  box-shadow: 0 0 0 1px
+    color-mix(in oklab, var(--hazel-mint-2) 90%, transparent);
+  background: color-mix(in oklab, var(--hazel-mint) 48%, transparent);
+  color: var(--hazel-success-ink);
 }
 
 .result-review-status--warn {
-  border-color: var(--hazel-line);
-  background: color-mix(in srgb, var(--hazel-gold-ink) 8%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--hazel-gold) 70%, transparent);
+  background: color-mix(in oklab, var(--hazel-gold-soft) 72%, transparent);
+  color: var(--hazel-gold-ink-strong);
 }
 
 .result-review-status--alert {
-  border-color: color-mix(in srgb, var(--hazel-danger-ink) 35%, transparent);
-  background: color-mix(in srgb, var(--hazel-danger-ink) 7%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--hazel-berry) 40%, transparent);
+  background: color-mix(in oklab, var(--hazel-rose) 58%, transparent);
+  color: var(--hazel-berry);
 }
 
 .run-outputs {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+}
+
+.run-outputs .local-tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px;
+  border-radius: var(--pioneer-radius-10);
+  background: color-mix(in oklab, var(--pioneer-foreground) 5%, transparent);
+  gap: 2px;
+}
+
+.run-outputs .local-tabs [role='tab'] {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--pioneer-radius-8);
+  font-size: 12px;
+  color: var(--pioneer-muted);
+  background: transparent;
+}
+
+.run-outputs .local-tabs [role='tab']:hover {
+  color: var(--pioneer-foreground);
+  background: transparent;
+}
+
+.run-outputs .local-tabs [role='tab'][aria-selected='true'] {
+  background: var(--pioneer-surface);
+  color: var(--pioneer-foreground);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgb(44 53 71 / 12%);
 }
 
 .run-outputs__tab {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   align-content: start;
   min-height: 0;
 }
 
 .run-outputs__source {
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--hazel-line);
+  padding-bottom: 8px;
+  border-bottom: 1px solid
+    color-mix(in oklab, var(--pioneer-border) 60%, transparent);
+  font-size: 11.5px;
+  color: var(--pioneer-muted);
 }
 
 .run-outputs__identity,
@@ -51,6 +91,14 @@
   display: grid;
   gap: 8px;
   align-content: start;
+}
+
+.run-outputs__identity p,
+.run-outputs__pending p,
+.run-outputs__verification p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--pioneer-muted);
 }
 
 .run-outputs__file-head {
@@ -62,16 +110,21 @@
 
 .run-outputs__file-head h3 {
   margin: 0;
-  font-size: 14px;
+  font-family: var(--pioneer-font-mono);
+  font-size: 13px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .run-outputs__badge {
   flex: none;
-  padding: 1px 8px;
-  border: 1px solid var(--hazel-line);
-  border-radius: 999px;
-  font-size: 12px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--pioneer-radius-6);
+  background: var(--hazel-mint);
+  color: var(--hazel-success-ink);
+  font-size: 11px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -82,17 +135,24 @@
 
 .run-outputs__current h4 {
   margin: 0;
-  font-size: 13px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--pioneer-muted);
+  letter-spacing: 0.04em;
 }
 
 .run-outputs__preview {
   max-height: 320px;
   margin: 0;
-  padding: 10px;
+  padding: 12px 14px;
   overflow: auto;
-  border: 1px solid var(--hazel-line);
-  border-radius: 8px;
-  background: var(--hazel-tool-surface);
+  border: 0;
+  border-radius: var(--pioneer-radius-12);
+  background: var(--hazel-term);
+  color: var(--hazel-term-text);
+  font-family: var(--pioneer-font-mono);
+  font-size: 11.5px;
+  line-height: 19px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
