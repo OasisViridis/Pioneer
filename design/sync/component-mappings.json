@@ -489,7 +489,7 @@
     "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "63829e3ceb573e704bbbd8cbb9aef6b7823dac5a",
     "apps/desktop/src/renderer/components/Conversation.tsx": "bc233528444d2833b3546a061da51077682baf57",
     "apps/desktop/src/renderer/styles/app.css": "cfce7cf1c923f3e0b4febc85b49a3d1e96b15658",
-    "apps/desktop/src/renderer/styles/session-workbench.css": "a3356370d5c25ae5c509281a89be32efbbcfa3bf",
+    "apps/desktop/src/renderer/styles/session-workbench.css": "5c4d5f18e473e90df74c9c58ebdb09a1ad2349c2",
     "tests/e2e/design-mappings.e2e.spec.ts": "f160399e8f104815fcd1fd2ed7b9a03d7d05a08b",
     "tests/e2e/p2-run.e2e.spec.ts": "9b2a3a984c9e96c4b5ad8304fe9fd3983cc3ee73",
     "tests/e2e/design-decoration.e2e.spec.ts": "0e94c321cdea56d26478aceb2e637b950a69db46"
