@@ -121,13 +121,14 @@
 .v22-thread-title-heading {
   margin: 0;
   min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
 }
 .session-title {
   border: 0;
   padding: 2px 6px;
-  margin: 0 -4px;
+  margin: 0;
   border-radius: var(--pioneer-radius-6);
   font-family: var(--pioneer-font-body);
   font-size: 13.5px;
@@ -135,7 +136,9 @@
   line-height: 1.4;
   color: var(--pioneer-foreground);
   text-align: left;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   max-width: 100%;
 }
 .session-title:hover {
