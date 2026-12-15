@@ -1184,6 +1184,16 @@ export class RunManager {
     return { ok: true, status: run.status };
   }
 
+  /**
+   * Read-only event snapshot for experiment capture export. Returns null when
+   * the run is not retained in memory (evicted or tombstoned).
+   */
+  getRunEventsSnapshot(runId: string): RunEvent[] | null {
+    const run = this.runs.get(runId);
+    if (run === undefined) return null;
+    return structuredClone(run.events);
+  }
+
   getRun(input: {
     sessionId: string;
     projectId: string;
