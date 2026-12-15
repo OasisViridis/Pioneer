@@ -322,10 +322,7 @@ function DiffPanel({
   }, [s.activeDiffPath]);
   if (!s.diffFiles.length)
     return (
-      <Empty
-        title="还没有改动"
-        text="运行并应用改动后，这里按文件列出 Diff。只读工作区不会产生改动。"
-      />
+      <Empty title="还没有改动" text="应用改动后，这里按文件列出 Diff。" />
     );
   const files = s.diffFiles.filter((f) => !hideTests || !isTest(f.path));
   const t = diffTotals(s);
@@ -837,7 +834,7 @@ function Deliver({
             <p className="flex-1 text-[11.5px] leading-[18px] text-ink-2">
               {delivered
                 ? `已生成 v${String(s.deliveredVersion)} 交付记录，全部验收项通过。再次交付会生成 v${String(s.deliveredVersion + 1)}。`
-                : '已应用不等于已验收：完成全部自动与人工核验后方可交付。'}
+                : '完成自动验收与人工确认后即可交付。'}
             </p>
             <Button
               variant="primary"
@@ -1010,9 +1007,7 @@ function Caps({
       id: 'write',
       icon: 'edit',
       label: '沙箱写入',
-      detail: w.readOnly
-        ? '只读工作区禁止一切写入'
-        : '按当前权限档位授权后写入',
+      detail: w.readOnly ? '只读工作区不可写入' : '按当前权限档位授权后写入',
       state: w.readOnly ? '已锁定' : '需授权',
       tone: w.readOnly ? 'bad' : 'warn',
     },
@@ -1037,8 +1032,8 @@ function Caps({
       id: 'net',
       icon: 'globe',
       label: '网络访问',
-      detail: '离线演示模式不发起外网请求',
-      state: '离线禁用',
+      detail: '本地工作区默认隔离外部网络访问',
+      state: '已隔离',
       tone: 'bad',
     },
   ];
@@ -1049,7 +1044,7 @@ function Caps({
   } as Record<string, string>;
   return (
     <div>
-      <Section title="离线能力边界">
+      <Section title="系统能力边界">
         <ul className="flex flex-col gap-0.5">
           {caps.map((c) => (
             <li
@@ -1083,9 +1078,7 @@ function Caps({
         }
       >
         {s.grants.length === 0 ? (
-          <p className="text-[11.5px] text-ink-2 px-2">
-            暂无已签发授权；写入前会先向你确认。
-          </p>
+          <p className="text-[11.5px] text-ink-2 px-2">暂无已签发授权。</p>
         ) : (
           <ul className="flex flex-col gap-0.5">
             {s.grants.map((g) => (

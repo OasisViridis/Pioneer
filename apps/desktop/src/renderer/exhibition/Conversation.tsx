@@ -711,7 +711,7 @@ function Empty({ session: s, workspace: w, dispatch }: Props) {
               className="pi-focus w-full h-11 px-4 rounded-xl border border-dashed border-control/50 hover:border-control flex items-center gap-3 text-left text-[13px] text-ink-2 hover:text-ink"
             >
               <Icon name="play" size={12} />
-              <span className="flex-1 truncate">播放剧本：{sc.title}</span>
+              <span className="flex-1 truncate">快捷开始：{sc.title}</span>
               <span className="text-[11px]">{sc.subtitle}</span>
             </button>
           )}

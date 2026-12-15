@@ -346,7 +346,7 @@ export function Kbd({
   );
 }
 
-/** brand mark: a bound page with a vermilion seal */
+/** brand mark: a bound page with an accent seal */
 export function Mark({ size = 16 }: { size?: number }) {
   return (
     <svg

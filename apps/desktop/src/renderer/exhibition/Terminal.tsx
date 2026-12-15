@@ -128,10 +128,8 @@ export default function Terminal({
       >
         {s.terminalHistory.length === 0 && (
           <div className="text-[#9aa3ad]">
-            点击上方白名单命令或输入{' '}
-            <span className="text-[#d5d9de]">help</span>。危险命令（如{' '}
-            <span className="text-[#d5d9de]">rm -rf /</span>
-            ）会被拦截，终端不会写入或联网。
+            点击上方命令或输入 <span className="text-[#d5d9de]">help</span>
+            。当前仅支持白名单命令。
           </div>
         )}
         {s.terminalHistory.map((e) => (

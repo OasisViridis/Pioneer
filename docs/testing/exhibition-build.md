@@ -91,7 +91,7 @@ node tools/exhibition/reset-data.mjs --purge
 
 已知缺口：
 
-- 展览 v5 预览 UI 与展览素材由另一张工作项实现；本切片只提供窗口标题、种子会话标题与受控回复中的可见标识，不新增渲染器演示横幅。
+- 展览 V22 预览 UI 与展览素材已由后续工作项接入（T3 Code / Make V22 演示外壳）；本切片只负责构建隔离与入口，UI 效果不在本切片的证据范围内。
 - 产品包仍包含既有的 Packaged Acceptance 受控适配器 seam（本任务未改动）；它不包含展览种子、展览脚本、展览入口或展览预览 marker。
 - 打包验证目前只覆盖 Windows x64 便携目录，不包含安装器、签名或 macOS/Linux 实机验证。
 - `exhibition:reset` 处理整个展览 userData；如果只需要清应用状态而不清 Chromium 缓存，直接重启即可由启动重置完成。

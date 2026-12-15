@@ -278,9 +278,9 @@ const setDemoSpeed = async (
   page: Page,
   label: '慢' | '标准' | '快',
 ): Promise<void> => {
-  const trigger = page.getByRole('button', { name: '离线演示控制' });
+  const trigger = page.getByRole('button', { name: '展台工作区控制' });
   await trigger.click();
-  const menu = page.getByRole('menu', { name: '离线演示控制' });
+  const menu = page.getByRole('menu', { name: '展台工作区控制' });
   await expect(menu).toBeVisible();
   await menu.getByRole('radio', { name: label, exact: true }).click();
   await page.keyboard.press('Escape');
@@ -371,8 +371,8 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     const sidebar = page.locator('aside[aria-label="工作区与线程侧栏"]');
     await expect(sidebar).toBeVisible();
     await expect(
-      sidebar.getByRole('button', { name: '离线演示控制' }),
-    ).toHaveText(/离线演示模式/);
+      sidebar.getByRole('button', { name: '展台工作区控制' }),
+    ).toHaveText(/展台工作区/);
     await expect(
       sidebar.locator('nav[aria-label="主导航"] button', { hasText: '主页' }),
     ).toHaveAttribute('aria-current', 'page');
@@ -441,12 +441,12 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     // Scenario 1: open thread -> history back/forward -> step toggle -> approval deny/recheck/approve -> dynamic 440px Diff & deliver.
     await sidebar
       .locator('section[aria-label="进行中线程"] ul li button', {
-        hasText: '修复权限卡焦点与键盘快捷响应',
+        hasText: '为会话页新增一键导出 Markdown',
       })
       .first()
       .click();
     await expect(
-      page.getByRole('heading', { name: '修复权限卡焦点与键盘快捷响应' }),
+      page.getByRole('heading', { name: '为会话页新增一键导出 Markdown' }),
     ).toBeVisible();
     const inspector = page.locator('aside[aria-label="检查器"]');
     await expect(inspector).toHaveCount(0);
@@ -462,7 +462,7 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     await expect(forwardBtn).toBeEnabled();
     await forwardBtn.click();
     await expect(
-      page.getByRole('heading', { name: '修复权限卡焦点与键盘快捷响应' }),
+      page.getByRole('heading', { name: '为会话页新增一键导出 Markdown' }),
     ).toBeVisible();
 
     const runToggle = page
@@ -508,7 +508,7 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     await expect(page.getByText(/已允许本次/)).toBeVisible();
     const threadHeader = page.locator('main header').filter({
       has: page.getByRole('heading', {
-        name: '修复权限卡焦点与键盘快捷响应',
+        name: '为会话页新增一键导出 Markdown',
       }),
     });
     await expect(threadHeader).toContainText('待验收', { timeout: 20_000 });
@@ -652,7 +652,7 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     // Scenario 3: read-only boundary, capabilities panel, narrow floating Inspector sheet, and Terminal.
     await sidebar
       .locator('section[aria-label="进行中线程"] ul li button', {
-        hasText: '只读巡检：核查路径防逃逸与授权边界',
+        hasText: '整理本月会议纪要与待办清单',
       })
       .first()
       .click();
@@ -699,12 +699,14 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     await expect(terminal).toContainText('允许的命令：');
     await terminalInput.fill('pnpm check');
     await terminalInput.press('Enter');
-    await expect(terminal).toContainText('命令已通过白名单校验');
+    await expect(terminal).toContainText(
+      '检查完成：类型校验、契约测试与核心集成用例全部通过。',
+    );
     await terminalInput.fill('rm -rf /');
     await terminalInput.press('Enter');
     await expect(terminal).toContainText('已拦截');
     await expect(terminal).toContainText('已拒绝');
-    await expect(terminal).toContainText('只读巡检不会执行');
+    await expect(terminal).toContainText('只读工作区已禁止执行');
 
     await page.keyboard.press('Control+j');
     await expect(terminal).toHaveCount(0);
@@ -732,10 +734,10 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     await expect(paletteList).toContainText('返回主页');
     await expect(paletteList).toContainText('在新窗口打开主页');
     await paletteInput.fill('重置');
-    await palette.getByRole('option', { name: /重置所有演示数据/ }).click();
-    await expect(palette).toContainText('恢复全部离线样本？');
+    await palette.getByRole('option', { name: /重置工作区状态/ }).click();
+    await expect(palette).toContainText('恢复全部工作区与线程到初始状态？');
     await palette.getByRole('button', { name: '取消' }).click();
-    await expect(palette).not.toContainText('恢复全部离线样本？');
+    await expect(palette).not.toContainText('恢复全部工作区与线程到初始状态？');
     await page.keyboard.press('Escape');
     await expect(palette).toHaveCount(0);
 
@@ -757,11 +759,11 @@ test('packaged exhibition demo completes T3 Code inbox triage, dynamic right ins
     await expect(inbox).toHaveCount(0);
 
     // Global: two-step reset via corner badge restores Home poster wall & initial scripts.
-    await sidebar.getByRole('button', { name: '离线演示控制' }).click();
-    const demoMenu = page.getByRole('menu', { name: '离线演示控制' });
+    await sidebar.getByRole('button', { name: '展台工作区控制' }).click();
+    const demoMenu = page.getByRole('menu', { name: '展台工作区控制' });
     await expect(demoMenu).toBeVisible();
-    await demoMenu.getByRole('button', { name: /重置演示数据/ }).click();
-    await expect(demoMenu).toContainText('确定恢复全部样本？');
+    await demoMenu.getByRole('button', { name: /重置工作区状态/ }).click();
+    await expect(demoMenu).toContainText('确认恢复初始状态？');
     await demoMenu.getByRole('button', { name: '重置', exact: true }).click();
     await expect(
       page.getByRole('heading', { name: '今天想推进哪一件事？', exact: true }),

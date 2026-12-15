@@ -329,8 +329,8 @@ function CommandPaletteBody({
       })),
       ...SCENARIO_DEFINITIONS.map((d) => ({
         id: `sc-${d.id}`,
-        group: '剧本演练',
-        label: `播放剧本：${d.title}`,
+        group: '快捷工作流',
+        label: `启动任务：${d.title}`,
         hint: d.subtitle,
         icon: 'play',
         run: go(() => {
@@ -339,7 +339,7 @@ function CommandPaletteBody({
       })),
       {
         id: 'sys-settings',
-        group: '系统与演示',
+        group: '工作台',
         label: '打开设置',
         icon: 'gear',
         kbd: 'Alt ,',
@@ -347,8 +347,8 @@ function CommandPaletteBody({
       },
       {
         id: 'sys-reset',
-        group: '系统与演示',
-        label: '重置所有演示数据',
+        group: '工作台',
+        label: '重置工作区状态',
         icon: 'replay',
         danger: true,
         run: () => {
@@ -425,7 +425,7 @@ function CommandPaletteBody({
           <div className="flex items-center gap-2 px-4 py-2.5 bg-rose/40 border-b border-berry/15 text-[12.5px] text-berry">
             <Icon name="alert" size={13} />
             <span className="flex-1">
-              恢复全部离线样本？当前演示进度会丢失。
+              恢复全部工作区与线程到初始状态？当前进度会清空。
             </span>
             <Button
               size="xs"
@@ -598,7 +598,7 @@ export function InboxPopover({
       <div className="flex-1 overflow-y-auto p-1.5">
         {wait.length === 0 && (
           <div className="px-3 py-8 text-center text-[12.5px] text-ink-2">
-            都处理完了。新的待办会在这里出现，不会弹窗打断你。
+            当前没有待处理事项，新的待办会汇总在这里。
           </div>
         )}
         {wait.map((s) => (
@@ -808,9 +808,9 @@ function SettingsModalBody({
         </header>
         <div className="px-5 py-1">
           {row(
-            '演示速度',
+            '输出节奏',
             '流式输出与自动验收的节奏',
-            seg('演示速度', state.demoSpeed, SPEEDS, (v) => {
+            seg('输出节奏', state.demoSpeed, SPEEDS, (v) => {
               dispatch({ type: 'SET_DEMO_SPEED', speed: v });
             }),
           )}
@@ -831,7 +831,7 @@ function SettingsModalBody({
           )}
           {row(
             '发送快捷键',
-            '输入法选词时不会误发送',
+            '切换消息发送快捷键',
             seg(
               '发送快捷键',
               state.sendShortcut,
@@ -859,8 +859,8 @@ function SettingsModalBody({
             </ul>
           </div>
           {row(
-            '重置演示数据',
-            '恢复 10 条离线线程样本与 3 套剧本的初始状态',
+            '重置工作区状态',
+            '恢复全部工作区与 3 项预设任务的初始状态',
             confirm ? (
               <span className="inline-flex gap-1.5">
                 <Button
