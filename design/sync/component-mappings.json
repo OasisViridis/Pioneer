@@ -229,7 +229,7 @@
         "exportName": "SessionTabStrip",
         "path": "apps/desktop/src/renderer/components/SessionTabStrip.tsx",
         "commit": null,
-        "blob": "30f8d66a355587c6a1292df844e40f478f8e88e1",
+        "blob": "7f91991c805290ee0d54dc28987664f9e65603be",
         "inAcceptedMain": false,
         "mainBlob": "01ce7abe75914f3b6b5a7696b7c1de7428e1780d",
         "props": {
@@ -479,9 +479,9 @@
     "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "a135b9d8746e06cc7c669c6a00818491c282fdf1",
     "apps/desktop/src/renderer/components/Conversation.tsx": "60c59ffbcf19dfee78b6edaab1e3c390c958d865",
     "apps/desktop/src/renderer/styles/app.css": "cfce7cf1c923f3e0b4febc85b49a3d1e96b15658",
-    "apps/desktop/src/renderer/styles/session-workbench.css": "48f4b90a2dbe2c11835be896cb6ac70d0ec41a3c",
+    "apps/desktop/src/renderer/styles/session-workbench.css": "3433513c153fcc7344fb3b5e611d12f9a8dbc27f",
     "tests/e2e/design-mappings.e2e.spec.ts": "b4a24f51c7bab9f2e798b9c2d3c97c269e647cc3",
     "tests/e2e/p2-run.e2e.spec.ts": "9b2a3a984c9e96c4b5ad8304fe9fd3983cc3ee73",
-    "tests/e2e/design-decoration.e2e.spec.ts": "ee00c34bc7c5699d7c52bbbd1553b73e3b03da58"
+    "tests/e2e/design-decoration.e2e.spec.ts": "658bd8d6014cf1de0e37c794b2b8a6f97e631ecd"
   }
 }

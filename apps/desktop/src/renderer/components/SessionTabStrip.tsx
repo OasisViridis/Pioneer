@@ -300,25 +300,28 @@ export function SessionTabStrip({
       }
       const rect = anchor.getBoundingClientRect();
       const stripRect = strip.getBoundingClientRect();
+      const isFocusedAnchor = document.activeElement === anchor;
       if (
-        rect.right <= stripRect.left ||
-        rect.left >= stripRect.right ||
-        rect.bottom <= 0 ||
-        rect.top >= window.innerHeight
+        !isFocusedAnchor &&
+        (rect.right <= stripRect.left ||
+          rect.left >= stripRect.right ||
+          rect.bottom <= 0 ||
+          rect.top >= window.innerHeight)
       ) {
         hint.style.visibility = 'hidden';
         return;
       }
       const width = Math.min(320, Math.max(0, window.innerWidth - 16));
       hint.style.width = `${String(width)}px`;
+      hint.style.maxHeight = `${String(Math.max(24, window.innerHeight - 8))}px`;
       const height = hint.getBoundingClientRect().height;
       const left = Math.max(
         8,
         Math.min(rect.right + 8, window.innerWidth - width - 8),
       );
       const top = Math.max(
-        8,
-        Math.min(rect.top, window.innerHeight - height - 8),
+        4,
+        Math.min(rect.top, window.innerHeight - height - 4),
       );
       hint.style.left = `${String(left)}px`;
       hint.style.top = `${String(top)}px`;

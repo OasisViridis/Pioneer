@@ -201,13 +201,19 @@
   position: absolute;
   top: 100%;
   right: 0;
-  z-index: 10;
+  z-index: 40;
   min-width: 148px;
   padding: 6px;
   background: var(--hazel-surface);
   border: 1px solid var(--hazel-line);
   border-radius: 8px;
   box-shadow: 0 6px 18px #2c35471a;
+}
+@media (max-width: 760px) {
+  .workbench-toolbar .panel-menu > div {
+    left: 0;
+    right: auto;
+  }
 }
 .panel-menu button {
   display: block;
