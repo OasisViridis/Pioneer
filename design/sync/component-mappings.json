@@ -147,8 +147,8 @@
       "code": {
         "exportName": "DockSurface",
         "path": "apps/desktop/src/renderer/components/DockSurface.tsx",
-        "commit": "d11dedefbd732f97c5cf549b103f405f3741a3af",
-        "blob": "74dcbed5af0ca5f7935cd09360386d5b83129802",
+        "commit": null,
+        "blob": "859ab0cfc524edc02edd6c416ed93888b8ccdb24",
         "inAcceptedMain": true,
         "mainBlob": "74dcbed5af0ca5f7935cd09360386d5b83129802",
         "props": {
