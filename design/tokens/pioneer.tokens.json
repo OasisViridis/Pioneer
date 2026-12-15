@@ -255,6 +255,204 @@
         "alpha": 1
       },
       "$description": "Accepted S1 proposal from native color/surface-muted, #eeedea; replaces runtime #eef1f3 and is the Pioneer v5 muted surface."
+    },
+    "rail": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9450980392156862, 0.9411764705882353, 0.9215686274509803
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 sidebar rail background #F1F0EB."
+    },
+    "seal": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.7058823529411765, 0.6509803921568628, 0.7490196078431373
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 lilac-gray seal #B4A6BF (2026-12-08 finalized); must pair with ink #2C3547 for >=4.5:1 AA."
+    },
+    "seal-highlight": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.792156862745098, 0.7529411764705882, 0.8274509803921568
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 seal radial highlight #CAC0D3."
+    },
+    "user-bubble": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9372549019607843, 0.9137254901960784, 0.8745098039215686
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 user message bubble surface #EFE9DF."
+    },
+    "gold-ink-strong": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.37254901960784315, 0.2901960784313726, 0.1843137254901961
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 strong warm gold ink #5F4A2F (6.96:1 on gold-soft)."
+    },
+    "gold-ink-chip": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.42745098039215684, 0.32941176470588235, 0.21176470588235294
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 warm gold chip ink #6D5436."
+    },
+    "gold-ink-ui": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.47843137254901963, 0.37254901960784315, 0.24313725490196078
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 warm gold UI ink #7A5F3E (4.94:1 on gold-soft)."
+    },
+    "cover-blue": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8745098039215686, 0.9019607843137255, 0.9254901960784314
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 code book cover surface #DFE6EC."
+    },
+    "cover-blue-ink": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.17254901960784313, 0.20784313725490197, 0.2784313725490196
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 code book cover ink #2C3547."
+    },
+    "cover-gold": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9019607843137255, 0.8823529411764706, 0.8313725490196079
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 doc book cover surface #E6E1D4."
+    },
+    "cover-gold-ink": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.3568627450980392, 0.2901960784313726, 0.1843137254901961
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 doc book cover ink #5B4A2F."
+    },
+    "cover-mint": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8901960784313725, 0.8980392156862745, 0.8823529411764706
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 map book cover surface #E3E5E1."
+    },
+    "cover-mint-ink": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.24705882352941178, 0.2901960784313726, 0.27058823529411763
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 map book cover ink #3F4A45."
+    },
+    "cover-rose": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9254901960784314, 0.8745098039215686, 0.8784313725490196
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 image book cover surface #ECDFE0."
+    },
+    "cover-rose-ink": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.43137254901960786, 0.23137254901960785, 0.27450980392156865
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 image book cover ink #6E3B46."
+    },
+    "term": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.08235294117647059, 0.10196078431372549, 0.13725490196078433
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 dark terminal surface #151A23."
+    },
+    "term-text": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9019607843137255, 0.9098039215686274, 0.9215686274509803
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 dark terminal primary foreground #E6E8EB."
+    },
+    "term-muted": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.6039215686274509, 0.6392156862745098, 0.6784313725490196
+        ],
+        "alpha": 1
+      },
+      "$description": "Pioneer V22 dark terminal muted foreground #9AA3AD."
     }
   },
   "pioneer": {
@@ -290,6 +488,26 @@
       "$type": "color",
       "$value": "{hazel.warm}"
     },
+    "rail": {
+      "$type": "color",
+      "$value": "{hazel.rail}"
+    },
+    "seal": {
+      "$type": "color",
+      "$value": "{hazel.seal}"
+    },
+    "seal-highlight": {
+      "$type": "color",
+      "$value": "{hazel.seal-highlight}"
+    },
+    "seal-ink": {
+      "$type": "color",
+      "$value": "{hazel.ink}"
+    },
+    "user-bubble": {
+      "$type": "color",
+      "$value": "{hazel.user-bubble}"
+    },
     "radius": {
       "$type": "dimension",
       "$value": {
@@ -301,6 +519,13 @@
       "$type": "dimension",
       "$value": {
         "value": 0.25,
+        "unit": "rem"
+      }
+    },
+    "radius-5": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0.3125,
         "unit": "rem"
       }
     },
@@ -325,6 +550,13 @@
         "unit": "rem"
       }
     },
+    "radius-10": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0.625,
+        "unit": "rem"
+      }
+    },
     "radius-12": {
       "$type": "dimension",
       "$value": {
@@ -332,10 +564,31 @@
         "unit": "rem"
       }
     },
+    "radius-14": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0.875,
+        "unit": "rem"
+      }
+    },
     "radius-16": {
       "$type": "dimension",
       "$value": {
         "value": 1,
+        "unit": "rem"
+      }
+    },
+    "radius-18": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1.125,
+        "unit": "rem"
+      }
+    },
+    "radius-20": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1.25,
         "unit": "rem"
       }
     },
