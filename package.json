@@ -39,6 +39,7 @@
     "design:external": "node tools/design-external-cli.mjs",
     "test:visual": "playwright test --config tests/e2e/playwright.visual.config.ts",
     "design:visual:candidate": "playwright test --config tests/e2e/playwright.visual-candidate.config.ts",
+    "experiment:export": "node tools/experiments/export-capture.mjs",
     "experiment:build": "node tools/experiments/build-dataset.mjs --captures docs/experiments/m5a/captures --tasks docs/experiments/m5a/v1/tasks.json --out docs/experiments/m5a/pilot-controlled",
     "experiment:analyze": "node tools/experiments/analyze.mjs --dataset docs/experiments/m5a/pilot-controlled/dataset.jsonl --tasks docs/experiments/m5a/v1/tasks.json --protocol docs/experiments/m5a/v1/protocol.json --plan docs/experiments/m5a/v1/analysis-plan.json --out docs/experiments/m5a/pilot-controlled",
     "experiment:freeze": "node tools/experiments/freeze.mjs --protocol-dir docs/experiments/m5a/v1",

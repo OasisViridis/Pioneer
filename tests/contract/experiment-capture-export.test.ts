@@ -1,0 +1,741 @@
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import type {
+  AdapterOutcome,
+  HarnessAdapterFactory,
+} from '../../apps/desktop/src/main/harness/adapter-seam';
+import {
+  assertExperimentCaptureDeidentified,
+  buildExperimentCaptureArtifact,
+  exportExperimentCapture,
+  redactExperimentString,
+  redactExperimentValue,
+  scanExperimentSensitiveValue,
+  type ExperimentCaptureMetadata,
+  type ExperimentCaptureScanFile,
+} from '../../apps/desktop/src/main/harness/experiment-capture-export';
+import {
+  RunJournal,
+  type RunJournalStore,
+} from '../../apps/desktop/src/main/harness/run-journal';
+import {
+  RunManager,
+  type RunSenderPort,
+} from '../../apps/desktop/src/main/harness/run-manager';
+import { RUN_LIMITS } from '../../apps/desktop/src/shared/contracts/pioneer-run';
+
+const webContentsId = 11;
+const windowEpoch = 2;
+const binding = { webContentsId, windowEpoch };
+const SOFTWARE_COMMIT = '13ccfe5f0c9f8cc376aec08eb21cd91162719237';
+
+const TASKS_DOCUMENT = {
+  schemaVersion: 1,
+  protocolId: 'm5a-harness-context-comparison',
+  protocolVersion: 1,
+  datasetVersion: 1,
+  corpus: {
+    corpusId: 'pioneer-demos-m1-frozen',
+    root: 'demos',
+    files: [
+      {
+        path: 'demos/README.md',
+        sha256: 'a'.repeat(64),
+        bytes: 123,
+      },
+    ],
+  },
+  tasks: [{ taskId: 't01' }, { taskId: 't02' }, { taskId: 't03' }],
+};
+
+const EXPECTED_CORPUS_SHA = createHash('sha256')
+  .update(
+    JSON.stringify([
+      { path: 'demos/README.md', sha256: 'a'.repeat(64), bytes: 123 },
+    ]),
+    'utf8',
+  )
+  .digest('hex');
+
+function memoryStore(): RunJournalStore {
+  let content: string | null = null;
+  return {
+    load: () => Promise.resolve(content),
+    save: (value) => {
+      content = value;
+      return Promise.resolve();
+    },
+  };
+}
+
+const sender: RunSenderPort = {
+  send: () => undefined,
+};
+
+function scriptedAdapterFactory(): HarnessAdapterFactory {
+  return (context, emit) => {
+    let resolveQuiescent = (): void => undefined;
+    const quiescent = new Promise<void>((resolve) => {
+      resolveQuiescent = resolve;
+    });
+    const run = async (): Promise<AdapterOutcome> => {
+      if (context.task === 'fixture:tool') {
+        const request = {
+          tool: 'read_file' as const,
+          arguments: { path: 'notes/notes.txt' },
+        };
+        emit({ type: 'tool.request', request });
+        await context.tools.execute(request);
+        emit({ type: 'text.delta', text: 'ANSWER: alpha' });
+        return {
+          status: 'success',
+          usage: { inputTokens: 111, outputTokens: 22 },
+        };
+      }
+      if (context.task === 'fixture:fail') {
+        emit({
+          type: 'text.delta',
+          text: 'Failure at C:\\Users\\oasis\\leak.txt with sk-1234567890abcdef',
+        });
+        return { status: 'failure', code: 'MODEL_FAILED' };
+      }
+      emit({
+        type: 'text.delta',
+        text: [
+          'win C:\\Users\\oasis\\private\\file.txt',
+          'posix /home/oasis/.ssh/id_rsa',
+          'home ~/.netrc',
+          'key sk-abcdef12345678',
+          'Bearer abcdef12345678',
+          'api_key=supersecretvalue',
+        ].join(' | '),
+      });
+      return {
+        status: 'success',
+        usage: { inputTokens: 1234, outputTokens: 567 },
+      };
+    };
+    let startPromise: Promise<AdapterOutcome> | null = null;
+    return {
+      start: () => {
+        startPromise = run().finally(() => {
+          resolveQuiescent();
+        });
+        return startPromise;
+      },
+      requestStop: () => undefined,
+      quiescent,
+      dispose: async () => {
+        await startPromise?.catch(() => undefined);
+      },
+    };
+  };
+}
+
+async function waitFor(probe: () => boolean, timeoutMs = 3_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!probe()) {
+    if (Date.now() > deadline) throw new Error('waitFor timed out');
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+  }
+}
+
+async function setupManager() {
+  const journalStore = memoryStore();
+  const { journal } = await RunJournal.open(journalStore);
+  const projectRoot = await realpath(
+    await mkdtemp(join(tmpdir(), 'pioneer-capture-')),
+  );
+  await mkdir(join(projectRoot, 'notes'), { recursive: true });
+  await writeFile(
+    join(projectRoot, 'notes', 'notes.txt'),
+    [
+      'C:\\Users\\oasis\\project\\secret.txt',
+      'POSIX /home/oasis/.ssh/id_rsa',
+      'key sk-1234567890abcdef',
+      'Bearer abcdef12345678',
+      '-----BEGIN PRIVATE KEY-----',
+      'MIIBVQ==',
+      '-----END PRIVATE KEY-----',
+    ].join('\n'),
+    'utf8',
+  );
+  const manager = new RunManager({
+    journal,
+    adapterFactory: scriptedAdapterFactory(),
+    adapterKind: 'controlled',
+    adapterAvailable: true,
+    modelName: null,
+    resolveProject: () =>
+      Promise.resolve({ root: projectRoot, projectName: 'fixture' }),
+    windowBindings: {
+      epochFor: (id) => (id === webContentsId ? windowEpoch : null),
+    },
+    sender,
+    limits: { ...RUN_LIMITS, runMs: 5_000, stopGraceMs: 500 },
+  });
+  return { manager, journal, projectRoot };
+}
+
+async function launchRun(
+  manager: RunManager,
+  options: {
+    sessionId: string;
+    requestId: string;
+    task: string;
+    materials?: string[];
+  },
+): Promise<string> {
+  const authorization = await manager.authorize({
+    sessionId: options.sessionId,
+    projectId: 'project:test',
+    revision: 1,
+    task: options.task,
+    materials: options.materials ?? [],
+    ...binding,
+  });
+  if (!authorization.ok) {
+    throw new Error(`authorize failed: ${authorization.code}`);
+  }
+  const started = await manager.start(
+    {
+      sessionId: options.sessionId,
+      projectId: 'project:test',
+      expectedRevision: 1,
+      requestId: options.requestId,
+      grantId: authorization.authorization.grantId,
+    },
+    binding,
+  );
+  if (!started.ok) throw new Error(`start failed: ${started.code}`);
+  return started.runId;
+}
+
+function parseNdjson(text: string): unknown[] {
+  return text
+    .split('\n')
+    .filter((line) => line.trim().length > 0)
+    .map((line) => JSON.parse(line) as unknown);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+describe('experiment capture export from real RunManager and RunJournal', () => {
+  it('exports runs with raw usage, timestamps, statuses and tool events preserved and sensitive values redacted', async () => {
+    const { manager, journal, projectRoot } = await setupManager();
+    try {
+      const toolRunId = await launchRun(manager, {
+        sessionId: 'session:tool',
+        requestId: 'request:tool',
+        task: 'fixture:tool',
+        materials: ['notes/notes.txt'],
+      });
+      await waitFor(
+        () =>
+          manager.getRunEventsSnapshot(toolRunId)?.at(-1)?.body.type ===
+            'run.completed' &&
+          journal
+            .listRecords()
+            .some(
+              (record) =>
+                record.kind === 'terminal' && record.runId === toolRunId,
+            ),
+      );
+      const usageRunId = await launchRun(manager, {
+        sessionId: 'session:usage',
+        requestId: 'request:usage',
+        task: 'fixture:usage',
+      });
+      await waitFor(
+        () =>
+          manager.getRunEventsSnapshot(usageRunId)?.at(-1)?.body.type ===
+            'run.completed' &&
+          journal
+            .listRecords()
+            .some(
+              (record) =>
+                record.kind === 'terminal' && record.runId === usageRunId,
+            ),
+      );
+      const failRunId = await launchRun(manager, {
+        sessionId: 'session:fail',
+        requestId: 'request:fail',
+        task: 'fixture:fail',
+      });
+      await waitFor(
+        () =>
+          manager.getRunEventsSnapshot(failRunId)?.at(-1)?.body.type ===
+            'run.failed' &&
+          journal
+            .listRecords()
+            .some(
+              (record) =>
+                record.kind === 'terminal' && record.runId === failRunId,
+            ),
+      );
+
+      const metadata: ExperimentCaptureMetadata = {
+        protocolVersion: 1,
+        datasetVersion: 1,
+        evidenceKind: 'controlled',
+        variantId: 'pioneer-readonly-tools',
+        harnessVersion: 'v1',
+        repetition: 1,
+        orderIndex: 2,
+        environment: {
+          softwareCommit: SOFTWARE_COMMIT,
+          dirty: false,
+          platform: 'win32-x64',
+          nodeVersion: '24.17.0',
+          electronVersion: '44.2.0',
+          provider: 'controlled',
+          modelId: 'controlled-adapter',
+          endpointOrigin: 'https://none.invalid',
+        },
+        attempts: [
+          {
+            attemptId: 'a-9001',
+            taskId: 't01',
+            variantId: 'pioneer-readonly-tools',
+            repetition: 1,
+            orderIndex: 2,
+            runId: toolRunId,
+            status: 'registered',
+          },
+          {
+            attemptId: 'a-9002',
+            taskId: 't02',
+            variantId: 'pioneer-readonly-tools',
+            repetition: 2,
+            orderIndex: 3,
+            runId: usageRunId,
+            status: 'registered',
+          },
+          {
+            attemptId: 'a-9003',
+            taskId: 't03',
+            variantId: 'pioneer-readonly-tools',
+            repetition: 3,
+            orderIndex: 4,
+            runId: failRunId,
+            status: 'registered',
+          },
+        ],
+        notRun: [],
+      };
+
+      const originalJournal = journal
+        .listRecords()
+        .filter((record) =>
+          [toolRunId, usageRunId, failRunId].includes(record.runId),
+        );
+      const originalEvents = [
+        ...(manager.getRunEventsSnapshot(toolRunId) ?? []),
+        ...(manager.getRunEventsSnapshot(usageRunId) ?? []),
+        ...(manager.getRunEventsSnapshot(failRunId) ?? []),
+      ];
+      const artifact = exportExperimentCapture({
+        journal,
+        manager,
+        tasksDocument: TASKS_DOCUMENT,
+        metadata,
+        sensitiveRoots: [projectRoot],
+      });
+
+      expect(artifact.capture.environment.corpusId).toBe(
+        'pioneer-demos-m1-frozen',
+      );
+      expect(artifact.capture.environment.corpusManifestSha256).toBe(
+        EXPECTED_CORPUS_SHA,
+      );
+      expect(artifact.capture.attempts).toHaveLength(3);
+      expect(manager.getRunEventsSnapshot('run:missing')).toBeNull();
+
+      const parsedCapture = JSON.parse(
+        artifact.files['capture.json'],
+      ) as ExperimentCaptureMetadata;
+      expect(parsedCapture.variantId).toBe('pioneer-readonly-tools');
+      const parsedJournal = parseNdjson(artifact.files['journal.ndjson']);
+      expect(parsedJournal).toEqual(originalJournal);
+      const parsedEvents = parseNdjson(artifact.files['events.ndjson']);
+      expect(parsedEvents).toHaveLength(originalEvents.length);
+
+      for (const [index, original] of originalEvents.entries()) {
+        const parsed = parsedEvents[index];
+        if (!isRecord(parsed)) throw new Error('expected event record');
+        const body = parsed.body;
+        if (!isRecord(body)) throw new Error('expected event body');
+        expect(parsed.runId).toBe(original.runId);
+        expect(parsed.sessionId).toBe(original.sessionId);
+        expect(parsed.projectId).toBe(original.projectId);
+        expect(parsed.revision).toBe(original.revision);
+        expect(parsed.seq).toBe(original.seq);
+        expect(parsed.at).toBe(original.at);
+        expect(parsed.source).toBe(original.source);
+        expect(parsed.adapter).toBe(original.adapter);
+        expect(body.type).toBe(original.body.type);
+      }
+
+      const toolEvents = parsedEvents.filter(
+        (event): event is Record<string, unknown> =>
+          isRecord(event) && event.runId === toolRunId,
+      );
+      const toolResult = toolEvents.find(
+        (event) => isRecord(event.body) && event.body.type === 'tool.result',
+      );
+      if (
+        !isRecord(toolResult) ||
+        !isRecord(toolResult.body) ||
+        !isRecord(toolResult.body.result)
+      ) {
+        throw new Error('missing tool.result');
+      }
+      const toolText = toolResult.body.result.text;
+      expect(typeof toolText).toBe('string');
+      if (typeof toolText === 'string') {
+        expect(toolText).toContain('[REDACTED:windows-absolute-path]');
+        expect(toolText).toContain('[REDACTED:posix-absolute-path]');
+        expect(toolText).toContain('[REDACTED:credential-sk]');
+        expect(toolText).toContain('[REDACTED:credential-bearer]');
+        expect(toolText).toContain('[REDACTED:credential-pem]');
+        for (const secret of [
+          'C:\\Users\\oasis',
+          '/home/oasis',
+          'sk-1234567890abcdef',
+          'abcdef12345678',
+          'MIIBVQ',
+        ]) {
+          expect(toolText).not.toContain(secret);
+        }
+      }
+      expect(toolResult.body.result.status).toBe('succeeded');
+
+      const usageEvents = parsedEvents.filter(
+        (event): event is Record<string, unknown> =>
+          isRecord(event) && event.runId === usageRunId,
+      );
+      const usageCompleted = usageEvents.find(
+        (event) => isRecord(event.body) && event.body.type === 'run.completed',
+      );
+      if (!isRecord(usageCompleted) || !isRecord(usageCompleted.body)) {
+        throw new Error('missing usage run.completed');
+      }
+      expect(usageCompleted.body.usage).toEqual({
+        inputTokens: 1234,
+        outputTokens: 567,
+      });
+      const usageDelta = usageEvents.find(
+        (event) => isRecord(event.body) && event.body.type === 'text.delta',
+      );
+      if (
+        !isRecord(usageDelta) ||
+        !isRecord(usageDelta.body) ||
+        typeof usageDelta.body.text !== 'string'
+      ) {
+        throw new Error('missing usage text.delta');
+      }
+      const usageText = usageDelta.body.text;
+      expect(usageText).not.toContain(projectRoot);
+      expect(usageText).toContain('[REDACTED:path]');
+      expect(usageText).toContain('[REDACTED:windows-absolute-path]');
+      expect(usageText).toContain('[REDACTED:posix-absolute-path]');
+      expect(usageText).toContain('[REDACTED:credential-sk]');
+      expect(usageText).toContain('[REDACTED:credential-bearer]');
+      expect(usageText).toContain('[REDACTED:credential-assignment]');
+      for (const secret of [
+        'C:\\Users\\oasis',
+        '/home/oasis',
+        '~/.netrc',
+        'sk-abcdef12345678',
+        'Bearer abcdef12345678',
+        'supersecretvalue',
+      ]) {
+        expect(usageText).not.toContain(secret);
+      }
+
+      const failRunEvents = manager.getRunEventsSnapshot(failRunId) ?? [];
+      const originalFailTerminal = journal
+        .listRecords()
+        .find(
+          (record) => record.kind === 'terminal' && record.runId === failRunId,
+        );
+      const parsedFailTerminal = parsedJournal.find(
+        (record) =>
+          isRecord(record) &&
+          record.runId === failRunId &&
+          record.kind === 'terminal',
+      );
+      expect(parsedFailTerminal).toEqual(originalFailTerminal);
+      expect(
+        failRunEvents.some(
+          (event) =>
+            event.body.type === 'run.failed' &&
+            event.body.code === 'MODEL_FAILED',
+        ),
+      ).toBe(true);
+      expect(
+        parsedEvents.some(
+          (event) =>
+            isRecord(event) &&
+            event.runId === failRunId &&
+            isRecord(event.body) &&
+            event.body.type === 'run.failed' &&
+            event.body.code === 'MODEL_FAILED',
+        ),
+      ).toBe(true);
+
+      const scanFiles: ExperimentCaptureScanFile[] = [
+        {
+          file: 'capture.json',
+          text: artifact.files['capture.json'],
+          format: 'json',
+        },
+        {
+          file: 'journal.ndjson',
+          text: artifact.files['journal.ndjson'],
+          format: 'ndjson',
+        },
+        {
+          file: 'events.ndjson',
+          text: artifact.files['events.ndjson'],
+          format: 'ndjson',
+        },
+      ];
+      expect(() => {
+        assertExperimentCaptureDeidentified(scanFiles);
+      }).not.toThrow();
+      for (const file of scanFiles) {
+        for (const secret of [
+          'C:\\\\Users\\\\oasis',
+          '/home/oasis',
+          'sk-1234567890abcdef',
+          'sk-abcdef12345678',
+          'abcdef12345678',
+          'supersecretvalue',
+          projectRoot,
+        ]) {
+          expect(file.text).not.toContain(secret);
+        }
+      }
+    } finally {
+      await manager.shutdown();
+      await rm(projectRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('redacts paths, home directories and credentials deterministically without mutating input', () => {
+    const source = [
+      'C:\\Users\\oasis\\project\\file.txt',
+      'D:\\Archive\\other.txt',
+      '/home/oasis/.ssh/id_rsa',
+      '~/private/notes.txt',
+      '\\\\fileserver\\share\\a.txt',
+      'Bearer abcdef12345678',
+      'sk-1234567890abcdef',
+      'api_key=supersecretvalue',
+      'ghp_123456789012345678901234',
+      '-----BEGIN PRIVATE KEY-----',
+      'MIIBVQ==',
+      '-----END PRIVATE KEY-----',
+    ].join(' | ');
+    const redacted = redactExperimentString(source, {
+      sensitiveRoots: ['C:\\Users\\oasis\\project'],
+    });
+    expect(
+      redactExperimentString(source, {
+        sensitiveRoots: ['C:\\Users\\oasis\\project'],
+      }),
+    ).toBe(redacted);
+    expect(redacted).toContain('[REDACTED:path]');
+    expect(redacted).toContain('[REDACTED:windows-absolute-path]');
+    expect(redacted).toContain('[REDACTED:posix-absolute-path]');
+    expect(redacted).toContain('[REDACTED:unc-path]');
+    expect(redacted).toContain('[REDACTED:credential-bearer]');
+    expect(redacted).toContain('[REDACTED:credential-sk]');
+    expect(redacted).toContain('[REDACTED:credential-assignment]');
+    expect(redacted).toContain('[REDACTED:credential-token]');
+    expect(redacted).toContain('[REDACTED:credential-pem]');
+    expect(scanExperimentSensitiveValue(redacted)).toBeNull();
+
+    for (const raw of [
+      'C:\\Users\\oasis\\file.txt',
+      '/home/oasis/.ssh/id_rsa',
+      'Bearer abcdef12345678',
+      'sk-1234567890abcdef',
+      '-----BEGIN PRIVATE KEY-----',
+      'ghp_123456789012345678901234',
+    ]) {
+      expect(scanExperimentSensitiveValue(raw)).not.toBeNull();
+    }
+    expect(scanExperimentSensitiveValue('ANSWER: alpha')).toBeNull();
+
+    const original = {
+      nested: {
+        text: 'secret sk-1234567890abcdef at C:\\Users\\oasis\\file.txt',
+      },
+      list: ['Bearer abcdef12345678', 42],
+    };
+    const snapshot = structuredClone(original);
+    const cloned = redactExperimentValue(original);
+    expect(original).toEqual(snapshot);
+    expect(cloned).not.toEqual(snapshot);
+    expect(JSON.stringify(cloned)).not.toContain('sk-1234567890abcdef');
+    expect(JSON.stringify(cloned)).not.toContain('C:\\Users\\oasis');
+    expect(cloned.list[1]).toBe(42);
+  });
+
+  it('de-identification scan is fail-closed and export rejects invalid metadata or missing runs', () => {
+    const leakyFiles: ExperimentCaptureScanFile[] = [
+      {
+        file: 'capture.json',
+        text: JSON.stringify({
+          environment: { corpusId: 'C:\\Users\\oasis\\secret' },
+        }),
+        format: 'json',
+      },
+    ];
+    expect(() => {
+      assertExperimentCaptureDeidentified(leakyFiles);
+    }).toThrow(/windows-absolute-path/);
+    expect(() => {
+      assertExperimentCaptureDeidentified([
+        {
+          file: 'events.ndjson',
+          text: `${JSON.stringify({
+            body: { type: 'text.delta', text: 'token sk-1234567890abcdef' },
+          })}\n`,
+          format: 'ndjson',
+        },
+      ]);
+    }).toThrow(/credential-sk/);
+    expect(() => {
+      assertExperimentCaptureDeidentified([
+        {
+          file: 'events.ndjson',
+          text: `${JSON.stringify({
+            body: { type: 'text.delta', text: 'clean answer' },
+          })}\n`,
+          format: 'ndjson',
+        },
+      ]);
+    }).not.toThrow();
+
+    expect(() =>
+      buildExperimentCaptureArtifact({
+        journalRecords: [],
+        events: [],
+        tasksDocument: TASKS_DOCUMENT,
+        metadata: {
+          evidenceKind: 'controlled',
+          variantId: 'pioneer-readonly-tools',
+          harnessVersion: 'v1',
+          repetition: 1,
+          orderIndex: 2,
+          environment: {
+            softwareCommit: SOFTWARE_COMMIT,
+            dirty: false,
+            platform: 'win32-x64',
+            nodeVersion: '24.17.0',
+            electronVersion: '44.2.0',
+            provider: 'controlled',
+            modelId: 'controlled-adapter',
+            endpointOrigin: 'https://none.invalid',
+          },
+          attempts: [
+            {
+              attemptId: 'a-9004',
+              taskId: 't01',
+              variantId: 'pioneer-readonly-tools',
+              repetition: 1,
+              orderIndex: 2,
+              runId: 'run:missing',
+              status: 'registered',
+            },
+          ],
+        },
+      }),
+    ).toThrow(/no journal accept record/);
+
+    expect(() =>
+      buildExperimentCaptureArtifact({
+        journalRecords: [],
+        events: [],
+        tasksDocument: TASKS_DOCUMENT,
+        metadata: {
+          evidenceKind: 'controlled',
+          variantId: 'pioneer-readonly-tools',
+          harnessVersion: 'v1',
+          repetition: 1,
+          orderIndex: 2,
+          environment: {
+            softwareCommit: SOFTWARE_COMMIT,
+            dirty: false,
+            platform: 'win32-x64',
+            nodeVersion: '24.17.0',
+            electronVersion: '44.2.0',
+            provider: 'controlled',
+            modelId: 'controlled-adapter',
+            endpointOrigin: 'https://none.invalid',
+            corpusId: 'wrong-corpus',
+          },
+          attempts: [
+            {
+              attemptId: 'a-9005',
+              taskId: 't01',
+              variantId: 'pioneer-readonly-tools',
+              repetition: 1,
+              orderIndex: 2,
+              runId: 'run:missing',
+              status: 'registered',
+            },
+          ],
+        },
+      }),
+    ).toThrow(/corpusId/);
+
+    expect(() =>
+      exportExperimentCapture({
+        journal: { listRecords: () => [] },
+        manager: { getRunEventsSnapshot: () => null },
+        tasksDocument: TASKS_DOCUMENT,
+        metadata: {
+          evidenceKind: 'controlled',
+          variantId: 'pioneer-readonly-tools',
+          harnessVersion: 'v1',
+          repetition: 1,
+          orderIndex: 2,
+          environment: {
+            softwareCommit: SOFTWARE_COMMIT,
+            dirty: false,
+            platform: 'win32-x64',
+            nodeVersion: '24.17.0',
+            electronVersion: '44.2.0',
+            provider: 'controlled',
+            modelId: 'controlled-adapter',
+            endpointOrigin: 'https://none.invalid',
+          },
+          attempts: [
+            {
+              attemptId: 'a-9006',
+              taskId: 't01',
+              variantId: 'pioneer-readonly-tools',
+              repetition: 1,
+              orderIndex: 2,
+              runId: 'run:missing',
+              status: 'registered',
+            },
+          ],
+        },
+      }),
+    ).toThrow(/events are unavailable/);
+  });
+});

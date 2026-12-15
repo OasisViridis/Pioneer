@@ -191,4 +191,9 @@ export class RunJournal {
   snapshot(): RunJournalRecord[] {
     return structuredClone(this.records);
   }
+
+  /** Read-only record snapshot for experiment capture export. */
+  listRecords(): RunJournalRecord[] {
+    return this.snapshot();
+  }
 }
