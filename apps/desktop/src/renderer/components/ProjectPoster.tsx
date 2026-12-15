@@ -7,8 +7,13 @@ import {
   projectCoverKind,
   relativeTime,
   sessionStatusView,
-  workspaceInitial,
 } from './library-model';
+import {
+  V22_COVER_TINT,
+  V22CoverPlate,
+  V22Icon,
+  workspaceMonogram,
+} from './V22Primitives';
 
 export interface ProjectPosterProps {
   project: ProjectSummary;
@@ -21,13 +26,6 @@ export interface ProjectPosterProps {
   onOpenRecent: (project: ProjectSummary) => void;
   onTogglePin: (project: ProjectSummary, pinned: boolean) => void;
   unavailableReason?: string;
-}
-
-function seedNumber(seed: string): number {
-  let value = 0;
-  for (const character of seed)
-    value = (value * 31 + character.charCodeAt(0)) >>> 0;
-  return value;
 }
 
 export function ProjectPoster({
@@ -44,11 +42,11 @@ export function ProjectPoster({
 }: ProjectPosterProps): React.JSX.Element {
   const reasonId = useId();
   const unavailable = unavailableReason !== undefined;
-  const seed = seedNumber(project.coverSeed);
   const coverKind = projectCoverKind(project);
+  const tint = V22_COVER_TINT[coverKind];
   const coverStyle = {
-    '--cover-hue-a': String(seed % 360),
-    '--cover-hue-b': String((seed * 7 + 83) % 360),
+    '--v22-cover-bg': tint.bg,
+    '--v22-cover-ink': tint.ink,
   } as CSSProperties;
   const tones = Array.from(
     new Set(sessions.map((session) => sessionStatusView(session).tone)),
@@ -63,6 +61,11 @@ export function ProjectPoster({
         : Math.max(latest ?? 0, session.lastActivityAt),
     null,
   );
+  const techEyebrow =
+    project.technologies.length > 0
+      ? project.technologies.slice(0, 3).join(' · ')
+      : coverKindLabels[coverKind];
+
   return (
     <article
       className={
@@ -90,10 +93,26 @@ export function ProjectPoster({
             data-cover={coverKind}
             style={coverStyle}
           >
-            <span className="project-poster__cover-lines" />
-            <span className="project-poster__initial">
-              {workspaceInitial(project.name)}
+            <span className="v22-cover__grain" />
+            <span className="v22-cover__spine" />
+            <span className="v22-cover__inner-frame" />
+            <span className="v22-cover__head">
+              <span className="v22-cover__eyebrow">{techEyebrow}</span>
+              <span className="v22-cover__title">{project.name}</span>
+              <span className="v22-cover__rule" />
             </span>
+            <span className="v22-cover__plate-wrap">
+              <V22CoverPlate kind={coverKind} />
+            </span>
+            <span className="v22-cover__path">~/{project.name}</span>
+            <span className="v22-cover__seal">
+              {workspaceMonogram(project.name)}
+            </span>
+            {readOnly ? (
+              <span className="v22-cover__lock">
+                <V22Icon name="lock" size={11} />
+              </span>
+            ) : null}
             {runningCount > 0 ? (
               <span className="project-poster__running">
                 {runningCount} 运行中
@@ -102,20 +121,32 @@ export function ProjectPoster({
           </span>
           <span className="project-poster__body">
             <span className="project-poster__name">
-              {project.name}
+              <span className="project-poster__title-text">{project.name}</span>
               {readOnly ? (
                 <span className="project-poster__lock">
-                  <span aria-hidden="true">锁</span> 只读
+                  <V22Icon name="lock" size={9} />
+                  只读
                 </span>
+              ) : null}
+              {pinned ? (
+                <V22Icon
+                  name="pin"
+                  size={11}
+                  className="project-poster__pinned-icon"
+                />
               ) : null}
             </span>
             <span className="project-poster__technologies">
               <span className="project-poster__kind">
                 {coverKindLabels[coverKind]}
               </span>
-              {project.technologies.length > 0
-                ? project.technologies.slice(0, 2).join(' · ')
-                : '本地文件夹'}
+              <span className="project-poster__summary">
+                {project.description?.trim()
+                  ? project.description
+                  : project.technologies.length > 0
+                    ? project.technologies.slice(0, 2).join(' · ')
+                    : '本地文件夹'}
+              </span>
             </span>
             <span
               className={

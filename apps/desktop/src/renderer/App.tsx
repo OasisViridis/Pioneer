@@ -1,17 +1,48 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectSummary } from '../shared/contracts/catalog';
+import { Modal } from './components/Modal';
 import { ProjectLibrary } from './components/ProjectLibrary';
-import { SettingsView } from './components/SettingsView';
 import { SessionTabStrip } from './components/SessionTabStrip';
 import { SessionWorkbench } from './components/SessionWorkbench';
-import { Modal } from './components/Modal';
+import { SettingsView } from './components/SettingsView';
+import { V22Icon } from './components/V22Primitives';
 import { useCatalog } from './hooks/use-catalog';
 import { useSessionState } from './hooks/use-session-state';
+import {
+  canNavigateBack,
+  canNavigateForward,
+  createNavigationHistory,
+  currentNavigationTarget,
+  navigateBack,
+  navigateForward,
+  pruneNavigationHistory,
+  pushNavigation,
+  type NavigationHistoryState,
+  type NavigationTarget,
+} from './state/navigation-history';
 import './styles/motion.css';
+
+function isTextInputElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    target.isContentEditable
+  );
+}
 
 export const App = (): React.JSX.Element => {
   const catalog = useCatalog();
   const sessions = useSessionState(window.pioneer);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [navHistory, setNavHistory] = useState<NavigationHistoryState>(() =>
+    createNavigationHistory('library'),
+  );
+  const hydratedRef = useRef(false);
+  const navStepRef = useRef(false);
+
   useEffect(() => {
     let current = true;
     void window.pioneer.settings
@@ -25,7 +56,106 @@ export const App = (): React.JSX.Element => {
       current = false;
     };
   }, []);
+
   const { state, dispatch } = sessions;
+
+  const validNavTargets = useMemo(
+    () =>
+      new Set<NavigationTarget>([
+        'library',
+        'settings',
+        ...state.sessions.map((session) => session.id),
+      ]),
+    [state.sessions],
+  );
+
+  useEffect(() => {
+    if (sessions.phase !== 'ready') {
+      hydratedRef.current = false;
+      return;
+    }
+    if (!hydratedRef.current) {
+      hydratedRef.current = true;
+      setNavHistory(createNavigationHistory(state.activeTabId));
+      return;
+    }
+    if (navStepRef.current) {
+      navStepRef.current = false;
+      setNavHistory((current) =>
+        pruneNavigationHistory(current, validNavTargets),
+      );
+      return;
+    }
+    setNavHistory((current) =>
+      pushNavigation(
+        pruneNavigationHistory(current, validNavTargets),
+        state.activeTabId,
+      ),
+    );
+  }, [sessions.phase, state.activeTabId, validNavTargets]);
+
+  const navigateToTarget = useCallback(
+    (target: NavigationTarget): void => {
+      if (target === state.activeTabId) return;
+      const dispatched =
+        target === 'library' ||
+        target === 'settings' ||
+        state.openSessionIds.includes(target)
+          ? dispatch({ type: 'ACTIVATE_TAB', tabId: target })
+          : dispatch({ type: 'OPEN_SESSION', id: target });
+      if (dispatched) navStepRef.current = true;
+    },
+    [dispatch, state.activeTabId, state.openSessionIds],
+  );
+
+  const handleNavBack = useCallback((): void => {
+    const next = navigateBack(navHistory);
+    if (next === navHistory) return;
+    setNavHistory(next);
+    navigateToTarget(currentNavigationTarget(next));
+  }, [navHistory, navigateToTarget]);
+
+  const handleNavForward = useCallback((): void => {
+    const next = navigateForward(navHistory);
+    if (next === navHistory) return;
+    setNavHistory(next);
+    navigateToTarget(currentNavigationTarget(next));
+  }, [navHistory, navigateToTarget]);
+
+  useEffect(() => {
+    const handleGlobalShortcut = (event: KeyboardEvent): void => {
+      if (event.isComposing) return;
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.code === 'KeyB'
+      ) {
+        if (isTextInputElement(event.target)) return;
+        event.preventDefault();
+        setSidebarCollapsed((collapsed) => !collapsed);
+        return;
+      }
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+        return;
+      if (isTextInputElement(event.target)) return;
+      if (event.code === 'Digit0') {
+        event.preventDefault();
+        dispatch({ type: 'ACTIVATE_TAB', tabId: 'library' });
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        handleNavBack();
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        handleNavForward();
+      }
+    };
+    window.addEventListener('keydown', handleGlobalShortcut);
+    return () => {
+      window.removeEventListener('keydown', handleGlobalShortcut);
+    };
+  }, [dispatch, handleNavBack, handleNavForward]);
+
   const active = state.sessions.find(
     (session) => session.id === state.activeTabId,
   );
@@ -47,103 +177,137 @@ export const App = (): React.JSX.Element => {
       <div className="app-content" inert={sessions.closePhase !== null}>
         {sessions.phase === 'ready' ? (
           <>
-            <SessionTabStrip state={state} dispatch={dispatch} />
-            {state.activeTabId === 'library' ? (
-              <section
-                aria-labelledby="tab-library"
-                className="workspace-panel"
-                id="panel-library"
-                role="tabpanel"
-              >
-                <ProjectLibrary
-                  {...catalog}
-                  openIds={state.openSessionIds}
-                  onCreateSession={createSession}
-                  onOpenSession={(id) => {
-                    dispatch({ type: 'OPEN_SESSION', id });
+            <SessionTabStrip
+              state={state}
+              dispatch={dispatch}
+              collapsed={sidebarCollapsed}
+              onToggleCollapse={() => {
+                setSidebarCollapsed((collapsed) => !collapsed);
+              }}
+              canGoBack={canNavigateBack(navHistory)}
+              canGoForward={canNavigateForward(navHistory)}
+              onNavBack={handleNavBack}
+              onNavForward={handleNavForward}
+              projects={catalog.result?.projects ?? []}
+              readOnlyProjectIds={state.readOnlyProjectIds ?? []}
+              pinnedProjectIds={state.pinnedProjectIds ?? []}
+              onCreateSession={createSession}
+            />
+            <div
+              className="app-main"
+              data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}
+            >
+              {sidebarCollapsed ? (
+                <button
+                  type="button"
+                  className="v22-sidebar-expand"
+                  aria-label="展开侧栏"
+                  title="展开侧栏 (Ctrl+B)"
+                  onClick={() => {
+                    setSidebarCollapsed(false);
                   }}
-                  onTogglePin={(project, pinned) => {
-                    dispatch({
-                      type: 'SET_PROJECT_PINNED',
-                      projectId: project.id,
-                      pinned,
-                    });
-                  }}
-                  onToggleReadOnly={(project, readOnly) => {
-                    dispatch({
-                      type: 'SET_PROJECT_READ_ONLY',
-                      projectId: project.id,
-                      readOnly,
-                    });
-                  }}
-                  pinnedProjectIds={state.pinnedProjectIds ?? []}
-                  readOnlyProjectIds={state.readOnlyProjectIds ?? []}
-                  sessions={state.sessions}
-                />
-              </section>
-            ) : state.activeTabId === 'settings' ? (
-              <section
-                aria-labelledby="tab-settings"
-                className="workspace-panel"
-                id="panel-settings"
-                role="tabpanel"
-              >
-                <SettingsView
-                  chooseRoot={catalog.chooseRoot}
-                  busy={catalog.busy}
-                  error={catalog.error}
-                  rootPath={catalog.result?.rootPath ?? null}
-                  stale={catalog.stale}
-                  warnings={catalog.result?.warnings ?? []}
-                />
-              </section>
-            ) : active ? (
-              <section
-                aria-labelledby={`tab-${active.id}`}
-                className="workspace-panel session-host"
-                id={`panel-${active.id}`}
-                role="tabpanel"
-              >
-                <SessionWorkbench
-                  key={active.id}
-                  session={active}
-                  sourceSession={state.sessions.find(
-                    (session) => session.id === active.branchOrigin?.sessionId,
-                  )}
-                  workspaceReadOnly={
-                    state.readOnlyProjectIds?.includes(active.project.id) ??
-                    false
-                  }
-                  onBranch={(sourceId, messageIndex) =>
-                    dispatch({
-                      type: 'BRANCH_FROM_MESSAGE',
-                      id: `session:${crypto.randomUUID()}`,
-                      sourceId,
-                      messageIndex,
-                    })
-                  }
-                  dispatch={dispatch}
-                  saveStatus={sessions.saveStatus}
-                />
-              </section>
-            ) : null}
-            <footer className="persistence-footer">
-              <span className="save-status" role="status">
-                {saveCopy}
-              </span>
-              {sessions.saveStatus.status === 'error' ? (
-                <>
-                  <p role="alert">保存失败。当前内容仍留在窗口里，请重试。</p>
-                  <button
-                    type="button"
-                    className="quiet-button"
-                    onClick={sessions.retry}
-                  >
-                    重试保存
-                  </button>
-                </>
+                >
+                  <V22Icon name="sidebar" size={15} />
+                </button>
               ) : null}
-            </footer>
+              {state.activeTabId === 'library' ? (
+                <section
+                  aria-labelledby="tab-library"
+                  className="workspace-panel workspace-panel--home"
+                  id="panel-library"
+                  role="tabpanel"
+                >
+                  <ProjectLibrary
+                    {...catalog}
+                    openIds={state.openSessionIds}
+                    onCreateSession={createSession}
+                    onOpenSession={(id) => {
+                      dispatch({ type: 'OPEN_SESSION', id });
+                    }}
+                    onTogglePin={(project, pinned) => {
+                      dispatch({
+                        type: 'SET_PROJECT_PINNED',
+                        projectId: project.id,
+                        pinned,
+                      });
+                    }}
+                    onToggleReadOnly={(project, readOnly) => {
+                      dispatch({
+                        type: 'SET_PROJECT_READ_ONLY',
+                        projectId: project.id,
+                        readOnly,
+                      });
+                    }}
+                    pinnedProjectIds={state.pinnedProjectIds ?? []}
+                    readOnlyProjectIds={state.readOnlyProjectIds ?? []}
+                    sessions={state.sessions}
+                  />
+                </section>
+              ) : state.activeTabId === 'settings' ? (
+                <section
+                  aria-labelledby="tab-settings"
+                  className="workspace-panel"
+                  id="panel-settings"
+                  role="tabpanel"
+                >
+                  <SettingsView
+                    chooseRoot={catalog.chooseRoot}
+                    busy={catalog.busy}
+                    error={catalog.error}
+                    rootPath={catalog.result?.rootPath ?? null}
+                    stale={catalog.stale}
+                    warnings={catalog.result?.warnings ?? []}
+                  />
+                </section>
+              ) : active ? (
+                <section
+                  aria-labelledby={`tab-${active.id}`}
+                  className="workspace-panel session-host"
+                  id={`panel-${active.id}`}
+                  role="tabpanel"
+                >
+                  <SessionWorkbench
+                    key={active.id}
+                    session={active}
+                    sourceSession={state.sessions.find(
+                      (session) =>
+                        session.id === active.branchOrigin?.sessionId,
+                    )}
+                    workspaceReadOnly={
+                      state.readOnlyProjectIds?.includes(active.project.id) ??
+                      false
+                    }
+                    onBranch={(sourceId, messageIndex) =>
+                      dispatch({
+                        type: 'BRANCH_FROM_MESSAGE',
+                        id: `session:${crypto.randomUUID()}`,
+                        sourceId,
+                        messageIndex,
+                      })
+                    }
+                    dispatch={dispatch}
+                    saveStatus={sessions.saveStatus}
+                  />
+                </section>
+              ) : null}
+              <footer className="persistence-footer">
+                <span className="save-status" role="status">
+                  {saveCopy}
+                </span>
+                {sessions.saveStatus.status === 'error' ? (
+                  <>
+                    <p role="alert">保存失败。当前内容仍留在窗口里，请重试。</p>
+                    <button
+                      type="button"
+                      className="quiet-button"
+                      onClick={sessions.retry}
+                    >
+                      重试保存
+                    </button>
+                  </>
+                ) : null}
+              </footer>
+            </div>
           </>
         ) : sessions.phase === 'loading' ? (
           <p className="empty-state" role="status">
