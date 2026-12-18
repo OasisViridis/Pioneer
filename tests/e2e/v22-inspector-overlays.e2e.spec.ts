@@ -386,3 +386,179 @@ test('V22 #157: inspector re-opening, mention Escape draft preservation, and liv
     expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
   }
 });
+
+test('V22 #158: read-only cover pin geometry, focus traps, Inbox undo, keyboard triage & IME Escape guard', async ({}, info) => {
+  const beforeHash = await captureFixtureHash(fixtureRoot);
+  const userDataDir = info.outputPath('user-data');
+  await mkdir(userDataDir, { recursive: true });
+  const scriptPath = info.outputPath('fail-158-script.json');
+  await writeFile(
+    scriptPath,
+    JSON.stringify({ steps: [{ action: 'fail', code: 'MODEL_FAILED' }] }),
+    'utf8',
+  );
+
+  const app = await launchApp(fixtureRoot, userDataDir, scriptPath);
+  try {
+    const page = await app.firstWindow();
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 840);
+    });
+
+    // (1) Read-only pinned poster: .v22-cover__lock and .project-poster__pin do not overlap.
+    const alphaPoster = page.locator('.project-poster', {
+      hasText: 'alpha-app',
+    });
+    await alphaPoster
+      .getByRole('button', { name: 'Open project alpha-app' })
+      .click();
+    await page.getByRole('button', { name: '设为只读', exact: true }).click();
+    await alphaPoster.getByRole('button', { name: '置顶 alpha-app' }).click();
+    const lockBox = await alphaPoster.locator('.v22-cover__lock').boundingBox();
+    const pinBox = await alphaPoster
+      .locator('.project-poster__pin')
+      .boundingBox();
+    expect(lockBox).not.toBeNull();
+    expect(pinBox).not.toBeNull();
+    if (lockBox && pinBox) {
+      const overlaps =
+        pinBox.x < lockBox.x + lockBox.width &&
+        pinBox.x + pinBox.width > lockBox.x &&
+        pinBox.y < lockBox.y + lockBox.height &&
+        pinBox.y + pinBox.height > lockBox.y;
+      expect(overlaps, 'Pin button must not overlap read-only cover lock').toBe(
+        false,
+      );
+    }
+
+    // (2) IME keyCode === 229 Escape must not clear Home search input.
+    const homeSearch = page.getByRole('searchbox', {
+      name: '搜索会话与工作区',
+      exact: true,
+    });
+    await homeSearch.fill('alpha');
+    await homeSearch.dispatchEvent('keydown', { key: 'Escape', keyCode: 229 });
+    await expect(homeSearch).toHaveValue('alpha');
+    await homeSearch.press('Escape');
+    await expect(homeSearch).toHaveValue('');
+
+    // Create a session and trigger a failure so Inbox has an item.
+    await newSessionForProject(page, 'alpha-app', 'v22-158-session');
+
+    // (3) Sidebar active-row triage buttons are keyboard-reachable (tabIndex=0).
+    await expect(
+      page
+        .locator('.v22-thread-row')
+        .first()
+        .getByRole('button', { name: '暂缓 v22-158-session' }),
+    ).toHaveAttribute('tabindex', '0');
+    await expect(
+      page
+        .locator('.v22-thread-row')
+        .first()
+        .getByRole('button', { name: '收尾 v22-158-session' }),
+    ).toHaveAttribute('tabindex', '0');
+
+    // Inline rename Escape does not commit via onBlur.
+    await page
+      .getByRole('tab', { name: 'v22-158-session', exact: true })
+      .press('F2');
+    const renameInput = page.getByRole('textbox', {
+      name: '重命名标签',
+      exact: true,
+    });
+    await expect(renameInput).toBeVisible();
+    await renameInput.fill('不应保存的新名称');
+    await renameInput.press('Escape');
+    await expect(
+      page.getByRole('tab', { name: 'v22-158-session', exact: true }),
+    ).toBeVisible();
+
+    // Trigger failure so Inbox has a real attention item.
+    await page.locator('details.run-log summary').click();
+    await page.getByRole('textbox', { name: '运行任务' }).fill('触发失败');
+    await page.getByRole('button', { name: '启动运行', exact: true }).click();
+    await expect(page.locator('.run-status')).toContainText('模型调用失败', {
+      timeout: 15_000,
+    });
+
+    // (4) Inbox × restores focus and snooze toast '撤回' restores the item.
+    const inboxTrigger = page.getByRole('button', {
+      name: '收件箱',
+      exact: true,
+    });
+    await inboxTrigger.click();
+    const inboxDialog = page.getByRole('dialog', {
+      name: '收件箱',
+      exact: true,
+    });
+    await expect(inboxDialog).toBeVisible();
+    await inboxDialog
+      .getByRole('button', { name: '暂缓 v22-158-session', exact: true })
+      .click();
+    await expect(page.locator('.v22-pending-pill')).toHaveCount(0);
+    const undoBtn = page
+      .getByRole('region', { name: '通知' })
+      .getByRole('button', { name: '撤回', exact: true });
+    await expect(undoBtn).toBeVisible();
+    await undoBtn.click();
+    await expect(page.locator('.v22-pending-pill')).toHaveText('1');
+    if ((await inboxDialog.count()) === 0) {
+      await inboxTrigger.click();
+      await expect(inboxDialog).toBeVisible();
+    }
+    await expect(
+      inboxDialog.getByRole('list', { name: '等你处理' }),
+    ).toContainText('v22-158-session');
+    await inboxDialog
+      .getByRole('button', { name: '关闭收件箱', exact: true })
+      .click();
+    await expect(inboxDialog).toHaveCount(0);
+    await expect(inboxTrigger).toBeFocused();
+
+    // (5) CommandPalette guards Ctrl+B, traps Tab/Shift+Tab, and Alt+0 closes it.
+    await page.keyboard.press('Control+k');
+    const paletteDialog = page.getByRole('dialog', {
+      name: '命令面板',
+      exact: true,
+    });
+    await expect(paletteDialog).toBeVisible();
+    await page.keyboard.press('Control+b');
+    await expect(page.locator('.v22-sidebar')).toBeVisible();
+
+    const searchInput = paletteDialog.getByRole('textbox', {
+      name: '搜索命令或线程',
+      exact: true,
+    });
+    await expect(searchInput).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    expect(
+      await paletteDialog.evaluate((el) => el.contains(document.activeElement)),
+    ).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect(searchInput).toBeFocused();
+
+    // Clicking outside search input into dialog list or body and pressing Alt+0 closes palette.
+    await page.locator('.v22-palette__item').first().focus();
+    await page.keyboard.press('Alt+0');
+    await expect(paletteDialog).toHaveCount(0);
+    await expect(page.locator('#panel-library')).toBeVisible();
+
+    // (6) Sidebar search IME keyCode === 229 Escape guard.
+    const sidebarSearch = page.getByRole('searchbox', {
+      name: '搜索线程',
+      exact: true,
+    });
+    await sidebarSearch.fill('v22-158');
+    await sidebarSearch.dispatchEvent('keydown', {
+      key: 'Escape',
+      keyCode: 229,
+    });
+    await expect(sidebarSearch).toHaveValue('v22-158');
+    await sidebarSearch.press('Escape');
+    await expect(sidebarSearch).toHaveValue('');
+  } finally {
+    await app.close();
+    expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
+  }
+});

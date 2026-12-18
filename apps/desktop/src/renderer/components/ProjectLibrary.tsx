@@ -15,6 +15,7 @@ import type {
   SessionId,
 } from '../../shared/contracts/session-workspace';
 import type { CatalogStatus } from '../hooks/use-catalog';
+import { shouldIgnoreComposerShortcut } from '../state/composer-commands';
 import { matchesSearchTokens } from '../state/command-palette';
 import { triageStatusOf } from '../state/triage';
 import { CatalogNotice } from './CatalogNotice';
@@ -211,6 +212,7 @@ export function ProjectLibrary({
                 setQuery(event.currentTarget.value);
               }}
               onKeyDown={(event) => {
+                if (shouldIgnoreComposerShortcut(event.nativeEvent)) return;
                 if (event.key === 'Escape' && query) {
                   event.stopPropagation();
                   setQuery('');
@@ -421,8 +423,8 @@ export function ProjectLibrary({
                 setQuickLaunchDraft(event.currentTarget.value);
               }}
               onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing && event.key === 'Enter') {
-                  event.preventDefault();
+                if (shouldIgnoreComposerShortcut(event.nativeEvent)) {
+                  if (event.key === 'Enter') event.preventDefault();
                 }
               }}
             />

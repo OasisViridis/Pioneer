@@ -690,6 +690,11 @@
     border-color 0.15s ease;
 }
 
+.project-poster--readonly .project-poster__pin {
+  right: 46px;
+  top: 16px;
+}
+
 .project-poster:hover .project-poster__pin,
 .project-poster:focus-within .project-poster__pin,
 .project-poster__pin[aria-pressed='true'] {
@@ -846,6 +851,10 @@
   gap: 12px;
   justify-content: space-between;
   margin-bottom: 12px;
+}
+
+.library-detail__header > div {
+  min-width: 0;
 }
 
 .library-detail__header h2 {

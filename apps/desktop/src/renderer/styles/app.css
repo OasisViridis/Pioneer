@@ -422,7 +422,7 @@ input:focus-visible {
 
 .workspace-context {
   align-self: start;
-  background: #f8f7f5;
+  background: var(--pioneer-background);
   padding: 1.5rem;
 }
 
@@ -462,7 +462,7 @@ input:focus-visible {
 }
 
 .form-error {
-  color: #a13a33;
+  color: var(--hazel-danger-ink);
   font-size: 0.875rem;
   margin: 0;
 }

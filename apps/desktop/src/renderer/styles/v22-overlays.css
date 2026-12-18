@@ -38,6 +38,11 @@
     color-mix(in oklab, var(--pioneer-border) 70%, transparent);
 }
 
+.v22-palette__search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--pioneer-focus);
+  border-radius: var(--pioneer-radius-16) var(--pioneer-radius-16) 0 0;
+}
+
 .v22-palette__search-icon {
   color: var(--hazel-control);
   flex-shrink: 0;
