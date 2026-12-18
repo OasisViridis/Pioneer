@@ -279,6 +279,7 @@ function MaterialPicker({
 }): React.JSX.Element {
   const [candidates, setCandidates] = useState<EgressCandidate[]>([]);
   const [selected, setSelected] = useState<string[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -292,11 +293,18 @@ function MaterialPicker({
               .map((material) => material.path)
               .slice(0, 1)
           : next.map((material) => material.path);
+        setLoadFailed(false);
         setCandidates(next);
         setSelected(paths);
         onChange(paths);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!current) return;
+        setLoadFailed(true);
+        setCandidates([]);
+        setSelected([]);
+        onChange([]);
+      });
     return () => {
       current = false;
     };
@@ -322,7 +330,11 @@ function MaterialPicker({
       aria-label="允许读取的文件"
     >
       <legend>允许读取的文件</legend>
-      {candidates.length === 0 ? (
+      {loadFailed ? (
+        <p className="metadata" role="alert">
+          读取可选文件失败，请稍后重试。
+        </p>
+      ) : candidates.length === 0 ? (
         <p className="metadata">工作区内暂无可选文件。</p>
       ) : (
         <ul>
@@ -345,7 +357,10 @@ function MaterialPicker({
                   />
                   <span>{candidate.path}</span>
                   <span className="metadata">
-                    {candidate.bytes} B{oversized ? ' (超 64 KiB)' : ''}
+                    {candidate.bytes} B
+                    {oversized
+                      ? ` (超 ${String(EGRESS_FILE_BYTES / 1024)} KiB)`
+                      : ''}
                   </span>
                 </label>
               </li>
