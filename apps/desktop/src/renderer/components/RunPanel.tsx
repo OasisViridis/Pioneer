@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { EditMode } from '../../shared/contracts/agent-edit';
 import type { ProjectSummary } from '../../shared/contracts/catalog';
-import type { EgressCandidate } from '../../shared/contracts/egress';
+import {
+  EGRESS_FILE_BYTES,
+  type EgressCandidate,
+} from '../../shared/contracts/egress';
 import type { SessionRunRecord } from '../../shared/contracts/session-run-history';
 import type { RunSnapshot } from '../../shared/contracts/run-context';
 import type { Session } from '../../shared/contracts/session-workspace';
@@ -174,7 +177,7 @@ export function RunPanel({
       ) : null}
       <MaterialPicker
         key={project.id}
-        single={editMode === 'workspace_write'}
+        single={effectiveEditMode === 'workspace_write'}
         projectId={project.id}
         disabled={active || authorizing}
         onChange={selectMaterials}
@@ -279,15 +282,21 @@ function MaterialPicker({
 
   useEffect(() => {
     let current = true;
-    void runViews.materials(projectId).then((next) => {
-      if (!current) return;
-      const paths = next
-        .map((material) => material.path)
-        .slice(0, single ? 1 : undefined);
-      setCandidates(next);
-      setSelected(paths);
-      onChange(paths);
-    });
+    void runViews
+      .materials(projectId)
+      .then((next) => {
+        if (!current) return;
+        const paths = single
+          ? next
+              .filter((material) => material.bytes <= EGRESS_FILE_BYTES)
+              .map((material) => material.path)
+              .slice(0, 1)
+          : next.map((material) => material.path);
+        setCandidates(next);
+        setSelected(paths);
+        onChange(paths);
+      })
+      .catch(() => undefined);
     return () => {
       current = false;
     };
@@ -317,22 +326,31 @@ function MaterialPicker({
         <p className="metadata">工作区内暂无可选文件。</p>
       ) : (
         <ul>
-          {candidates.map((candidate) => (
-            <li key={candidate.path}>
-              <label>
-                <input
-                  type={single ? 'radio' : 'checkbox'}
-                  name={single ? 'edit-target' : undefined}
-                  checked={selected?.includes(candidate.path) ?? false}
-                  onChange={(event) => {
-                    toggle(candidate.path, event.currentTarget.checked);
-                  }}
-                />
-                <span>{candidate.path}</span>
-                <span className="metadata">{candidate.bytes} B</span>
-              </label>
-            </li>
-          ))}
+          {candidates.map((candidate) => {
+            const oversized = single && candidate.bytes > EGRESS_FILE_BYTES;
+            return (
+              <li key={candidate.path}>
+                <label>
+                  <input
+                    type={single ? 'radio' : 'checkbox'}
+                    name={single ? 'edit-target' : undefined}
+                    disabled={oversized}
+                    checked={
+                      !oversized &&
+                      (selected?.includes(candidate.path) ?? false)
+                    }
+                    onChange={(event) => {
+                      toggle(candidate.path, event.currentTarget.checked);
+                    }}
+                  />
+                  <span>{candidate.path}</span>
+                  <span className="metadata">
+                    {candidate.bytes} B{oversized ? ' (超 64 KiB)' : ''}
+                  </span>
+                </label>
+              </li>
+            );
+          })}
         </ul>
       )}
     </fieldset>

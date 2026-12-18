@@ -325,6 +325,7 @@ export const App = (): React.JSX.Element => {
                 setPaletteOpen(true);
               }}
               inboxOpen={inboxOpen}
+              attention={inbox.attention}
               inboxCount={inbox.attention.length}
               onToggleInbox={() => {
                 setPaletteOpen(false);
@@ -379,6 +380,7 @@ export const App = (): React.JSX.Element => {
                     pinnedProjectIds={state.pinnedProjectIds ?? []}
                     readOnlyProjectIds={state.readOnlyProjectIds ?? []}
                     sessions={state.sessions}
+                    attention={inbox.attention}
                   />
                 </section>
               ) : state.activeTabId === 'settings' ? (

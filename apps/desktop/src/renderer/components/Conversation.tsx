@@ -87,12 +87,14 @@ export function Conversation({
   dispatch,
   workspaceReadOnly,
   onBranch,
+  onOpenInspectorPanel,
   allowDecoration,
 }: {
   session: Session;
   dispatch: Dispatch<SessionWorkspaceAction>;
   workspaceReadOnly: boolean;
   onBranch: (sourceId: SessionId, messageIndex: number) => boolean;
+  onOpenInspectorPanel: (panel: PanelId) => void;
   allowDecoration: boolean;
 }): React.JSX.Element {
   const transcriptRef = useRef<HTMLDivElement>(null);
@@ -115,6 +117,9 @@ export function Conversation({
   const [cursorIndex, setCursorIndex] = useState(0);
   const [slashIndex, setSlashIndex] = useState(0);
   const [mentionIndex, setMentionIndex] = useState(0);
+  const [dismissedMentionKey, setDismissedMentionKey] = useState<string | null>(
+    null,
+  );
   const [openMenu, setOpenMenu] = useState<'mode' | 'files' | null>(null);
   const [pendingPermission, setPendingPermission] =
     useState<PendingWritePermission | null>(null);
@@ -431,11 +436,7 @@ export function Conversation({
   const executeSlashCommand = (command: SlashCommand): void => {
     setComposerNotice(null);
     if (command.kind === 'panel' && command.surface) {
-      dispatch({
-        type: 'SHOW_PANEL',
-        id: session.id,
-        panel: SURFACE_TO_PANEL[command.surface],
-      });
+      onOpenInspectorPanel(SURFACE_TO_PANEL[command.surface]);
       setDraft('');
       return;
     }
@@ -463,11 +464,18 @@ export function Conversation({
     () => parseSlashTrigger(session.draft, cursorIndex),
     [cursorIndex, session.draft],
   );
-  const mentionTrigger = useMemo(
+  const rawMentionTrigger = useMemo(
     () =>
       slashTrigger ? null : parseMentionTrigger(session.draft, cursorIndex),
     [cursorIndex, session.draft, slashTrigger],
   );
+  const mentionTriggerKey = rawMentionTrigger
+    ? `${session.id}:${String(rawMentionTrigger.start)}:${rawMentionTrigger.query}`
+    : null;
+  const mentionTrigger =
+    rawMentionTrigger && mentionTriggerKey !== dismissedMentionKey
+      ? rawMentionTrigger
+      : null;
 
   const mentionCandidates = useMemo(
     () =>
@@ -513,6 +521,7 @@ export function Conversation({
       });
     }
     setMentionIndex(0);
+    setDismissedMentionKey(null);
     requestAnimationFrame(() => {
       const el = composerInputRef.current;
       if (el) {
@@ -679,25 +688,13 @@ export function Conversation({
                     });
                   }}
                   onOpenChanges={() => {
-                    dispatch({
-                      type: 'SHOW_PANEL',
-                      id: session.id,
-                      panel: 'diff',
-                    });
+                    onOpenInspectorPanel('diff');
                   }}
                   onOpenOutputs={() => {
-                    dispatch({
-                      type: 'SHOW_PANEL',
-                      id: session.id,
-                      panel: 'outputs',
-                    });
+                    onOpenInspectorPanel('outputs');
                   }}
                   onOpenLog={() => {
-                    dispatch({
-                      type: 'SHOW_PANEL',
-                      id: session.id,
-                      panel: 'runlog',
-                    });
+                    onOpenInspectorPanel('runlog');
                   }}
                 />
               </div>
@@ -968,11 +965,7 @@ export function Conversation({
                                   className="v22-file-chip v22-file-chip--edited"
                                   title={`查看改动 Diff：${liveEditedPath}`}
                                   onClick={() => {
-                                    dispatch({
-                                      type: 'SHOW_PANEL',
-                                      id: session.id,
-                                      panel: 'diff',
-                                    });
+                                    onOpenInspectorPanel('diff');
                                   }}
                                 >
                                   <V22Icon name="diff" size={11} />
@@ -986,11 +979,7 @@ export function Conversation({
                                   className="v22-file-chip"
                                   title={`在上下文面板查看：${filePath}`}
                                   onClick={() => {
-                                    dispatch({
-                                      type: 'SHOW_PANEL',
-                                      id: session.id,
-                                      panel: 'context',
-                                    });
+                                    onOpenInspectorPanel('context');
                                   }}
                                 >
                                   <V22Icon name="file" size={11} />
@@ -1135,11 +1124,7 @@ export function Conversation({
                                 type="button"
                                 className="v22-file-chip v22-file-chip--edited"
                                 onClick={() => {
-                                  dispatch({
-                                    type: 'SHOW_PANEL',
-                                    id: session.id,
-                                    panel: 'diff',
-                                  });
+                                  onOpenInspectorPanel('diff');
                                 }}
                               >
                                 <V22Icon name="diff" size={11} />
@@ -1473,6 +1458,7 @@ export function Conversation({
               value={session.draft}
               onChange={(event) => {
                 setComposerNotice(null);
+                setDismissedMentionKey(null);
                 setCursorIndex(event.currentTarget.selectionStart);
                 setDraft(event.currentTarget.value);
               }}
@@ -1516,33 +1502,37 @@ export function Conversation({
                     return;
                   }
                 }
-                if (mentionTrigger && mentionResults.length > 0) {
-                  if (event.key === 'ArrowDown') {
-                    event.preventDefault();
-                    setMentionIndex((idx) => (idx + 1) % mentionResults.length);
-                    return;
-                  }
-                  if (event.key === 'ArrowUp') {
-                    event.preventDefault();
-                    setMentionIndex(
-                      (idx) =>
-                        (idx - 1 + mentionResults.length) %
-                        mentionResults.length,
-                    );
-                    return;
-                  }
-                  if (
-                    (event.key === 'Enter' && !event.shiftKey) ||
-                    event.key === 'Tab'
-                  ) {
-                    event.preventDefault();
-                    const candidate = mentionResults[activeMentionIdx];
-                    if (candidate) insertMention(candidate.path);
-                    return;
+                if (mentionTrigger) {
+                  if (mentionResults.length > 0) {
+                    if (event.key === 'ArrowDown') {
+                      event.preventDefault();
+                      setMentionIndex(
+                        (idx) => (idx + 1) % mentionResults.length,
+                      );
+                      return;
+                    }
+                    if (event.key === 'ArrowUp') {
+                      event.preventDefault();
+                      setMentionIndex(
+                        (idx) =>
+                          (idx - 1 + mentionResults.length) %
+                          mentionResults.length,
+                      );
+                      return;
+                    }
+                    if (
+                      (event.key === 'Enter' && !event.shiftKey) ||
+                      event.key === 'Tab'
+                    ) {
+                      event.preventDefault();
+                      const candidate = mentionResults[activeMentionIdx];
+                      if (candidate) insertMention(candidate.path);
+                      return;
+                    }
                   }
                   if (event.key === 'Escape') {
                     event.preventDefault();
-                    setDraft(session.draft.slice(0, mentionTrigger.start));
+                    setDismissedMentionKey(mentionTriggerKey);
                     return;
                   }
                 }
@@ -1746,11 +1736,7 @@ export function Conversation({
                   aria-label={`上下文占用 ${String(contextRing.percent)}%`}
                   title={`上下文占用 ${String(contextRing.percent)}% · 点击打开上下文面板`}
                   onClick={() => {
-                    dispatch({
-                      type: 'SHOW_PANEL',
-                      id: session.id,
-                      panel: 'context',
-                    });
+                    onOpenInspectorPanel('context');
                   }}
                 >
                   <svg

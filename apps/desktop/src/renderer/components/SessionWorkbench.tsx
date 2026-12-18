@@ -135,6 +135,14 @@ export function SessionWorkbench({
     session.id,
   ]);
 
+  const openInspectorPanel = useCallback(
+    (panel: PanelId): void => {
+      inspectorUiStore.focusPanel(session.id, panel);
+      dispatch({ type: 'SHOW_PANEL', id: session.id, panel });
+    },
+    [dispatch, session.id],
+  );
+
   const toggleInspector = useCallback((): void => {
     if (openOptionalPanels.length > 0) {
       inspectorUiStore.setCollapsed(session.id, !inspectorUi.collapsed);
@@ -469,6 +477,7 @@ export function SessionWorkbench({
               dispatch={dispatch}
               workspaceReadOnly={workspaceReadOnly}
               onBranch={onBranch}
+              onOpenInspectorPanel={openInspectorPanel}
               allowDecoration={saveStatus.status !== 'error'}
             />
           ) : (

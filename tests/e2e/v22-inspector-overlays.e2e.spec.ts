@@ -201,7 +201,9 @@ test('V22 global overlays: Command Palette Ctrl+K, Inbox Popover, Alt+, Settings
       name: '收件箱',
       exact: true,
     });
+    const pendingPill = page.locator('.v22-pending-pill');
     await expect(inboxTrigger.locator('.v22-inbox-badge')).toHaveText('1');
+    await expect(pendingPill).toHaveText('1');
     await inboxTrigger.click();
     const inboxDialog = page.getByRole('dialog', {
       name: '收件箱',
@@ -221,6 +223,13 @@ test('V22 global overlays: Command Palette Ctrl+K, Inbox Popover, Alt+, Settings
     await page.keyboard.press('Escape');
     await expect(inboxDialog).toHaveCount(0);
     await expect(inboxTrigger).toBeFocused();
+
+    // Home attention strip agrees with sidebar pending pill & Inbox badge.
+    await page.getByRole('tab', { name: 'Library', exact: true }).click();
+    await expect(page.locator('.v22-attention-strip')).toBeVisible();
+    await expect(page.locator('.v22-attention-strip')).toContainText(
+      'inbox-attention',
+    );
 
     // Ctrl+K opens Command Palette, filters workspace action, executes it with Enter.
     const paletteBtn = page.getByRole('button', {
@@ -259,6 +268,119 @@ test('V22 global overlays: Command Palette Ctrl+K, Inbox Popover, Alt+, Settings
     ).toBeVisible();
     await expect(page.locator('.settings-shortcuts')).toContainText('Ctrl + K');
     await expect(page.locator('.settings-shortcuts')).toContainText('Ctrl + I');
+  } finally {
+    await app.close();
+    expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
+  }
+});
+
+test('V22 #157: inspector re-opening, mention Escape draft preservation, and live attention count parity', async ({}, info) => {
+  const beforeHash = await captureFixtureHash(fixtureRoot);
+  const userDataDir = info.outputPath('user-data');
+  await mkdir(userDataDir, { recursive: true });
+  const scriptPath = info.outputPath('live-wait-script.json');
+  await writeFile(
+    scriptPath,
+    JSON.stringify({
+      steps: [
+        { action: 'text', text: '正在分析…' },
+        { action: 'wait', ms: 30_000 },
+        { action: 'complete' },
+      ],
+    }),
+    'utf8',
+  );
+
+  const app = await launchApp(fixtureRoot, userDataDir, scriptPath);
+  try {
+    const page = await app.firstWindow();
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 840);
+    });
+    await newSessionForProject(page, 'alpha-app', 'v22-157-check');
+
+    const composer = page.getByRole('textbox', {
+      name: '给 Agent 的消息',
+      exact: true,
+    });
+    const diffPanel = page.locator('.dock-panel[data-panel-id="diff"]');
+    const contextPanel = page.locator('.dock-panel[data-panel-id="context"]');
+    const contextRing = page.locator('.v22-context-ring');
+
+    // (a) Open diff via /改动, switch to context via ring, collapse, re-open both from collapsed/background state.
+    await composer.fill('/改动');
+    await expect(
+      page.getByRole('listbox', { name: '斜杠命令', exact: true }),
+    ).toBeVisible();
+    await composer.press('Enter');
+    await expect(diffPanel).toBeVisible();
+
+    await contextRing.click();
+    await expect(contextPanel).toBeVisible();
+
+    await page.keyboard.press('Control+i');
+    await expect(diffPanel).toHaveCount(0);
+    await expect(contextPanel).toHaveCount(0);
+
+    await composer.fill('/改动');
+    await expect(
+      page.getByRole('listbox', { name: '斜杠命令', exact: true }),
+    ).toBeVisible();
+    await composer.press('Enter');
+    await expect(diffPanel).toBeVisible();
+
+    await page.keyboard.press('Control+i');
+    await expect(diffPanel).toHaveCount(0);
+    await contextRing.click();
+    await expect(contextPanel).toBeVisible();
+
+    // (b) Typing @app mid-draft and pressing Escape closes popover without deleting text.
+    const fullDraft = '检查 @app 后补充说明';
+    await composer.fill(fullDraft);
+    await composer.evaluate((el) => {
+      const input = el as HTMLTextAreaElement;
+      input.focus();
+      input.setSelectionRange(7, 7);
+    });
+    await composer.dispatchEvent('click');
+    const mentionPopover = page.getByRole('listbox', {
+      name: '引用上下文',
+      exact: true,
+    });
+    await expect(mentionPopover).toBeVisible();
+    await composer.press('Escape');
+    await expect(mentionPopover).toHaveCount(0);
+    await expect(composer).toHaveValue(fullDraft);
+
+    // (c) During a live run, sidebar pending pill, Inbox badge, and Home attention strip all agree.
+    await page.locator('details.run-log summary').click();
+    await page
+      .getByRole('textbox', { name: '运行任务' })
+      .fill('实时运行一致性');
+    await page.getByRole('button', { name: '启动运行', exact: true }).click();
+    await expect(page.locator('.run-status')).toContainText('运行中', {
+      timeout: 15_000,
+    });
+    await expect(page.locator('.v22-pending-pill')).toHaveText('1');
+    await expect(
+      page
+        .getByRole('button', { name: '收件箱', exact: true })
+        .locator('.v22-inbox-badge'),
+    ).toHaveText('1');
+
+    await page.getByRole('tab', { name: 'Library', exact: true }).click();
+    const strip = page.locator('.v22-attention-strip');
+    await expect(strip).toBeVisible();
+    await expect(strip).toContainText('v22-157-check');
+    await expect(strip).toContainText('运行进行中');
+
+    // Cleanly stop the live run before closing.
+    await strip.click();
+    await page.locator('details.run-log summary').click();
+    await page.getByRole('button', { name: '停止', exact: true }).click();
+    await expect(page.locator('.run-status')).toContainText('已停止', {
+      timeout: 15_000,
+    });
   } finally {
     await app.close();
     expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);

@@ -32,9 +32,9 @@ import {
 import {
   projectCoverKind,
   relativeTime,
-  sessionNeedsYou,
   sessionStatusView,
 } from './library-model';
+import type { RealInboxEntry } from './V22Overlays';
 import {
   V22_COVER_TINT,
   V22Icon,
@@ -58,6 +58,7 @@ export interface SessionTabStripProps {
   onCreateSession?: (project: ProjectSummary) => void;
   onOpenCommandPalette?: () => void;
   inboxOpen?: boolean;
+  attention?: readonly RealInboxEntry[];
   inboxCount?: number;
   onToggleInbox?: () => void;
 }
@@ -111,6 +112,7 @@ export function SessionTabStrip({
   onCreateSession,
   onOpenCommandPalette,
   inboxOpen = false,
+  attention,
   inboxCount = 0,
   onToggleInbox,
 }: SessionTabStripProps): React.JSX.Element | null {
@@ -204,15 +206,7 @@ export function SessionTabStrip({
     };
   }, [filteredSessions]);
 
-  const pendingCount = useMemo(
-    () =>
-      state.sessions.filter(
-        (session) =>
-          triageStatusOf(session) === 'active' &&
-          sessionNeedsYou(session) !== null,
-      ).length,
-    [state.sessions],
-  );
+  const pendingCount = attention ? attention.length : inboxCount;
 
   const groupedActive = useMemo(() => {
     const map = new Map<
@@ -1198,8 +1192,8 @@ export function SessionTabStrip({
                 onClick={onToggleInbox}
               >
                 <V22Icon name="bell" size={14} />
-                {inboxCount > 0 ? (
-                  <span className="v22-inbox-badge">{inboxCount}</span>
+                {pendingCount > 0 ? (
+                  <span className="v22-inbox-badge">{pendingCount}</span>
                 ) : null}
               </button>
             ) : null}
