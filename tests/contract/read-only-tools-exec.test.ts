@@ -190,6 +190,106 @@ describe('P2 read-only tool executor budgets and rechecks (contract §5)', () =>
     }
   });
 
+  it('projects ASCII output using the full 4 KiB budget without halving', async () => {
+    await writeFile(join(root, 'ascii-4096.txt'), 'a'.repeat(4_096), 'utf-8');
+    await writeFile(join(root, 'ascii-4097.txt'), 'a'.repeat(4_097), 'utf-8');
+
+    const exact = await executeReadOnlyTool(
+      root,
+      { tool: 'read_file', arguments: { path: 'ascii-4096.txt' } },
+      never,
+    );
+    expect(exact).toEqual({
+      status: 'succeeded',
+      text: 'a'.repeat(4_096),
+      truncated: false,
+    });
+
+    const overflow = await executeReadOnlyTool(
+      root,
+      { tool: 'read_file', arguments: { path: 'ascii-4097.txt' } },
+      never,
+    );
+    expect(overflow).toEqual({
+      status: 'succeeded',
+      text: 'a'.repeat(4_096),
+      truncated: true,
+    });
+  });
+
+  it('projects astral characters by code point without splitting surrogate pairs', async () => {
+    const emoji = '😀';
+    const cjkExtensionB = '𠀀';
+    await writeFile(join(root, 'emoji-4096.txt'), emoji.repeat(1_024), 'utf-8');
+    await writeFile(
+      join(root, 'emoji-4097.txt'),
+      `a${emoji.repeat(1_024)}`,
+      'utf-8',
+    );
+    await writeFile(
+      join(root, 'cjk-4096.txt'),
+      cjkExtensionB.repeat(1_024),
+      'utf-8',
+    );
+    await writeFile(
+      join(root, 'cjk-4097.txt'),
+      `a${cjkExtensionB.repeat(1_024)}`,
+      'utf-8',
+    );
+
+    const exactEmoji = await executeReadOnlyTool(
+      root,
+      { tool: 'read_file', arguments: { path: 'emoji-4096.txt' } },
+      never,
+    );
+    expect(exactEmoji).toEqual({
+      status: 'succeeded',
+      text: emoji.repeat(1_024),
+      truncated: false,
+    });
+
+    const overflowEmoji = await executeReadOnlyTool(
+      root,
+      { tool: 'read_file', arguments: { path: 'emoji-4097.txt' } },
+      never,
+    );
+    const expectedEmoji = `a${emoji.repeat(1_023)}`;
+    expect(overflowEmoji).toEqual({
+      status: 'succeeded',
+      text: expectedEmoji,
+      truncated: true,
+    });
+    expect(Buffer.byteLength(expectedEmoji, 'utf8')).toBe(4_093);
+    expect(Buffer.from(expectedEmoji, 'utf8').toString('utf8')).toBe(
+      expectedEmoji,
+    );
+
+    const exactCjk = await executeReadOnlyTool(
+      root,
+      { tool: 'read_file', arguments: { path: 'cjk-4096.txt' } },
+      never,
+    );
+    expect(exactCjk).toEqual({
+      status: 'succeeded',
+      text: cjkExtensionB.repeat(1_024),
+      truncated: false,
+    });
+
+    const overflowCjk = await executeReadOnlyTool(
+      root,
+      { tool: 'read_file', arguments: { path: 'cjk-4097.txt' } },
+      never,
+    );
+    const expectedCjk = `a${cjkExtensionB.repeat(1_023)}`;
+    expect(overflowCjk).toEqual({
+      status: 'succeeded',
+      text: expectedCjk,
+      truncated: true,
+    });
+    expect(Buffer.byteLength(expectedCjk, 'utf8')).toBe(4_093);
+    expect(Buffer.from(expectedCjk, 'utf8').toString('utf8')).toBe(expectedCjk);
+  });
+
   it('searches the bounded prefix of a file over the per-file budget', async () => {
     const dir = join(root, 'big-search');
     await mkdir(dir, { recursive: true });

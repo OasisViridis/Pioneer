@@ -1,4 +1,11 @@
-import { mkdtemp, writeFile, mkdir, realpath, rm } from 'node:fs/promises';
+import {
+  mkdtemp,
+  writeFile,
+  mkdir,
+  readFile,
+  realpath,
+  rm,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,8 +18,10 @@ import {
 import type { RunEventBatch } from '../../apps/desktop/src/shared/contracts/run-ipc';
 import {
   RunJournal,
+  type RunJournalAccept,
   type RunJournalStore,
 } from '../../apps/desktop/src/main/harness/run-journal';
+import { createFileJournalStore } from '../../apps/desktop/src/main/run-host';
 import {
   RunManager,
   normalizedToolTarget,
@@ -1274,6 +1283,84 @@ describe('P2 run manager review hardening', () => {
     expect(pageOfRun(firstBoot, 'run:second')?.status).toBe('unknown');
     const secondBoot = await boot();
     expect(pageOfRun(secondBoot, 'run:second')?.status).toBe('unknown');
+  });
+});
+
+function acceptRecord(runId: string): RunJournalAccept {
+  return {
+    kind: 'accept',
+    runId,
+    sessionId: 'session:test',
+    projectId: 'project:test',
+    revision: 1,
+    taskDigest: 'deadbeef',
+    adapter: 'controlled',
+    windowEpoch: 1,
+    rootRevision: 0,
+    requestId: `request:${runId}`,
+    at: new Date('2026-12-19T00:00:00.000Z').toISOString(),
+  };
+}
+
+describe('P2 run journal durability hardening (Issue #156)', () => {
+  it('serializes concurrent persists so an older snapshot never overwrites a newer record', async () => {
+    let content = '';
+    let saves = 0;
+    let releaseFirst: () => void = () => undefined;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let firstStarted: () => void = () => undefined;
+    const firstStartedPromise = new Promise<void>((resolve) => {
+      firstStarted = resolve;
+    });
+    const store: RunJournalStore = {
+      load: () => Promise.resolve(null),
+      save: async (value) => {
+        saves += 1;
+        if (saves === 1) {
+          firstStarted();
+          await firstGate;
+        }
+        content = value;
+      },
+    };
+    const { journal } = await RunJournal.open(store);
+    const first = journal.appendAccept(acceptRecord('run:first'));
+    await firstStartedPromise;
+    const second = journal.appendAccept(acceptRecord('run:second'));
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    releaseFirst();
+    await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+    expect(saves).toBe(2);
+    expect(content).toContain('"runId":"run:first"');
+    expect(content).toContain('"runId":"run:second"');
+    expect(content.trim().split('\n')).toHaveLength(2);
+  });
+
+  it('preserves corrupt journal bytes and skips restore and queued writes', async () => {
+    const userDataPath = await mkdtemp(join(tmpdir(), 'pioneer-journal-'));
+    try {
+      const runsDir = join(userDataPath, 'runs');
+      await mkdir(runsDir, { recursive: true });
+      const journalPath = join(runsDir, 'journal.jsonl');
+      const corruptContents = `${JSON.stringify(acceptRecord('run:valid'))}\n{corrupt line\n`;
+      await writeFile(journalPath, corruptContents, 'utf-8');
+      const store = createFileJournalStore(userDataPath);
+      const { journal, outcome } = await RunJournal.open(store);
+      expect(outcome).toEqual({ ok: false, reason: 'LOAD_FAILED' });
+      expect(journal.isAvailable()).toBe(false);
+      expect(journal.restorePending()).toEqual({ restarted: [] });
+      await expect(
+        journal.appendAccept(acceptRecord('run:after-corrupt')),
+      ).resolves.toBe(false);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      await expect(readFile(journalPath, 'utf-8')).resolves.toBe(
+        corruptContents,
+      );
+    } finally {
+      await rm(userDataPath, { recursive: true, force: true });
+    }
   });
 });
 

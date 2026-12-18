@@ -59,14 +59,16 @@ function bytesOf(value: string): number {
 function projectText(full: string): { text: string; truncated: boolean } {
   if (bytesOf(full) <= TOOL_BUDGETS.resultTextBytes)
     return { text: full, truncated: false };
-  let cut = full.length;
-  while (
-    cut > 0 &&
-    bytesOf(full.slice(0, cut)) > TOOL_BUDGETS.resultTextBytes
-  ) {
-    cut = Math.floor(cut / 2);
+  const maxBytes = TOOL_BUDGETS.resultTextBytes;
+  let text = '';
+  let textBytes = 0;
+  for (const character of full) {
+    const characterBytes = encoder.encode(character).byteLength;
+    if (textBytes + characterBytes > maxBytes) break;
+    text += character;
+    textBytes += characterBytes;
   }
-  return { text: full.slice(0, cut), truncated: true };
+  return { text, truncated: true };
 }
 
 function isBinaryContent(buffer: Buffer): boolean {

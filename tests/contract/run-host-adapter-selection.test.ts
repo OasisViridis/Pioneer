@@ -1,6 +1,10 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  assembleRunHost,
   planRunHostAdapter,
   selectRunHostAdapter,
   type RunHostAdapterOverride,
@@ -115,5 +119,99 @@ describe('run host adapter selection', () => {
         override,
       ),
     ).toEqual({ kind: 'controlled', scriptPath: null });
+  });
+
+  it('assembles the Pi host from the injected environment rather than process.env', async () => {
+    const userDataPath = await mkdtemp(join(tmpdir(), 'pioneer-run-host-'));
+    const keyVariable = 'PIONEER_ISSUE156_TEST_API_KEY';
+    const previous = process.env[keyVariable];
+    Reflect.deleteProperty(process.env, keyVariable);
+    try {
+      const baseEnvironment: RunHostEnvironment = {
+        PIONEER_PI_PROVIDER_ID: 'deepseek',
+        PIONEER_PI_MODEL_ID: 'injected-model',
+        PIONEER_PI_API_KEY_ENV: keyVariable,
+      };
+      const injected = await assembleRunHost({
+        userDataPath,
+        environment: {
+          ...baseEnvironment,
+          [keyVariable]: 'injected-only',
+        },
+        launchGate: developmentGate,
+        resolveProject: () => Promise.resolve(null),
+        windowBindings: { epochFor: () => null },
+        sender: { send: () => undefined },
+      });
+      expect(injected.adapterKind).toBe('pi');
+      expect(injected.adapterAvailable).toBe(true);
+      expect(injected.modelName).toBe('injected-model');
+      expect(injected.journalOutcome).toEqual({ ok: true });
+      expect(injected.journal.isAvailable()).toBe(true);
+
+      process.env[keyVariable] = 'global-only';
+      const globalOnly = await assembleRunHost({
+        userDataPath,
+        environment: baseEnvironment,
+        launchGate: developmentGate,
+        resolveProject: () => Promise.resolve(null),
+        windowBindings: { epochFor: () => null },
+        sender: { send: () => undefined },
+      });
+      expect(globalOnly.adapterKind).toBe('pi');
+      expect(globalOnly.adapterAvailable).toBe(false);
+      expect(globalOnly.modelName).toBe('injected-model');
+    } finally {
+      if (previous === undefined)
+        Reflect.deleteProperty(process.env, keyVariable);
+      else process.env[keyVariable] = previous;
+      await rm(userDataPath, { recursive: true, force: true });
+    }
+  });
+
+  it('preserves a corrupt journal and reports the load failure while assembling', async () => {
+    const userDataPath = await mkdtemp(
+      join(tmpdir(), 'pioneer-run-host-corrupt-'),
+    );
+    try {
+      const runsDirectory = join(userDataPath, 'runs');
+      await mkdir(runsDirectory, { recursive: true });
+      const journalPath = join(runsDirectory, 'journal.jsonl');
+      const corruptContents = `${JSON.stringify({
+        kind: 'accept',
+        runId: 'run:corrupt-fixture',
+        sessionId: 'session:test',
+        projectId: 'project:test',
+        revision: 1,
+        taskDigest: 'deadbeef',
+        adapter: 'controlled',
+        windowEpoch: 1,
+        rootRevision: 0,
+        requestId: 'request:corrupt-fixture',
+        at: new Date('2026-12-19T00:00:00.000Z').toISOString(),
+      })}\n{not valid journal json\n`;
+      await writeFile(journalPath, corruptContents, 'utf-8');
+
+      const assembled = await assembleRunHost({
+        userDataPath,
+        environment: {},
+        launchGate: developmentGate,
+        resolveProject: () => Promise.resolve(null),
+        windowBindings: { epochFor: () => null },
+        sender: { send: () => undefined },
+      });
+
+      expect(assembled.journalOutcome).toEqual({
+        ok: false,
+        reason: 'LOAD_FAILED',
+      });
+      expect(assembled.journal.isAvailable()).toBe(false);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      await expect(readFile(journalPath, 'utf-8')).resolves.toBe(
+        corruptContents,
+      );
+    } finally {
+      await rm(userDataPath, { recursive: true, force: true });
+    }
   });
 });

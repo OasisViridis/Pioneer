@@ -3,6 +3,7 @@ import {
   mkdtemp,
   readFile,
   readdir,
+  rename,
   rm,
   writeFile,
 } from 'node:fs/promises';
@@ -16,6 +17,7 @@ import {
 import {
   SETTINGS_FILE_NAME,
   createSettingsStore,
+  type SettingsStoreFs,
 } from '../../apps/desktop/src/main/settings-store';
 
 const temporaryDirectories: string[] = [];
@@ -167,6 +169,44 @@ describe('isolated settings store', () => {
     await expect(
       readFile(join(userDataPath, backupName), 'utf8'),
     ).resolves.toBe(corruptContents);
+  });
+
+  it('serializes concurrent corrupt loads so one backup rename cannot trigger a false BACKUP_FAILED', async () => {
+    const userDataPath = await createUserDataDirectory();
+    const settingsPath = join(userDataPath, SETTINGS_FILE_NAME);
+    const corruptContents = '{ concurrent corrupt settings';
+    await writeFile(settingsPath, corruptContents, 'utf8');
+    let renameCalls = 0;
+    const delayedFs: SettingsStoreFs = {
+      mkdir,
+      readFile: async (path, encoding) => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return readFile(path, encoding);
+      },
+      readdir,
+      rename: async (oldPath, newPath) => {
+        renameCalls += 1;
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        return rename(oldPath, newPath);
+      },
+      rm,
+      writeFile,
+    };
+    const store = createSettingsStore(userDataPath, delayedFs);
+
+    const [snapshot, rootPath] = await Promise.all([
+      store.load(),
+      store.loadRoot(),
+    ]);
+
+    expect(rootPath).toBeNull();
+    expect(snapshot.warning?.code).toBe('CORRUPT_RECORD');
+    expect(snapshot.warning?.backupPath).not.toBeNull();
+    expect(renameCalls).toBe(1);
+    await expect(
+      store.saveRoot('C:\\after-concurrent-load'),
+    ).resolves.toBeUndefined();
+    await expect(store.loadRoot()).resolves.toBe('C:\\after-concurrent-load');
   });
 
   it('clears the corrupt warning after a user preference write while keeping the backup listed', async () => {

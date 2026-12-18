@@ -110,6 +110,29 @@ describe('CatalogService root transaction boundaries', () => {
     ]);
   });
 
+  it('retries initialization after a rejected first getCatalog call', async () => {
+    let loadCalls = 0;
+    const service = new CatalogService({
+      settings: {
+        loadRoot: () => {
+          loadCalls += 1;
+          return loadCalls === 1
+            ? Promise.reject(new Error('settings read failed'))
+            : Promise.resolve(rootA);
+        },
+        saveRoot: () => Promise.resolve(),
+      },
+      scan: (rootPath) => Promise.resolve(catalog(rootPath)),
+    });
+
+    await expect(service.getCatalog()).rejects.toThrow('settings read failed');
+    await expect(service.getCatalog()).resolves.toEqual(catalog(rootA));
+    expect(service.getCurrentCatalog()).toEqual(catalog(rootA));
+    expect(loadCalls).toBe(2);
+    await expect(service.getCatalog()).resolves.toEqual(catalog(rootA));
+    expect(loadCalls).toBe(2);
+  });
+
   it('records an unavailable rescan while retaining the last good catalog', async () => {
     const service = new CatalogService({
       initialCatalog: catalog(rootA),

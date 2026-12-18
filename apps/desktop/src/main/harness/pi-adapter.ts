@@ -70,9 +70,13 @@ export function resolvePiRuntimeConfig(
   };
 }
 
+export type PiEnvironmentVariables = Readonly<
+  Record<string, string | undefined>
+>;
+
 export function piCredentialPresent(
   config: PiRuntimeConfig,
-  environment: NodeJS.ProcessEnv = process.env,
+  environment: PiEnvironmentVariables = process.env,
 ): boolean {
   const value = environment[config.apiKeyEnv];
   return typeof value === 'string' && value.length > 0;
@@ -327,7 +331,7 @@ function isTransportError(error: unknown): boolean {
 /** Pi run loop with tools bridged to the main-owned harness executor. */
 export function createPiAdapterFactory(
   config: PiRuntimeConfig,
-  environment: NodeJS.ProcessEnv = process.env,
+  environment: PiEnvironmentVariables = process.env,
 ): HarnessAdapterFactory {
   return (context, emit) => {
     let stopped = false;
@@ -363,11 +367,17 @@ export function createPiAdapterFactory(
       }
     };
 
+    const isStopped = (): boolean => stopped || context.abort.aborted;
+
     return {
       start: async (): Promise<AdapterOutcome> => {
+        let abortListener: (() => void) | null = null;
         try {
+          if (isStopped()) return { status: 'aborted' };
           const ai = await import('@earendil-works/pi-ai');
+          if (isStopped()) return { status: 'aborted' };
           const core = await import('@earendil-works/pi-agent-core');
+          if (isStopped()) return { status: 'aborted' };
           const apiKey = environment[config.apiKeyEnv];
           if (apiKey === undefined || apiKey.length === 0) {
             return { status: 'failure', code: 'MODEL_FAILED' };
@@ -380,12 +390,14 @@ export function createPiAdapterFactory(
             id: string;
             baseUrl?: string;
           };
+          if (isStopped()) return { status: 'aborted' };
           models.setProvider(provider as never);
           let model = models.getModel(provider.id, config.modelId);
           if (model === undefined) {
             // Dynamic catalog providers publish models over the network; this
             // only happens inside an explicitly authorized run.
             await models.refresh({ providers: [provider.id] });
+            if (isStopped()) return { status: 'aborted' };
             model = models.getModel(provider.id, config.modelId);
           }
           if (model === undefined) {
@@ -394,6 +406,7 @@ export function createPiAdapterFactory(
           if (config.endpoint !== null) {
             model = { ...model, baseUrl: config.endpoint };
           }
+          if (isStopped()) return { status: 'aborted' };
           const agent = new core.Agent({
             // The per-request cap is the contract budget (RUN_LIMITS
             // modelOutputTokens); the SDK default must never widen it.
@@ -425,8 +438,18 @@ export function createPiAdapterFactory(
           release = (): void => {
             agent.abort();
           };
+          abortListener = (): void => {
+            agent.abort();
+          };
+          context.abort.addEventListener('abort', abortListener, {
+            once: true,
+          });
+          if (isStopped()) {
+            agent.abort();
+            return { status: 'aborted' };
+          }
           await agent.prompt(context.task);
-          if (stopped || context.abort.aborted) {
+          if (isStopped()) {
             return { status: 'aborted' };
           }
           const lastAssistant = agent.state.messages.findLast(
@@ -454,7 +477,7 @@ export function createPiAdapterFactory(
             usage: { inputTokens: null, outputTokens: null },
           };
         } catch (error) {
-          if (stopped || context.abort.aborted) {
+          if (isStopped()) {
             return { status: 'aborted' };
           }
           if (isTransportError(error)) {
@@ -463,6 +486,9 @@ export function createPiAdapterFactory(
           }
           return { status: 'failure', code: 'MODEL_FAILED' };
         } finally {
+          if (abortListener !== null) {
+            context.abort.removeEventListener('abort', abortListener);
+          }
           loopEnded = true;
           settleIfQuiet();
         }
