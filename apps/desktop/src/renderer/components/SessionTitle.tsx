@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { shouldIgnoreComposerShortcut } from '../state/composer-commands';
 
 export function SessionTitle({
   title,
@@ -44,7 +45,10 @@ export function SessionTitle({
           setDraft(event.currentTarget.value);
         }}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return;
+          if (shouldIgnoreComposerShortcut(event.nativeEvent)) {
+            if (event.key === 'Enter') event.preventDefault();
+            return;
+          }
           if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();

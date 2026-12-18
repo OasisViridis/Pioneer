@@ -271,9 +271,10 @@ export function createSettingsStore(
 
   return {
     async loadRoot(): Promise<string | null> {
-      await writeQueue;
-      const read = await readSettings();
-      return read.record?.rootPath ?? null;
+      return enqueue(async () => {
+        const read = await readSettings();
+        return read.record?.rootPath ?? null;
+      });
     },
 
     async saveRoot(rootPath: string): Promise<void> {
@@ -284,9 +285,10 @@ export function createSettingsStore(
     },
 
     async load(): Promise<SettingsStoreSnapshot> {
-      await writeQueue;
-      const read = await readSettings();
-      return snapshotOf(read);
+      return enqueue(async () => {
+        const read = await readSettings();
+        return snapshotOf(read);
+      });
     },
 
     savePreferences(

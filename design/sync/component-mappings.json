@@ -22,7 +22,7 @@
         "exportName": "ProjectPoster",
         "path": "apps/desktop/src/renderer/components/ProjectPoster.tsx",
         "commit": null,
-        "blob": "e96960dd984ea3439d89adf6cdd47b73a30fffef",
+        "blob": "6f274eb451da9fc9a9e0b4d461d6e0fcb2dbdb6f",
         "inAcceptedMain": false,
         "mainBlob": "5d906b384f7f1297182986844cd8882d148dccc9",
         "props": {
@@ -235,7 +235,7 @@
         "exportName": "SessionTabStrip",
         "path": "apps/desktop/src/renderer/components/SessionTabStrip.tsx",
         "commit": null,
-        "blob": "51b7d38db8361c5e158f287995e8dede4e579e17",
+        "blob": "1af8d7b93c22443c93f7dfb71a57148bc7f9b6a5",
         "inAcceptedMain": false,
         "mainBlob": "01ce7abe75914f3b6b5a7696b7c1de7428e1780d",
         "props": {
@@ -253,6 +253,7 @@
           "onCreateSession": "((project: ProjectSummary) => void) | undefined",
           "onOpenCommandPalette": "(() => void) | undefined",
           "inboxOpen": "boolean | undefined",
+          "attention": "readonly RealInboxEntry[] | undefined",
           "inboxCount": "number | undefined",
           "onToggleInbox": "(() => void) | undefined"
         },
@@ -486,10 +487,10 @@
   ],
   "evidenceFiles": {
     "apps/desktop/design/component-examples.tsx": "a3d52a29d21b8b2e920bcafbc508cf0785728b50",
-    "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "63829e3ceb573e704bbbd8cbb9aef6b7823dac5a",
-    "apps/desktop/src/renderer/components/Conversation.tsx": "bc233528444d2833b3546a061da51077682baf57",
-    "apps/desktop/src/renderer/styles/app.css": "cfce7cf1c923f3e0b4febc85b49a3d1e96b15658",
-    "apps/desktop/src/renderer/styles/session-workbench.css": "5c4d5f18e473e90df74c9c58ebdb09a1ad2349c2",
+    "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "0f8e61bc93fcf2db720d0c04e6e46a1a93320510",
+    "apps/desktop/src/renderer/components/Conversation.tsx": "4c0beac41ef9692257e07c2bfa0110957ee010ff",
+    "apps/desktop/src/renderer/styles/app.css": "663141e831cc54af5d2d895914cfa1519880fef1",
+    "apps/desktop/src/renderer/styles/session-workbench.css": "0bd3b8022caf2231b9df1e6a6c6df8b868db529d",
     "tests/e2e/design-mappings.e2e.spec.ts": "f160399e8f104815fcd1fd2ed7b9a03d7d05a08b",
     "tests/e2e/p2-run.e2e.spec.ts": "9b2a3a984c9e96c4b5ad8304fe9fd3983cc3ee73",
     "tests/e2e/design-decoration.e2e.spec.ts": "0e94c321cdea56d26478aceb2e637b950a69db46"

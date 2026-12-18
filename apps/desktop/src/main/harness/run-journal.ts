@@ -78,6 +78,7 @@ export class RunJournal {
   private records: RunJournalRecord[] = [];
   private healthy = true;
   private readonly store: RunJournalStore;
+  private persistQueue: Promise<void> = Promise.resolve();
 
   private constructor(store: RunJournalStore) {
     this.store = store;
@@ -116,6 +117,7 @@ export class RunJournal {
    * crash, otherwise a second restart makes the run unreachable again.
    */
   restorePending(): { restarted: RunJournalAccept[] } {
+    if (!this.healthy) return { restarted: [] };
     const terminalIds = new Set(
       this.records
         .filter(
@@ -163,17 +165,26 @@ export class RunJournal {
     }
   }
 
-  private async persist(): Promise<boolean> {
-    this.bound();
-    const content =
-      this.records.map((record) => JSON.stringify(record)).join('\n') + '\n';
-    try {
-      await this.store.save(content);
-      return true;
-    } catch {
-      this.healthy = false;
-      return false;
-    }
+  private persist(): Promise<boolean> {
+    const operation = async (): Promise<boolean> => {
+      if (!this.healthy) return false;
+      this.bound();
+      const content =
+        this.records.map((record) => JSON.stringify(record)).join('\n') + '\n';
+      try {
+        await this.store.save(content);
+        return true;
+      } catch {
+        this.healthy = false;
+        return false;
+      }
+    };
+    const result = this.persistQueue.then(operation, operation);
+    this.persistQueue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
   }
 
   async appendAccept(record: RunJournalAccept): Promise<boolean> {

@@ -1,10 +1,11 @@
 import { writeFileAtomic } from './atomic-file';
-import { IPC_CHANNELS } from '../shared/contracts/ipc';
+import { IPC_CHANNELS, WRITE_IPC_CHANNELS } from '../shared/contracts/ipc';
 import { RUN_IPC_CHANNELS } from '../shared/contracts/run-ipc';
 import {
   SESSION_CLOSE_REQUESTED_CHANNEL,
   SESSION_IPC_CHANNELS,
 } from '../shared/contracts/session-ipc';
+import { SETTINGS_IPC_CHANNELS } from '../shared/contracts/settings';
 
 /** One project as the package scanner saw it. */
 export interface PackagedAcceptanceProject {
@@ -58,6 +59,8 @@ export interface PackagedAcceptanceReport extends PackagedAcceptanceStartupFacts
 export function acceptanceChannels(): string[] {
   return [
     ...Object.values(IPC_CHANNELS),
+    ...Object.values(WRITE_IPC_CHANNELS),
+    ...Object.values(SETTINGS_IPC_CHANNELS),
     ...Object.values(SESSION_IPC_CHANNELS),
     SESSION_CLOSE_REQUESTED_CHANNEL,
     ...Object.values(RUN_IPC_CHANNELS),

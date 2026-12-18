@@ -208,14 +208,22 @@ export const App = (): React.JSX.Element => {
         !event.shiftKey &&
         event.code === 'KeyB'
       ) {
-        if (isTextInputElement(event.target)) return;
+        if (
+          isTextInputElement(event.target) ||
+          document.querySelector('[role="dialog"], dialog[open]')
+        )
+          return;
         event.preventDefault();
         setSidebarCollapsed((collapsed) => !collapsed);
         return;
       }
       if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
         return;
-      if (isTextInputElement(event.target)) return;
+      if (
+        isTextInputElement(event.target) ||
+        document.querySelector('dialog[open]')
+      )
+        return;
       if (event.code === 'Comma') {
         event.preventDefault();
         setPaletteOpen(false);
@@ -230,12 +238,18 @@ export const App = (): React.JSX.Element => {
       }
       if (event.code === 'Digit0') {
         event.preventDefault();
+        setPaletteOpen(false);
+        setInboxOpen(false);
         dispatch({ type: 'ACTIVATE_TAB', tabId: 'library' });
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
+        setPaletteOpen(false);
+        setInboxOpen(false);
         handleNavBack();
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
+        setPaletteOpen(false);
+        setInboxOpen(false);
         handleNavForward();
       }
     };
@@ -325,6 +339,7 @@ export const App = (): React.JSX.Element => {
                 setPaletteOpen(true);
               }}
               inboxOpen={inboxOpen}
+              attention={inbox.attention}
               inboxCount={inbox.attention.length}
               onToggleInbox={() => {
                 setPaletteOpen(false);
@@ -379,6 +394,7 @@ export const App = (): React.JSX.Element => {
                     pinnedProjectIds={state.pinnedProjectIds ?? []}
                     readOnlyProjectIds={state.readOnlyProjectIds ?? []}
                     sessions={state.sessions}
+                    attention={inbox.attention}
                   />
                 </section>
               ) : state.activeTabId === 'settings' ? (

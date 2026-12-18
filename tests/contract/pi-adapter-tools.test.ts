@@ -19,12 +19,14 @@ const feedback = vi.hoisted(
     streamFn: ((...args: unknown[]) => unknown) | undefined;
     streamArgs: unknown[];
     stopReason: string;
+    agentConstructions: number;
   } => ({
     results: [],
     model: undefined,
     streamFn: undefined,
     streamArgs: [],
     stopReason: 'stop',
+    agentConstructions: 0,
   }),
 );
 
@@ -82,6 +84,7 @@ vi.mock('@earendil-works/pi-agent-core', () => {
     state: { messages: unknown[] } = { messages: [] };
     readonly #tools: FakeTool[];
     constructor(options: FakeOptions) {
+      feedback.agentConstructions += 1;
       this.#tools = options.initialState?.tools ?? [];
       feedback.model = options.initialState?.model;
       feedback.streamFn = options.streamFn;
@@ -237,6 +240,55 @@ describe('P2 Pi adapter (offline fakes, no credential)', () => {
       await adapter.dispose();
     }
   });
+  it('aborts before provider or tool work when the signal is already aborted', async () => {
+    feedback.results = [];
+    feedback.model = undefined;
+    feedback.streamFn = undefined;
+    feedback.streamArgs = [];
+    feedback.agentConstructions = 0;
+    const controller = new AbortController();
+    controller.abort();
+    const execute = vi.fn(noopExecute);
+    const adapter = createPiAdapterFactory(piConfig, {
+      PIONEER_TEST_API_KEY: 'test-only',
+    })({ ...context(execute), abort: controller.signal }, () => undefined);
+    try {
+      await expect(adapter.start()).resolves.toEqual({ status: 'aborted' });
+      await expect(adapter.quiescent).resolves.toBeUndefined();
+      expect(execute).not.toHaveBeenCalled();
+      expect(feedback.agentConstructions).toBe(0);
+      expect(feedback.streamFn).toBeUndefined();
+      expect(feedback.streamArgs).toEqual([]);
+      expect(feedback.results).toEqual([]);
+    } finally {
+      await adapter.dispose();
+    }
+  });
+
+  it('aborts before provider or tool work when stop is requested before start', async () => {
+    feedback.results = [];
+    feedback.model = undefined;
+    feedback.streamFn = undefined;
+    feedback.streamArgs = [];
+    feedback.agentConstructions = 0;
+    const execute = vi.fn(noopExecute);
+    const adapter = createPiAdapterFactory(piConfig, {
+      PIONEER_TEST_API_KEY: 'test-only',
+    })(context(execute), () => undefined);
+    try {
+      adapter.requestStop();
+      await expect(adapter.start()).resolves.toEqual({ status: 'aborted' });
+      await expect(adapter.quiescent).resolves.toBeUndefined();
+      expect(execute).not.toHaveBeenCalled();
+      expect(feedback.agentConstructions).toBe(0);
+      expect(feedback.streamFn).toBeUndefined();
+      expect(feedback.streamArgs).toEqual([]);
+      expect(feedback.results).toEqual([]);
+    } finally {
+      await adapter.dispose();
+    }
+  });
+
   it('returns actionable edit feedback to Pi as a tool error without throwing', async () => {
     feedback.results = [];
     const adapter = createPiAdapterFactory(piConfig, {

@@ -3,7 +3,11 @@ import { join } from 'node:path';
 
 import { writeFileAtomic } from './atomic-file';
 
-import { RunJournal, type RunJournalStore } from './harness/run-journal';
+import {
+  RunJournal,
+  type JournalOutcome,
+  type RunJournalStore,
+} from './harness/run-journal';
 import {
   RunManager,
   type ProjectBinding,
@@ -58,6 +62,7 @@ export interface RunHostEnvironment {
 export interface AssembledRunHost {
   manager: RunManager;
   journal: RunJournal;
+  journalOutcome: JournalOutcome;
   adapterKind: 'controlled' | 'pi';
   adapterAvailable: boolean;
   modelName: string | null;
@@ -152,7 +157,8 @@ export async function assembleRunHost(dependencies: {
 }): Promise<AssembledRunHost> {
   const environment = dependencies.environment ?? process.env;
   const journalStore = createFileJournalStore(dependencies.userDataPath);
-  const { journal } = await RunJournal.open(journalStore);
+  const { journal, outcome: journalOutcome } =
+    await RunJournal.open(journalStore);
 
   const selection = planRunHostAdapter(
     environment,
@@ -180,10 +186,10 @@ export async function assembleRunHost(dependencies: {
   } else {
     const config = resolvePiRuntimeConfig(environment);
     adapterAvailable =
-      config !== null && piCredentialPresent(config, process.env);
+      config !== null && piCredentialPresent(config, environment);
     adapterFactory =
       config !== null
-        ? createPiAdapterFactory(config)
+        ? createPiAdapterFactory(config, environment)
         : (): never => {
             throw new Error('Pi run adapter is not configured.');
           };
@@ -206,10 +212,19 @@ export async function assembleRunHost(dependencies: {
     },
   });
 
-  const restored = journal.restorePending();
-  for (const accept of restored.restarted) {
-    manager.restoreTombstone(accept);
+  if (journalOutcome.ok) {
+    const restored = journal.restorePending();
+    for (const accept of restored.restarted) {
+      manager.restoreTombstone(accept);
+    }
   }
 
-  return { manager, journal, adapterKind, adapterAvailable, modelName };
+  return {
+    manager,
+    journal,
+    journalOutcome,
+    adapterKind,
+    adapterAvailable,
+    modelName,
+  };
 }

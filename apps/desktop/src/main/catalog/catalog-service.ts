@@ -77,7 +77,6 @@ export class CatalogService {
     if (this.initializationPromise !== null) return this.initializationPromise;
     if (this.initialized) return Promise.resolve(this.latestResponse);
 
-    this.initialized = true;
     this.initializationPromise = this.enqueue(async () => {
       const rememberedRoot = await this.options.settings.loadRoot();
       if (rememberedRoot === null) return this.latestResponse;
@@ -90,9 +89,14 @@ export class CatalogService {
       }
 
       return this.scanAndRecord(normalizedRoot);
-    }).finally(() => {
-      this.initializationPromise = null;
-    });
+    })
+      .then((result) => {
+        this.initialized = true;
+        return result;
+      })
+      .finally(() => {
+        this.initializationPromise = null;
+      });
     return this.initializationPromise;
   }
 

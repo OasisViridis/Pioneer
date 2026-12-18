@@ -69,7 +69,9 @@ export function ProjectPoster({
   return (
     <article
       className={
-        'project-poster' + (selected ? ' project-poster--selected' : '')
+        'project-poster' +
+        (selected ? ' project-poster--selected' : '') +
+        (readOnly ? ' project-poster--readonly' : '')
       }
     >
       <div className="project-poster__frame">

@@ -8,6 +8,16 @@ import {
   buildPackagedAcceptanceReport,
   writePackagedAcceptanceReport,
 } from '../../apps/desktop/src/main/acceptance-report';
+import {
+  IPC_CHANNELS,
+  WRITE_IPC_CHANNELS,
+} from '../../apps/desktop/src/shared/contracts/ipc';
+import { RUN_IPC_CHANNELS } from '../../apps/desktop/src/shared/contracts/run-ipc';
+import {
+  SESSION_CLOSE_REQUESTED_CHANNEL,
+  SESSION_IPC_CHANNELS,
+} from '../../apps/desktop/src/shared/contracts/session-ipc';
+import { SETTINGS_IPC_CHANNELS } from '../../apps/desktop/src/shared/contracts/settings';
 
 const temporaryDirectories: string[] = [];
 
@@ -80,6 +90,24 @@ describe('packaged acceptance startup report', () => {
     // The builder must copy the channel list, not share the source array.
     report.channels.push('mutated:after-build');
     expect(acceptanceChannels()).not.toContain('mutated:after-build');
+  });
+
+  it('reports the union of every wired channel map exactly once', () => {
+    const expectedUnion = [
+      ...Object.values(IPC_CHANNELS),
+      ...Object.values(WRITE_IPC_CHANNELS),
+      ...Object.values(SETTINGS_IPC_CHANNELS),
+      ...Object.values(SESSION_IPC_CHANNELS),
+      SESSION_CLOSE_REQUESTED_CHANNEL,
+      ...Object.values(RUN_IPC_CHANNELS),
+    ];
+    const channels = acceptanceChannels();
+
+    expect(new Set(channels).size).toBe(channels.length);
+    expect(new Set(channels)).toEqual(new Set(expectedUnion));
+    expect(channels).toEqual(expect.arrayContaining(expectedUnion));
+    expect(channels).toContain(SETTINGS_IPC_CHANNELS.load);
+    expect(channels).toContain(WRITE_IPC_CHANNELS.execution);
   });
 
   it('writes the report through a temporary sibling and leaves no temp file', async () => {
