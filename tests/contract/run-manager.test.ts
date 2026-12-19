@@ -30,8 +30,12 @@ import {
 import type {
   AdapterOutcome,
   HarnessAdapterFactory,
+  HarnessEmit,
 } from '../../apps/desktop/src/main/harness/adapter-seam';
-import { createControlledAdapterFactory } from '../../apps/desktop/src/main/harness/controlled-adapter';
+import {
+  createControlledAdapterFactory,
+  type ControlledScript,
+} from '../../apps/desktop/src/main/harness/controlled-adapter';
 import {
   executeReadOnlyTool,
   type ToolOutcome,
@@ -2328,5 +2332,316 @@ describe('P3-A read fact survives a later failure (#17)', () => {
       state: 'approved',
     });
     expect(context?.calls[0]).toMatchObject({ state: 'cancelled' });
+  });
+});
+
+describe('P2 runtime grant expiry and host output hardening (Issue #160)', () => {
+  it('stops an active run on grant expiry and fails with AUTHORIZATION_REVOKED', async () => {
+    const { manager } = await createManager(
+      { steps: [{ action: 'wait', ms: 2_000 }, { action: 'complete' }] },
+      {
+        limits: {
+          ...RUN_LIMITS,
+          grantMs: 80,
+          runMs: 2_000,
+          stopGraceMs: 120,
+        },
+      },
+    );
+    const { runId } = await launchRun(manager);
+    await waitFor(() =>
+      readAllEvents(manager, runId).some(
+        (event) => event.body.type === 'run.stop_requested',
+      ),
+    );
+    const events = readAllEvents(manager, runId);
+    const stop = events.find(
+      (event) => event.body.type === 'run.stop_requested',
+    );
+    expect(stop?.body).toEqual({
+      type: 'run.stop_requested',
+      reason: 'authorization_revoked',
+    });
+    await waitFor(() => pageOf(manager, runId)?.status === 'failed');
+    expect(readAllEvents(manager, runId).at(-1)?.body).toEqual({
+      type: 'run.failed',
+      code: 'AUTHORIZATION_REVOKED',
+    });
+    await manager.shutdown();
+  });
+
+  it('never constructs or starts an adapter when the accept write outruns the grant', async () => {
+    let factoryCalls = 0;
+    let startCalls = 0;
+    const factory: HarnessAdapterFactory = (context, emit) => {
+      factoryCalls += 1;
+      const inner = createControlledAdapterFactory({
+        steps: [{ action: 'complete' }],
+      })(context, emit);
+      return {
+        ...inner,
+        start: () => {
+          startCalls += 1;
+          return inner.start();
+        },
+      };
+    };
+    const store = hookedStore(async (value) => {
+      if (value.includes('"kind":"accept"')) {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 120);
+        });
+      }
+    });
+    const { manager } = await createManager(
+      { steps: [{ action: 'complete' }] },
+      {
+        adapterFactory: factory,
+        limits: {
+          ...RUN_LIMITS,
+          grantMs: 40,
+          runMs: 2_000,
+          stopGraceMs: 1_000,
+        },
+      },
+      store,
+    );
+    const grantId = await authorizeGrant(manager);
+    const started = await manager.start(
+      {
+        sessionId: 'session:test',
+        projectId: 'project:test',
+        expectedRevision: 1,
+        requestId: 'request:slow-accept',
+        grantId,
+      },
+      binding,
+    );
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    await waitFor(() => pageOf(manager, started.runId)?.status === 'failed');
+    expect(factoryCalls).toBe(0);
+    expect(startCalls).toBe(0);
+    expect(readAllEvents(manager, started.runId).at(-1)?.body).toEqual({
+      type: 'run.failed',
+      code: 'AUTHORIZATION_REVOKED',
+    });
+    await manager.shutdown();
+  });
+
+  it.each(['user', 'expiry'] as const)(
+    'drops model messages after run.stop_requested without emitting tool events (%s)',
+    async (reason) => {
+      let emitFn: HarnessEmit | undefined;
+      let resolveStart: (outcome: AdapterOutcome) => void = () => undefined;
+      const factory: HarnessAdapterFactory = (_context, emit) => {
+        emitFn = emit;
+        return {
+          start: () => {
+            emit({ type: 'text.delta', text: 'before' });
+            return new Promise<AdapterOutcome>((resolve) => {
+              resolveStart = resolve;
+            });
+          },
+          requestStop: () => undefined,
+          quiescent: Promise.resolve(),
+          dispose: () => Promise.resolve(),
+        };
+      };
+      const { manager } = await createManager(
+        { steps: [{ action: 'complete' }] },
+        {
+          adapterFactory: factory,
+          limits:
+            reason === 'expiry'
+              ? {
+                  ...RUN_LIMITS,
+                  grantMs: 60,
+                  runMs: 2_000,
+                  stopGraceMs: 1_000,
+                }
+              : fastLimits,
+        },
+      );
+      const { runId } = await launchRun(manager);
+      await waitFor(() =>
+        readAllEvents(manager, runId).some(
+          (event) => event.body.type === 'text.delta',
+        ),
+      );
+      if (reason === 'user') {
+        manager.stop({
+          sessionId: 'session:test',
+          projectId: 'project:test',
+          runId,
+          revision: 1,
+          ...binding,
+        });
+      }
+      await waitFor(
+        () =>
+          readAllEvents(manager, runId).some(
+            (event) => event.body.type === 'run.stop_requested',
+          ),
+        2_000,
+      );
+      const stopping = readAllEvents(manager, runId);
+      expect(
+        stopping.find((event) => event.body.type === 'run.stop_requested')
+          ?.body,
+      ).toEqual({
+        type: 'run.stop_requested',
+        reason: reason === 'user' ? 'user' : 'authorization_revoked',
+      });
+      emitFn?.({ type: 'text.delta', text: 'late-delta' });
+      emitFn?.({ type: 'tool.unknown', name: 'late-tool' });
+      resolveStart({
+        status: 'success',
+        usage: { inputTokens: null, outputTokens: null },
+      });
+      await waitFor(
+        () =>
+          pageOf(manager, runId)?.status ===
+          (reason === 'user' ? 'stopped' : 'failed'),
+      );
+      const events = readAllEvents(manager, runId);
+      const stopIndex = events.findIndex(
+        (event) => event.body.type === 'run.stop_requested',
+      );
+      const afterStop = events.slice(stopIndex + 1);
+      expect(
+        afterStop.some((event) =>
+          ['text.delta', 'tool.requested', 'tool.result'].includes(
+            event.body.type,
+          ),
+        ),
+      ).toBe(false);
+      expect(
+        events.some((event) => JSON.stringify(event).includes('late-delta')),
+      ).toBe(false);
+      expect(
+        events.some((event) => JSON.stringify(event).includes('late-tool')),
+      ).toBe(false);
+      await manager.shutdown();
+    },
+  );
+
+  it('bounds a single succeeded tool result chunk to OUTPUT_LIMIT with one cancelled pair', async () => {
+    const oversized = 'x'.repeat(RUN_LIMITS.textChunkBytes + 1);
+    const { manager } = await createManager(
+      {
+        steps: [
+          {
+            action: 'tool',
+            request: {
+              tool: 'read_file',
+              arguments: { path: 'README.md' },
+            },
+          },
+          { action: 'complete' },
+        ],
+      },
+      {
+        executeTool: () =>
+          Promise.resolve({
+            status: 'succeeded',
+            text: oversized,
+            truncated: false,
+          }),
+      },
+    );
+    const { runId } = await launchRun(manager);
+    await waitFor(() => pageOf(manager, runId)?.status === 'failed');
+    const events = readAllEvents(manager, runId);
+    expect(events.at(-1)?.body).toEqual({
+      type: 'run.failed',
+      code: 'OUTPUT_LIMIT',
+    });
+    const requested = events.filter(
+      (event) => event.body.type === 'tool.requested',
+    );
+    const results = events.filter((event) => event.body.type === 'tool.result');
+    expect(requested).toHaveLength(1);
+    expect(results).toHaveLength(1);
+    expect(results[0]?.body).toMatchObject({
+      type: 'tool.result',
+      callId: 'call:1',
+      result: { status: 'cancelled', code: 'CANCELLED' },
+    });
+    expect(
+      events.some((event) => JSON.stringify(event).includes(oversized)),
+    ).toBe(false);
+    await manager.shutdown();
+  });
+
+  it('bounds cumulative succeeded tool output to OUTPUT_LIMIT with 1:1 pairs', async () => {
+    const chunk = 'x'.repeat(RUN_LIMITS.textChunkBytes);
+    const toolCount =
+      Math.floor(RUN_LIMITS.outputBytes / RUN_LIMITS.textChunkBytes) + 1;
+    const steps: ControlledScript['steps'] = Array.from(
+      { length: toolCount },
+      () => ({
+        action: 'tool' as const,
+        request: {
+          tool: 'read_file' as const,
+          arguments: { path: 'README.md' },
+        },
+      }),
+    );
+    steps.push({ action: 'complete' });
+    const { manager } = await createManager(
+      { steps },
+      {
+        executeTool: () =>
+          Promise.resolve({
+            status: 'succeeded',
+            text: chunk,
+            truncated: false,
+          }),
+        limits: {
+          ...RUN_LIMITS,
+          runMs: 5_000,
+          stopGraceMs: 120,
+          subscriberAckMs: 1_000,
+          toolCalls: 100,
+        },
+      },
+    );
+    const { runId } = await launchRun(manager);
+    await waitFor(() => pageOf(manager, runId)?.status === 'failed', 5_000);
+    const events = readAllEvents(manager, runId);
+    expect(events.at(-1)?.body).toEqual({
+      type: 'run.failed',
+      code: 'OUTPUT_LIMIT',
+    });
+    const requested = events.filter(
+      (event) => event.body.type === 'tool.requested',
+    );
+    const results = events.filter((event) => event.body.type === 'tool.result');
+    expect(requested).toHaveLength(toolCount);
+    expect(results).toHaveLength(toolCount);
+    expect(
+      requested.map((event) =>
+        event.body.type === 'tool.requested' ? event.body.callId : null,
+      ),
+    ).toEqual(
+      results.map((event) =>
+        event.body.type === 'tool.result' ? event.body.callId : null,
+      ),
+    );
+    expect(
+      results
+        .slice(0, -1)
+        .every(
+          (event) =>
+            event.body.type === 'tool.result' &&
+            event.body.result.status === 'succeeded',
+        ),
+    ).toBe(true);
+    expect(results.at(-1)?.body).toMatchObject({
+      type: 'tool.result',
+      result: { status: 'cancelled', code: 'CANCELLED' },
+    });
+    await manager.shutdown();
   });
 });

@@ -353,6 +353,25 @@ async function executeControlledWriteCore(
     }
     const controlled = parsed.data;
 
+    if (dependencies.signal?.aborted) {
+      return finalizeResult(
+        buildResult(
+          controlled.targets.map((target) => ({
+            path: target.path,
+            status: 'failed' as const,
+            code: 'CANCELLED' as const,
+            observedSha256: null,
+            verification: 'not_attempted' as const,
+          })),
+          'failed',
+          'CANCELLED',
+          'not_attempted',
+          'not_needed',
+          completedAt,
+        ),
+      );
+    }
+
     // 1. Window and permission binding. The sender id and epoch come from main,
     //    not from the request; a reload or another window cannot replay this.
     const bound =
@@ -665,7 +684,11 @@ async function writeVerifiedBatch(
     } catch {
       // A failed atomic write may still have landed (the rename is the last
       // step). Only a read-back decides which state the file is in.
-      const current = await tryReadState(finalRead.value.absolutePath);
+      const current = await observeProjectTarget(
+        options.projectRoot,
+        target,
+        options.permission,
+      );
       const landed =
         current !== null &&
         current.state.bytes === target.after.bytes &&
@@ -675,7 +698,11 @@ async function writeVerifiedBatch(
           current !== null &&
           current.state.bytes === target.before.bytes &&
           current.state.sha256 === target.before.sha256;
-        const code: WriteExecutionCode = unchanged ? 'WRITE_FAILED' : 'UNKNOWN';
+        const code: WriteExecutionCode = unchanged
+          ? dependencies.signal?.aborted === true
+            ? 'CANCELLED'
+            : 'WRITE_FAILED'
+          : 'UNKNOWN';
         // The batch is already a failure; a lost `failed` line must not turn
         // it into a different result, so this append stays best effort.
         await appendJournalRecord(journalPath, {
@@ -708,7 +735,11 @@ async function writeVerifiedBatch(
     written.push({ index, target, read });
     await options.hooks?.afterWrite?.(target.path).catch(() => undefined);
 
-    const observed = await tryReadState(finalRead.value.absolutePath);
+    const observed = await observeProjectTarget(
+      options.projectRoot,
+      target,
+      options.permission,
+    );
     const verifiedAfter =
       observed !== null &&
       observed.state.bytes === target.after.bytes &&
@@ -987,22 +1018,14 @@ export async function readProjectTarget(
   }
 }
 
-async function tryReadState(
-  absolutePath: string,
+async function observeProjectTarget(
+  projectRoot: string,
+  target: WriteExecutionTarget,
+  permission: WritePermission,
 ): Promise<ObservedTarget | null> {
-  try {
-    const read = await readStableFile(absolutePath, WRITE_LIMITS.targetBytes);
-    return {
-      state: {
-        kind: 'file',
-        bytes: read.bytesRead,
-        sha256: sha256OfBytes(read.buffer.subarray(0, read.bytesRead)),
-      },
-      identity: identityOf(read.before),
-    };
-  } catch {
-    return null;
-  }
+  const read = await readProjectTarget(projectRoot, target.path, permission);
+  if (!read.ok) return null;
+  return { state: read.value.state, identity: read.value.identity };
 }
 
 function identityOf(stats: {
