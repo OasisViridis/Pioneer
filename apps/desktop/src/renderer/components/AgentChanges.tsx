@@ -107,7 +107,7 @@ export function AgentChanges({
     inspectorUiStore.get(session.id),
   );
   const [fileOpen, setFileOpen] = useState(true);
-  const [pathCopied, setPathCopied] = useState(false);
+  const [copiedPathKey, setCopiedPathKey] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -119,14 +119,15 @@ export function AgentChanges({
   }, []);
 
   const copyEditPath = (pathText: string): void => {
+    const key = `${session.id}:${pathText}`;
     void navigator.clipboard.writeText(pathText).catch(() => undefined);
-    setPathCopied(true);
+    setCopiedPathKey(key);
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
     }
     copyTimerRef.current = window.setTimeout(() => {
       copyTimerRef.current = null;
-      setPathCopied(false);
+      setCopiedPathKey(null);
     }, 1200);
   };
 
@@ -314,14 +315,33 @@ export function AgentChanges({
             <button
               type="button"
               className="v22-diff-copy-btn"
-              aria-label={pathCopied ? '已复制路径' : '复制路径'}
-              title={pathCopied ? '已复制路径' : '复制路径'}
+              aria-label={
+                copiedPathKey === `${session.id}:${edit.path}`
+                  ? '已复制路径'
+                  : '复制路径'
+              }
+              title={
+                copiedPathKey === `${session.id}:${edit.path}`
+                  ? '已复制路径'
+                  : '复制路径'
+              }
               onClick={() => {
                 copyEditPath(edit.path);
               }}
             >
-              <V22Icon name={pathCopied ? 'check' : 'copy'} size={11} />
-              <span>{pathCopied ? '已复制' : '复制路径'}</span>
+              <V22Icon
+                name={
+                  copiedPathKey === `${session.id}:${edit.path}`
+                    ? 'check'
+                    : 'copy'
+                }
+                size={11}
+              />
+              <span>
+                {copiedPathKey === `${session.id}:${edit.path}`
+                  ? '已复制'
+                  : '复制路径'}
+              </span>
             </button>
             <span className="v22-spacer" />
             <span className="v22-diff-stat">

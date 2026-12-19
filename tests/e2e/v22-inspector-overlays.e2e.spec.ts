@@ -566,7 +566,15 @@ test('V22 #158: read-only cover pin geometry, focus traps, Inbox undo, keyboard 
     await page.keyboard.press('Tab');
     await expect(searchInput).toBeFocused();
 
-    // Moving focus to a palette item button and pressing Alt+0 closes palette without snapback.
+    // Positive proof: dismissing via Escape restores focus to the trigger button.
+    await page.keyboard.press('Escape');
+    await expect(paletteDialog).toHaveCount(0);
+    await expect(paletteTrigger).toBeFocused();
+
+    // Re-open from trigger, move focus to an item, and press Alt+0: closes without snapback.
+    await paletteTrigger.click();
+    await expect(paletteDialog).toBeVisible();
+    await expect(searchInput).toBeFocused();
     await page.locator('.v22-palette__item').first().focus();
     await page.keyboard.press('Alt+0');
     await expect(paletteDialog).toHaveCount(0);

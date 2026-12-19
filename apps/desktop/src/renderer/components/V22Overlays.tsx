@@ -181,6 +181,7 @@ export function CommandPalette({
   onToast: (text: string, tone?: V22Toast['tone']) => void;
 }): React.JSX.Element | null {
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const wasOpenRef = useRef(false);
   const suppressFocusRestoreRef = useRef(false);
 
@@ -191,6 +192,7 @@ export function CommandPalette({
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null;
+      searchInputRef.current?.focus();
     } else if (!open && wasOpenRef.current) {
       if (
         !suppressFocusRestoreRef.current &&
@@ -209,6 +211,7 @@ export function CommandPalette({
 
   return (
     <CommandPaletteDialog
+      searchInputRef={searchInputRef}
       state={state}
       projects={projects}
       readOnlyProjectIds={readOnlyProjectIds}
@@ -233,6 +236,7 @@ export function CommandPalette({
 }
 
 function CommandPaletteDialog({
+  searchInputRef,
   state,
   projects,
   readOnlyProjectIds,
@@ -250,6 +254,7 @@ function CommandPaletteDialog({
   onToggleInspector,
   onToast,
 }: {
+  searchInputRef: React.RefObject<HTMLInputElement | null>;
   state: SessionWorkspaceState;
   projects: readonly ProjectSummary[];
   readOnlyProjectIds: readonly string[];
@@ -553,7 +558,7 @@ function CommandPaletteDialog({
             className="v22-palette__search-icon"
           />
           <input
-            autoFocus
+            ref={searchInputRef}
             type="text"
             role="combobox"
             aria-expanded="true"
