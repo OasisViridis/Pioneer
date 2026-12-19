@@ -497,9 +497,13 @@ export const App = (): React.JSX.Element => {
               onOpenInspectorPanel={openInspectorPanel}
               onToggleInspector={toggleInspectorFromPalette}
               currentTheme={settings.preferences?.theme ?? 'light'}
-              onSetTheme={(theme) => {
-                settings.updatePreferences({ theme });
-              }}
+              onSetTheme={
+                settings.preferences !== null
+                  ? (theme) => {
+                      settings.updatePreferences({ theme });
+                    }
+                  : undefined
+              }
               onToast={pushToast}
             />
             <Toasts toasts={toasts} onDismiss={dismissToast} />

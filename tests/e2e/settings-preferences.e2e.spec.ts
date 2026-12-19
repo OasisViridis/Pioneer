@@ -292,6 +292,14 @@ test('switches V22 dark mode via Settings and Command Palette, persists across r
       'data-theme',
       'light',
     );
+    await expect
+      .poll(async () => {
+        const stored = JSON.parse(
+          await readFile(path.join(userDataDir, settingsFileName), 'utf8'),
+        ) as { preferences?: { theme?: unknown } };
+        return stored.preferences?.theme;
+      })
+      .toBe('light');
 
     await openSettings(restarted);
     const restartedThemeGroup = restarted.getByRole('radiogroup', {
@@ -301,6 +309,22 @@ test('switches V22 dark mode via Settings and Command Palette, persists across r
     await expect(
       restartedThemeGroup.getByRole('radio', { name: '浅色', exact: true }),
     ).toBeChecked();
+
+    await restarted.emulateMedia({ colorScheme: 'dark' });
+    await restartedThemeGroup
+      .getByRole('radio', { name: '跟随系统', exact: true })
+      .check();
+    await expect(restarted.locator('html')).toHaveAttribute(
+      'data-theme',
+      'dark',
+    );
+    await restarted.emulateMedia({ colorScheme: 'light' });
+    await expect(restarted.locator('html')).toHaveAttribute(
+      'data-theme',
+      'light',
+    );
+    await restarted.emulateMedia({ colorScheme: null });
+
     await restartedThemeGroup
       .getByRole('radio', { name: '深色', exact: true })
       .check();

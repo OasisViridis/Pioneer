@@ -236,21 +236,29 @@ test('rejects manual output edits and input/output drift', async () => {
 });
 
 function parseDarkThemeColors(css) {
-  const match = css.match(/:root\[data-theme='dark'\]\s*\{([^}]*)\}/);
-  assert(match, 'Missing :root[data-theme="dark"] block in dark-theme.css');
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const blocks = Array.from(
+    stripped.matchAll(/:root\[data-theme=['"]dark['"]\]\s*\{([^}]*)\}/g),
+  );
+  assert(
+    blocks.length > 0,
+    'Missing :root[data-theme="dark"] block in dark-theme.css',
+  );
   const map = new Map();
-  for (const [, name, hex] of match[1].matchAll(
-    /--([a-z0-9-]+)\s*:\s*#([0-9a-f]{6})\s*;/gi,
-  )) {
-    const value = hex.toLowerCase();
-    map.set(name, {
-      hex: `#${value}`,
-      components: [
-        Number.parseInt(value.slice(0, 2), 16) / 255,
-        Number.parseInt(value.slice(2, 4), 16) / 255,
-        Number.parseInt(value.slice(4, 6), 16) / 255,
-      ],
-    });
+  for (const [, body] of blocks) {
+    for (const [, name, hex] of body.matchAll(
+      /--([a-z0-9-]+)\s*:\s*#([0-9a-f]{6})\s*;/gi,
+    )) {
+      const value = hex.toLowerCase();
+      map.set(name, {
+        hex: `#${value}`,
+        components: [
+          Number.parseInt(value.slice(0, 2), 16) / 255,
+          Number.parseInt(value.slice(2, 4), 16) / 255,
+          Number.parseInt(value.slice(4, 6), 16) / 255,
+        ],
+      });
+    }
   }
   return map;
 }
