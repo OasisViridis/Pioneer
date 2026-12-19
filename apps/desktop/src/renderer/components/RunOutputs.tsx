@@ -22,6 +22,7 @@ import {
 import type { SessionWorkspaceAction } from '../state/session-workspace-reducer';
 import { runViews } from '../state/run-view-instance';
 import {
+  formatRunIdentity,
   formatUtcTime,
   runSummaryMissing,
   snapshotOutOfDate,
@@ -113,13 +114,13 @@ export function RunOutputs({
     (snapshot !== null && snapshot.status === 'failed');
   const source =
     live.runId !== null
-      ? `会话 · ${session.title} · 运行 ${live.runId} · 修订 ${String(live.revision ?? '—')} · ${visibleStatus(live) ?? '未运行'}`
+      ? `会话 · ${session.title} · ${formatRunIdentity(live.runId, live.revision, visibleStatus(live))}`
       : runState === 'summary-missing'
         ? `会话 · ${session.title} · 上次运行无摘要`
         : runState === 'summary-stale'
           ? `会话 · ${session.title} · 当前显示较早运行摘要`
           : snapshot !== null
-            ? `会话 · ${session.title} · 运行 ${snapshot.identity.runId} · 修订 ${String(snapshot.identity.revision)} · ${SNAPSHOT_STATUS[snapshot.status]}`
+            ? `会话 · ${session.title} · ${formatRunIdentity(snapshot.identity.runId, snapshot.identity.revision, SNAPSHOT_STATUS[snapshot.status])}`
             : `会话 · ${session.title} · 尚未运行`;
   return (
     <div className="module-content run-outputs">
@@ -262,13 +263,13 @@ function OutputFiles({
   return (
     <section aria-label="文件清单">
       <header className="run-outputs__file-head">
-        <h3>{review.path}</h3>
+        <h3 title={review.path}>{review.path}</h3>
         <span className="run-outputs__badge">
           {recordedResultText(review.recorded)}
         </span>
       </header>
       <p className="metadata">
-        {`会话 · ${session.title} · 运行 ${review.identity.runId} · 修订 ${String(review.identity.revision)}`}
+        {`会话 · ${session.title} · ${formatRunIdentity(review.identity.runId, review.identity.revision)}`}
       </p>
       <dl className="metadata-list">
         <div>
@@ -319,27 +320,35 @@ function OutputVerification({
   runState: OutputRunState;
   failed: boolean;
 }): React.JSX.Element {
-  const empty = (title: string, copy: string): React.JSX.Element => (
-    <div className="module-empty v22-panel-empty">
-      <h3>{title}</h3>
-      <p>{copy}</p>
-    </div>
-  );
-  if (runState === 'idle')
-    return empty('尚未验收', '运行修改文件后，这里会记录文件核对结果。');
-  if (runState === 'summary-missing')
-    return empty('上次运行无摘要', '没有可核对的文件记录。');
-  if (runState === 'summary-stale')
-    return empty('当前为较早运行摘要', '无法用于验收当前结果。');
+  const nonTerminal = emptyStateForRunState(runState, {
+    idle: ['尚未验收', '运行修改文件后，这里会记录文件核对结果。'],
+    'summary-missing': ['上次运行无摘要', '没有可核对的文件记录。'],
+    'summary-stale': ['当前为较早运行摘要', '无法用于验收当前结果。'],
+  });
+  if (
+    nonTerminal !== null &&
+    (runState === 'idle' ||
+      runState === 'summary-missing' ||
+      runState === 'summary-stale')
+  ) {
+    return nonTerminal;
+  }
   if (review === null) {
-    if (runState === 'active')
-      return empty('运行进行中', '完成后将记录核对结果。');
-    if (runState === 'loading') return empty('正在读取结果…', '请稍候。');
-    if (runState === 'unavailable')
-      return empty('结果不可用', '无法读取本次运行的文件记录。');
+    const pendingState = emptyStateForRunState(runState, {
+      active: ['运行进行中', '完成后将记录核对结果。'],
+      loading: ['正在读取结果…', '请稍候。'],
+      unavailable: ['结果不可用', '无法读取本次运行的文件记录。'],
+    });
+    if (pendingState !== null) return pendingState;
     if (edit === null) {
-      if (failed) return empty('运行失败', '未生成可验收的文件结果。');
-      return empty('无文件改动', '未修改文件，也未执行测试或验收。');
+      if (failed)
+        return <OutputEmpty title="运行失败" copy="未生成可验收的文件结果。" />;
+      return (
+        <OutputEmpty
+          title="无文件改动"
+          copy="未修改文件，也未执行测试或验收。"
+        />
+      );
     }
     return (
       <ReviewPending
@@ -405,11 +414,11 @@ function ResultSource({
   return (
     <header className="run-outputs__identity">
       <div className="run-outputs__file-head">
-        <h3>{review.path}</h3>
+        <h3 title={review.path}>{review.path}</h3>
         <span className="run-outputs__badge">{recordedState}</span>
       </div>
       <p className="metadata">
-        {`会话 · ${session.title} · 运行 ${review.identity.runId} · 修订 ${String(review.identity.revision)}`}
+        {`会话 · ${session.title} · ${formatRunIdentity(review.identity.runId, review.identity.revision)}`}
       </p>
       <p className="metadata">预览读取自当前磁盘文件。</p>
       {review.recordedAt ? (
@@ -433,7 +442,9 @@ function ReviewPending({
   return (
     <div className="run-outputs__pending">
       <h3>{what}</h3>
-      <p className="metadata path-text">{editPath}</p>
+      <p className="metadata path-text" title={editPath}>
+        {editPath}
+      </p>
       {reviewView.state === 'loading' ? (
         <p role="status" className="metadata">
           正在读取当前文件…
@@ -449,6 +460,25 @@ function ReviewPending({
   );
 }
 
+type EmptyCopy = readonly [title: string, copy: string];
+
+function emptyStateForRunState(
+  runState: OutputRunState,
+  overrides?: Partial<Record<Exclude<OutputRunState, 'terminal'>, EmptyCopy>>,
+): React.JSX.Element | null {
+  if (runState === 'terminal') return null;
+  const defaults: Record<Exclude<OutputRunState, 'terminal'>, EmptyCopy> = {
+    idle: ['暂无结果', '运行修改文件后，这里会显示结果。'],
+    'summary-missing': ['上次运行无摘要', '缺少文件记录。'],
+    'summary-stale': ['当前为较早运行摘要', '不代表最新运行的文件状态。'],
+    active: ['运行进行中', '尚无文件改动记录。'],
+    loading: ['正在加载结果…', '请稍候。'],
+    unavailable: ['结果不可用', '无法获取本次运行的文件记录。'],
+  };
+  const [title, copy] = overrides?.[runState] ?? defaults[runState];
+  return <OutputEmpty title={title} copy={copy} />;
+}
+
 function EmptyFileList({
   runState,
   failed,
@@ -456,30 +486,12 @@ function EmptyFileList({
   runState: OutputRunState;
   failed: boolean;
 }): React.JSX.Element {
-  if (runState === 'idle')
-    return (
-      <OutputEmpty
-        title="暂无文件"
-        copy="运行修改文件后，这里会列出改动的文件与版本信息。"
-      />
-    );
-  if (runState === 'summary-missing')
-    return <OutputEmpty title="上次运行无摘要" copy="缺少文件记录。" />;
-  if (runState === 'summary-stale')
-    return (
-      <OutputEmpty
-        title="当前为较早运行摘要"
-        copy="不代表最新运行的文件状态。"
-      />
-    );
-  if (runState === 'active')
-    return <OutputEmpty title="运行进行中" copy="尚无文件改动记录。" />;
-  if (runState === 'loading')
-    return <OutputEmpty title="正在加载记录…" copy="请稍候。" />;
-  if (runState === 'unavailable')
-    return (
-      <OutputEmpty title="记录不可用" copy="无法获取本次运行的文件记录。" />
-    );
+  const empty = emptyStateForRunState(runState, {
+    idle: ['暂无文件', '运行修改文件后，这里会列出改动的文件与版本信息。'],
+    loading: ['正在加载记录…', '请稍候。'],
+    unavailable: ['记录不可用', '无法获取本次运行的文件记录。'],
+  });
+  if (empty !== null) return empty;
   if (failed)
     return <OutputEmpty title="运行失败" copy="未产生可审阅的文件改动。" />;
   return <OutputEmpty title="未修改文件" copy="本次运行未修改工作区文件。" />;
@@ -494,30 +506,10 @@ function NoResult({
   writeAuthorized: boolean;
   failed: boolean;
 }): React.JSX.Element {
-  if (runState === 'idle')
-    return (
-      <OutputEmpty
-        title="暂无预览"
-        copy="运行修改文件后，这里会显示文件预览。"
-      />
-    );
-  if (runState === 'summary-missing')
-    return <OutputEmpty title="上次运行无摘要" copy="缺少文件记录。" />;
-  if (runState === 'summary-stale')
-    return (
-      <OutputEmpty
-        title="当前为较早运行摘要"
-        copy="不代表最新运行的文件状态。"
-      />
-    );
-  if (runState === 'active')
-    return <OutputEmpty title="运行进行中" copy="尚无文件改动记录。" />;
-  if (runState === 'loading')
-    return <OutputEmpty title="正在加载结果…" copy="请稍候。" />;
-  if (runState === 'unavailable')
-    return (
-      <OutputEmpty title="结果不可用" copy="无法获取本次运行的文件记录。" />
-    );
+  const empty = emptyStateForRunState(runState, {
+    idle: ['暂无预览', '运行修改文件后，这里会显示文件预览。'],
+  });
+  if (empty !== null) return empty;
   if (failed)
     return <OutputEmpty title="运行失败" copy="未产生可审阅的文件改动。" />;
   if (!writeAuthorized)

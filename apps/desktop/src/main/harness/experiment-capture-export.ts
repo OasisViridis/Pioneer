@@ -174,7 +174,7 @@ const REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/g, '[REDACTED:credential-pem]'],
   [/-----END [A-Z ]*PRIVATE KEY-----/g, '[REDACTED:credential-pem]'],
   [
-    /\b([a-z][a-z0-9+.-]*:\/\/)([^/\s:@]+):([^/\s@]+)@/gi,
+    /\b([a-z][a-z0-9+.-]*:\/\/)[^/?#\s@]+@/gi,
     '$1[REDACTED:credential-url-userinfo]@',
   ],
   [
@@ -204,6 +204,12 @@ const REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
   ],
   [/(^|\s)\$(?:HOME|USER)\/[^\s"'<>|?*\r\n]*/g, '$1[REDACTED:path]'],
   [/(^|\s)~\/[^\s"'<>|?*\r\n]*/g, '$1[REDACTED:path]'],
+  [/\\\\\?\\UNC\\[^\s"'<>|?*\r\n]*/gi, '[REDACTED:unc-path]'],
+  [
+    /\\\\\?\\[A-Za-z]:[\\/][^\s"'<>|?*\r\n]*/g,
+    '[REDACTED:windows-absolute-path]',
+  ],
+  [/\\\\(?:\?|\.)\\[^\s"'<>|?*\r\n]*/g, '[REDACTED:windows-extended-path]'],
   [/\\\\[A-Za-z0-9._-]+\\[^\s"'<>|?\r\n]*/g, '[REDACTED:unc-path]'],
   [
     /(^|[^A-Za-z0-9])[A-Za-z]:[\\/][^\s"'<>|?*\r\n]*/g,
@@ -277,7 +283,12 @@ const SENSITIVE_PATTERNS: readonly SensitivePattern[] = [
   },
   {
     name: 'unc-path',
-    test: (value) => /\\\\[A-Za-z0-9._-]+\\/.test(value),
+    test: (value) =>
+      /\\\\\?\\UNC\\/i.test(value) || /\\\\[A-Za-z0-9._-]+\\/.test(value),
+  },
+  {
+    name: 'windows-extended-path',
+    test: (value) => value.includes('\\\\?\\') || value.includes('\\\\.\\'),
   },
   {
     name: 'posix-absolute-path',
@@ -336,7 +347,7 @@ const SENSITIVE_PATTERNS: readonly SensitivePattern[] = [
   {
     name: 'credential-url-userinfo',
     test: (value) =>
-      /\b[a-z][a-z0-9+.-]*:\/\/(?!\[REDACTED:)[^/\s:@]+:[^/\s@]+@/i.test(value),
+      /\b[a-z][a-z0-9+.-]*:\/\/(?!\[REDACTED:)[^/?#\s@]+@/i.test(value),
   },
   {
     name: 'user-home',

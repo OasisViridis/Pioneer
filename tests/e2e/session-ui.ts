@@ -6,9 +6,9 @@ export async function newSessionForProject(
   projectName: string,
   title = projectName,
 ): Promise<void> {
-  await page.getByRole('tab', { name: 'Library', exact: true }).click();
+  await page.getByRole('tab', { name: '主页', exact: true }).click();
   await page
-    .getByRole('button', { name: `Open project ${projectName}`, exact: true })
+    .getByRole('button', { name: `打开项目 ${projectName}`, exact: true })
     .click();
   await page.getByRole('button', { name: '新建会话', exact: true }).click();
   await page.getByRole('button', { name: '重命名会话', exact: true }).click();

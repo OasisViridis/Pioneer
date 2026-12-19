@@ -220,8 +220,8 @@ test('context panel shows only approved materials and marks the actually-read fi
     const capabilities = dockPanel(page, '能力');
     await expect(
       capabilities
-        .locator('.capability-list > div', { hasText: '读取文件' })
-        .locator('dd'),
+        .locator('.capability-list > li', { hasText: '读取文件' })
+        .locator('.v22-cap-pill'),
     ).toHaveText('已授权 · 只读');
     await expect(capabilities.locator('.capability-call')).toHaveCount(1);
     await expect(capabilities.locator('.capability-state')).toHaveText(

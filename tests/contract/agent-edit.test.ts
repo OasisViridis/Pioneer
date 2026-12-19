@@ -308,14 +308,25 @@ describe('real task text editing', () => {
         },
       },
     });
-    expect(result.status).toBe('failed');
-    expect(f.receipt()?.state).toBe('not_applied');
+    expect(result).toEqual({ status: 'cancelled', code: 'CANCELLED' });
+    expect(f.receipt()).toMatchObject({
+      state: 'not_applied',
+      code: 'CANCELLED',
+    });
     expect(await readFile(f.target, 'utf8')).toBe('before old after\r\n');
+    const records = (await readFile(f.input.dependencies.journalPath, 'utf8'))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as { kind: string; code?: string });
+    expect(records.at(-1)).toMatchObject({
+      kind: 'failed',
+      code: 'CANCELLED',
+    });
   });
 
   it('preserves an applied receipt when stop arrives after the write', async () => {
     const f = await fixture();
-    await executeAgentEdit({
+    const result = await executeAgentEdit({
       ...f.input,
       dependencies: {
         ...f.input.dependencies,
@@ -327,7 +338,8 @@ describe('real task text editing', () => {
         },
       },
     });
-    expect(f.receipt()?.state).toBe('applied');
+    expect(result.status).toBe('succeeded');
+    expect(f.receipt()).toMatchObject({ state: 'applied', code: null });
     expect(await readFile(f.target, 'utf8')).toContain('新内容');
   });
 

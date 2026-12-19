@@ -251,7 +251,7 @@ test('stops mid-run and shows 已停止 only after background convergence', asyn
 
     // Closing a mapped SessionTab must not stop the background Run.
     await page
-      .getByRole('button', { name: 'Close alpha-app', exact: true })
+      .getByRole('button', { name: '关闭 alpha-app', exact: true })
       .click();
     await page
       .getByRole('complementary', { name: '最近' })

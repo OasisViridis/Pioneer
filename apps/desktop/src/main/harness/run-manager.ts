@@ -190,6 +190,7 @@ interface ActiveRun {
   publishHeld: boolean;
   disposed: boolean;
   deadlineTimer: NodeJS.Timeout | null;
+  grantTimer: NodeJS.Timeout | null;
   stopTimer: NodeJS.Timeout | null;
   terminalAt: number | null;
   flushTimer: NodeJS.Timeout | null;
@@ -555,12 +556,14 @@ export class RunManager {
       pendingFailure: null,
       subscribers: new Map(),
       deadlineTimer: null,
+      grantTimer: null,
       stopTimer: null,
       terminalAt: null,
       flushTimer: null,
     };
     this.runs.set(runId, run);
     this.indexRun(run);
+    this.scheduleGrantExpiry(run);
     grant.consumed = true;
     this.requestIndex.set(request.requestId, runId);
     // Bounded idempotency history: the payload map keeps the replay answer,
@@ -602,14 +605,24 @@ export class RunManager {
       settleAdmission(accepted);
     }
     if (!accepted) {
+      if (run.grantTimer !== null) clearTimeout(run.grantTimer);
+      if (run.stopTimer !== null) clearTimeout(run.stopTimer);
       this.unindexRun(run);
       this.runs.delete(runId);
       this.requestIndex.delete(request.requestId);
       return { ok: false, code: 'JOURNAL_UNAVAILABLE' };
     }
+    if (run.grant.expiresAt <= this.now()) {
+      run.grant.revoked = true;
+      this.requestStop(run, 'authorization_revoked');
+    }
     if (run.stopRequestedAt !== null) {
       // Stopped during preparation: the late-constructed handle must not start.
-      await this.terminateAndRelease(run, 'stopped', null);
+      if (run.pendingFailure !== null) {
+        await this.terminateAndRelease(run, 'failed', run.pendingFailure);
+      } else {
+        await this.terminateAndRelease(run, 'stopped', null);
+      }
       return { ok: true, runId };
     }
 
@@ -734,12 +747,41 @@ export class RunManager {
     }
   }
 
+  private admissionOpen(run: ActiveRun): boolean {
+    return (
+      run.stopRequestedAt === null &&
+      !run.grant.revoked &&
+      run.grant.expiresAt > this.now()
+    );
+  }
+
+  private scheduleGrantExpiry(run: ActiveRun): void {
+    const remaining = Math.max(0, run.grant.expiresAt - this.now());
+    run.grantTimer = setTimeout(() => {
+      run.grantTimer = null;
+      run.grant.revoked = true;
+      this.requestStop(run, 'authorization_revoked');
+    }, remaining);
+  }
+
   private acceptAdapterMessage(run: ActiveRun, message: AdapterMessage): void {
     if (this.isTerminal(run)) return;
     if (run.status === 'starting') {
-      run.preStartMessages.push(message);
+      if (message.type === 'disconnect' || this.admissionOpen(run)) {
+        run.preStartMessages.push(message);
+      }
       return;
     }
+    if (message.type === 'disconnect') {
+      // The adapter lost its channel. Contract §4 sends this through the
+      // normal stop path; the grace expiry is what turns it into the fixed
+      // ADAPTER_DISCONNECTED failure instead of STOP_TIMEOUT.
+      if (run.stopRequestedAt !== null) return;
+      run.disconnected = true;
+      this.requestStop(run, 'host_failure');
+      return;
+    }
+    if (!this.admissionOpen(run)) return;
     switch (message.type) {
       case 'text.delta': {
         if (bytesOf(message.text) > this.limits.textChunkBytes) {
@@ -781,15 +823,6 @@ export class RunManager {
           },
           'tool',
         );
-        return;
-      }
-      case 'disconnect': {
-        // The adapter lost its channel. Contract §4 sends this through the
-        // normal stop path; the grace expiry is what turns it into the fixed
-        // ADAPTER_DISCONNECTED failure instead of STOP_TIMEOUT.
-        if (run.stopRequestedAt !== null) return;
-        run.disconnected = true;
-        this.requestStop(run, 'host_failure');
         return;
       }
       default:
@@ -885,7 +918,26 @@ export class RunManager {
           return { status: 'cancelled', code: 'CANCELLED' };
         }
         if (outcome.status === 'succeeded') {
-          run.outputBytes += bytesOf(outcome.text);
+          const chunkBytes = bytesOf(outcome.text);
+          if (
+            chunkBytes > this.limits.textChunkBytes ||
+            run.outputBytes + chunkBytes > this.limits.outputBytes
+          ) {
+            call.state = 'cancelled';
+            call.code = 'CANCELLED';
+            this.failWith(run, 'OUTPUT_LIMIT');
+            this.emit(
+              run,
+              {
+                type: 'tool.result',
+                callId,
+                result: { status: 'cancelled', code: 'CANCELLED' },
+              },
+              'tool',
+            );
+            return { status: 'cancelled', code: 'CANCELLED' };
+          }
+          run.outputBytes += chunkBytes;
         }
         call.state = outcome.status;
         call.code = outcome.status === 'succeeded' ? null : outcome.code;
@@ -1100,6 +1152,10 @@ export class RunManager {
     run.abort.abort();
     run.handle?.requestStop();
     if (run.deadlineTimer !== null) clearTimeout(run.deadlineTimer);
+    if (run.grantTimer !== null) {
+      clearTimeout(run.grantTimer);
+      run.grantTimer = null;
+    }
     run.stopTimer = setTimeout(() => {
       void this.forceEnd(run).catch(() => undefined);
     }, this.limits.stopGraceMs);
@@ -1410,6 +1466,10 @@ export class RunManager {
       run.edit = { ...run.edit, state: 'unverified', code: code ?? 'UNKNOWN' };
     }
     if (run.deadlineTimer !== null) clearTimeout(run.deadlineTimer);
+    if (run.grantTimer !== null) {
+      clearTimeout(run.grantTimer);
+      run.grantTimer = null;
+    }
     if (run.stopTimer !== null) clearTimeout(run.stopTimer);
     // Hold delivery until the terminal record is durable (contract §4): a
     // write failure must not look like a converged run to the renderer.

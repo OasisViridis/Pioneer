@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -142,6 +143,7 @@ interface ResolvedPaletteCommand extends PaletteCommand {
 
 export function CommandPalette({
   open,
+  suppressFocusRestore = false,
   state,
   projects,
   readOnlyProjectIds,
@@ -160,6 +162,7 @@ export function CommandPalette({
   onToast,
 }: {
   open: boolean;
+  suppressFocusRestore?: boolean;
   state: SessionWorkspaceState;
   projects: readonly ProjectSummary[];
   readOnlyProjectIds: readonly string[];
@@ -178,6 +181,7 @@ export function CommandPalette({
   onToast: (text: string, tone?: V22Toast['tone']) => void;
 }): React.JSX.Element | null {
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const wasOpenRef = useRef(false);
   const suppressFocusRestoreRef = useRef(false);
 
@@ -188,9 +192,11 @@ export function CommandPalette({
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null;
+      searchInputRef.current?.focus();
     } else if (!open && wasOpenRef.current) {
       if (
         !suppressFocusRestoreRef.current &&
+        !suppressFocusRestore &&
         previousFocusRef.current?.isConnected
       ) {
         previousFocusRef.current.focus();
@@ -199,12 +205,13 @@ export function CommandPalette({
       previousFocusRef.current = null;
     }
     wasOpenRef.current = open;
-  }, [open]);
+  }, [open, suppressFocusRestore]);
 
   if (!open) return null;
 
   return (
     <CommandPaletteDialog
+      searchInputRef={searchInputRef}
       state={state}
       projects={projects}
       readOnlyProjectIds={readOnlyProjectIds}
@@ -213,7 +220,7 @@ export function CommandPalette({
       canGoForward={canGoForward}
       onClose={(suppressRestore = false) => {
         if (suppressRestore) suppressFocusRestoreRef.current = true;
-        onClose();
+        onClose(suppressRestore);
       }}
       onToggleSidebar={onToggleSidebar}
       onNavBack={onNavBack}
@@ -229,6 +236,7 @@ export function CommandPalette({
 }
 
 function CommandPaletteDialog({
+  searchInputRef,
   state,
   projects,
   readOnlyProjectIds,
@@ -246,6 +254,7 @@ function CommandPaletteDialog({
   onToggleInspector,
   onToast,
 }: {
+  searchInputRef: React.RefObject<HTMLInputElement | null>;
   state: SessionWorkspaceState;
   projects: readonly ProjectSummary[];
   readOnlyProjectIds: readonly string[];
@@ -265,6 +274,7 @@ function CommandPaletteDialog({
 }): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const listboxId = useId();
   const listRef = useRef<HTMLUListElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -516,6 +526,10 @@ function CommandPaletteDialog({
   ]);
 
   const activeIndex = Math.min(selectedIndex, Math.max(0, commands.length - 1));
+  const activeCommand = commands[activeIndex];
+  const activeOptionId = activeCommand
+    ? `${listboxId}-opt-${activeCommand.id}`
+    : undefined;
 
   useEffect(() => {
     listRef.current
@@ -544,8 +558,13 @@ function CommandPaletteDialog({
             className="v22-palette__search-icon"
           />
           <input
-            autoFocus
+            ref={searchInputRef}
             type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listboxId}
+            aria-autocomplete="list"
+            aria-activedescendant={activeOptionId}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -576,19 +595,27 @@ function CommandPaletteDialog({
           <kbd className="v22-kbd">Esc</kbd>
         </div>
 
-        <ul ref={listRef} role="listbox" className="v22-palette__list">
+        <ul
+          id={listboxId}
+          ref={listRef}
+          role="listbox"
+          aria-label="命令与线程选项"
+          className="v22-palette__list"
+        >
           {commands.map((command, index) => {
             const showHeader =
               index === 0 || commands[index - 1]?.group !== command.group;
             const selected = index === activeIndex;
+            const optionId = `${listboxId}-opt-${command.id}`;
             return (
-              <li key={command.id}>
+              <li key={command.id} role="presentation">
                 {showHeader ? (
                   <div className="v22-palette__group">
                     {GROUP_TITLES[command.group]}
                   </div>
                 ) : null}
                 <button
+                  id={optionId}
                   type="button"
                   role="option"
                   aria-selected={selected}

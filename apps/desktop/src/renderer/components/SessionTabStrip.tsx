@@ -60,7 +60,6 @@ export interface SessionTabStripProps {
   onOpenCommandPalette?: () => void;
   inboxOpen?: boolean;
   attention?: readonly RealInboxEntry[];
-  inboxCount?: number;
   onToggleInbox?: () => void;
 }
 
@@ -114,7 +113,6 @@ export function SessionTabStrip({
   onOpenCommandPalette,
   inboxOpen = false,
   attention,
-  inboxCount = 0,
   onToggleInbox,
 }: SessionTabStripProps): React.JSX.Element | null {
   const elements = useRef(new Map<string, HTMLButtonElement>());
@@ -164,8 +162,8 @@ export function SessionTabStrip({
 
   const tabs: TabEntry[] = useMemo(
     () => [
-      { id: 'library', label: 'Library' },
-      { id: 'settings', label: 'Settings' },
+      { id: 'library', label: '主页' },
+      { id: 'settings', label: '设置' },
       ...state.openSessionIds.flatMap((id) => {
         const session = sessionById.get(id);
         if (!session) return [];
@@ -208,7 +206,7 @@ export function SessionTabStrip({
     };
   }, [filteredSessions]);
 
-  const pendingCount = attention ? attention.length : inboxCount;
+  const pendingCount = attention?.length ?? 0;
 
   const groupedActive = useMemo(() => {
     const map = new Map<
@@ -639,7 +637,7 @@ export function SessionTabStrip({
             {isOpenTab ? (
               <button
                 type="button"
-                aria-label={`Close ${session.title}`}
+                aria-label={`关闭 ${session.title}`}
                 className="tab-strip__close v22-row-action v22-row-close"
                 tabIndex={selected ? 0 : -1}
                 title="关闭标签"
@@ -711,7 +709,7 @@ export function SessionTabStrip({
         </header>
 
         <nav
-          aria-label="Workspace sections"
+          aria-label="工作区导航"
           className="v22-sidebar__tablist"
           role="tablist"
         >
@@ -724,7 +722,7 @@ export function SessionTabStrip({
               id="tab-library"
               type="button"
               role="tab"
-              aria-label="Library"
+              aria-label="主页"
               aria-controls="panel-library"
               aria-selected={state.activeTabId === 'library'}
               tabIndex={state.activeTabId === 'library' ? 0 : -1}
@@ -974,7 +972,7 @@ export function SessionTabStrip({
                             {isOpenTab ? (
                               <button
                                 type="button"
-                                aria-label={`Close ${session.title}`}
+                                aria-label={`关闭 ${session.title}`}
                                 className="tab-strip__close v22-resting-close"
                                 tabIndex={selected ? 0 : -1}
                                 onClick={(event) => {
@@ -1088,7 +1086,7 @@ export function SessionTabStrip({
                               {isOpenTab ? (
                                 <button
                                   type="button"
-                                  aria-label={`Close ${session.title}`}
+                                  aria-label={`关闭 ${session.title}`}
                                   className="tab-strip__close v22-row-action v22-row-close"
                                   tabIndex={selected ? 0 : -1}
                                   onClick={(event) => {
@@ -1161,7 +1159,7 @@ export function SessionTabStrip({
               id="tab-settings"
               type="button"
               role="tab"
-              aria-label="Settings"
+              aria-label="设置"
               aria-controls="panel-settings"
               aria-selected={state.activeTabId === 'settings'}
               tabIndex={state.activeTabId === 'settings' ? 0 : -1}

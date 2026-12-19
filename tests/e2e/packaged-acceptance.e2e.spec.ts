@@ -688,7 +688,7 @@ test('the packaged build completes one read-only run through the acceptance seam
     // The renderer must show the same workspace main reported.
     await expect(
       page.getByRole('button', {
-        name: 'Open project alpha-app',
+        name: '打开项目 alpha-app',
         exact: true,
       }),
     ).toBeVisible({ timeout: 30_000 });
