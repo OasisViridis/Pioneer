@@ -489,46 +489,47 @@ export function RunLogPanel({
         </p>
       ) : null}
       {live && entries.length > 0 ? (
-        <ol
-          className="run-log-entries v22-log-list"
-          role="log"
-          aria-live="polite"
-          aria-label="运行事件"
-        >
-          {entries.map(({ event, display }) => {
-            const level = logLevelOf(event, display);
-            return (
-              <li
-                key={event.seq}
-                className={`run-event run-event--${display.tone} v22-log-row`}
-                title={`#${String(event.seq)} · ${formatUtcTime(event.at)} UTC · ${event.source}`}
-              >
-                <span className="v22-log-time">{formatUtcTime(event.at)}</span>
-                <span className={`v22-log-level v22-log-level--${level.tone}`}>
-                  {level.label}
-                </span>
-                <span className="v22-log-body">
-                  {display.kind === 'text' ? (
-                    <span>{display.text}</span>
-                  ) : (
-                    <span>
-                      {display.kind === 'tool-requested'
-                        ? `工具请求：${display.text}`
-                        : display.kind === 'tool-result'
-                          ? `工具结果：${display.text}`
-                          : display.text}
-                    </span>
-                  )}
-                  {event.body.type === 'tool.result' ? (
-                    <span className="v22-log-status">
-                      {` · ${event.body.result.status}`}
-                    </span>
-                  ) : null}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+        <div role="log" aria-live="polite" aria-label="运行事件">
+          <ol className="run-log-entries v22-log-list" aria-label="运行事件">
+            {entries.map(({ event, display }) => {
+              const level = logLevelOf(event, display);
+              return (
+                <li
+                  key={event.seq}
+                  className={`run-event run-event--${display.tone} v22-log-row`}
+                  title={`#${String(event.seq)} · ${formatUtcTime(event.at)} UTC · ${event.source}`}
+                >
+                  <span className="v22-log-time">
+                    {formatUtcTime(event.at)}
+                  </span>
+                  <span
+                    className={`v22-log-level v22-log-level--${level.tone}`}
+                  >
+                    {level.label}
+                  </span>
+                  <span className="v22-log-body">
+                    {display.kind === 'text' ? (
+                      <span>{display.text}</span>
+                    ) : (
+                      <span>
+                        {display.kind === 'tool-requested'
+                          ? `工具请求：${display.text}`
+                          : display.kind === 'tool-result'
+                            ? `工具结果：${display.text}`
+                            : display.text}
+                      </span>
+                    )}
+                    {event.body.type === 'tool.result' ? (
+                      <span className="v22-log-status">
+                        {` · ${event.body.result.status}`}
+                      </span>
+                    ) : null}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       ) : run.fromSnapshot && run.calls.length > 0 ? (
         <>
           <h3 className="run-detail__heading">调用摘要</h3>

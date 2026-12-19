@@ -677,9 +677,11 @@ test('V22 #162: Home wsMenu keyboard nav, Diff copy path & hideTests reset, and 
     await page.getByRole('button', { name: '启动运行', exact: true }).click();
     await expect(page.locator('.run-status')).toContainText('已完成');
 
-    const runStream = page.locator('.v22-run-stream');
-    await expect(runStream).toHaveAttribute('role', 'log');
-    await expect(runStream).toHaveAttribute('aria-live', 'polite');
+    const runStreamLog = page.locator('[role="log"][aria-label="运行流"]');
+    await expect(runStreamLog).toHaveAttribute('aria-live', 'polite');
+    const runStream = runStreamLog.locator('ol.v22-run-stream');
+    await expect(runStream).toBeVisible();
+    await expect(runStream).not.toHaveAttribute('role', 'log');
     await expect(
       page.getByRole('button', { name: '复制回复', exact: true }),
     ).toBeVisible();
@@ -718,18 +720,20 @@ test('V22 #162: Home wsMenu keyboard nav, Diff copy path & hideTests reset, and 
       '1 个文件',
     );
 
-    // Verify RunLog panel <ol> also carries role="log" and aria-live="polite".
+    // Verify RunLog panel wraps <ol> in a role="log" live region without breaking list semantics.
     await page
       .getByRole('button', { name: '添加检查器面板', exact: true })
       .click();
     await page
       .getByRole('menuitemcheckbox', { name: '运行日志', exact: true })
       .click();
-    const runLogList = page
+    const runLogRegion = page
       .locator('.dock-panel[data-panel-id="runlog"]')
-      .locator('ol.run-log-entries');
-    await expect(runLogList).toHaveAttribute('role', 'log');
-    await expect(runLogList).toHaveAttribute('aria-live', 'polite');
+      .locator('[role="log"][aria-label="运行事件"]');
+    await expect(runLogRegion).toHaveAttribute('aria-live', 'polite');
+    const runLogList = runLogRegion.locator('ol.run-log-entries');
+    await expect(runLogList).toBeVisible();
+    await expect(runLogList).not.toHaveAttribute('role', 'log');
   } finally {
     await app.close();
     expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);

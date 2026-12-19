@@ -174,7 +174,7 @@ const REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/g, '[REDACTED:credential-pem]'],
   [/-----END [A-Z ]*PRIVATE KEY-----/g, '[REDACTED:credential-pem]'],
   [
-    /\b([a-z][a-z0-9+.-]*:\/\/)[^/\s@]+@/gi,
+    /\b([a-z][a-z0-9+.-]*:\/\/)[^/?#\s@]+@/gi,
     '$1[REDACTED:credential-url-userinfo]@',
   ],
   [
@@ -347,7 +347,7 @@ const SENSITIVE_PATTERNS: readonly SensitivePattern[] = [
   {
     name: 'credential-url-userinfo',
     test: (value) =>
-      /\b[a-z][a-z0-9+.-]*:\/\/(?!\[REDACTED:)[^/\s@]+@/i.test(value),
+      /\b[a-z][a-z0-9+.-]*:\/\/(?!\[REDACTED:)[^/?#\s@]+@/i.test(value),
   },
   {
     name: 'user-home',

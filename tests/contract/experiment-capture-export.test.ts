@@ -766,6 +766,8 @@ describe('experiment capture de-identification gaps (Issue #160)', () => {
     const benign = [
       'https://example.com/docs/getting-started',
       'http://localhost:3000/main_window?email=a@b',
+      'http://localhost:3000?email=a@b',
+      'https://example.com#x@y',
       'user@example.com',
       'mailto:user@example.com',
       'ANSWER: alpha',

@@ -487,7 +487,7 @@
   "evidenceFiles": {
     "apps/desktop/design/component-examples.tsx": "a3d52a29d21b8b2e920bcafbc508cf0785728b50",
     "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "37ade5cbbf7b9389d416c53fb86a4ab9df846dfa",
-    "apps/desktop/src/renderer/components/Conversation.tsx": "016bbfa408018fd27004c07eb95afbeb09897b79",
+    "apps/desktop/src/renderer/components/Conversation.tsx": "d1b113edf7957fdfd9a00865b568bd5eeadbe27d",
     "apps/desktop/src/renderer/styles/app.css": "663141e831cc54af5d2d895914cfa1519880fef1",
     "apps/desktop/src/renderer/styles/session-workbench.css": "317034c8d251a78a7fe3daaaa1d2c9817eb36983",
     "tests/e2e/design-mappings.e2e.spec.ts": "cf9f4673fcc9e7fd7888dde8848e4bb47a5efade",
