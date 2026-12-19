@@ -225,7 +225,7 @@ test('V22 global overlays: Command Palette Ctrl+K, Inbox Popover, Alt+, Settings
     await expect(inboxTrigger).toBeFocused();
 
     // Home attention strip agrees with sidebar pending pill & Inbox badge.
-    await page.getByRole('tab', { name: 'Library', exact: true }).click();
+    await page.getByRole('tab', { name: '主页', exact: true }).click();
     await expect(page.locator('.v22-attention-strip')).toBeVisible();
     await expect(page.locator('.v22-attention-strip')).toContainText(
       'inbox-attention',
@@ -368,7 +368,7 @@ test('V22 #157: inspector re-opening, mention Escape draft preservation, and liv
         .locator('.v22-inbox-badge'),
     ).toHaveText('1');
 
-    await page.getByRole('tab', { name: 'Library', exact: true }).click();
+    await page.getByRole('tab', { name: '主页', exact: true }).click();
     const strip = page.locator('.v22-attention-strip');
     await expect(strip).toBeVisible();
     await expect(strip).toContainText('v22-157-check');
@@ -410,7 +410,7 @@ test('V22 #158: read-only cover pin geometry, focus traps, Inbox undo, keyboard 
       hasText: 'alpha-app',
     });
     await alphaPoster
-      .getByRole('button', { name: 'Open project alpha-app' })
+      .getByRole('button', { name: '打开项目 alpha-app' })
       .click();
     await page.getByRole('button', { name: '设为只读', exact: true }).click();
     await alphaPoster.getByRole('button', { name: '置顶 alpha-app' }).click();

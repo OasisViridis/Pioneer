@@ -315,7 +315,7 @@ export const App = (): React.JSX.Element => {
   );
 
   return (
-    <main aria-label="Pioneer workspace" className="app-shell session-shell">
+    <main aria-label="Pioneer 工作区" className="app-shell session-shell">
       <div className="app-content" inert={sessions.closePhase !== null}>
         {sessions.phase === 'ready' ? (
           <>

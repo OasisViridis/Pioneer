@@ -683,7 +683,7 @@ export function SettingsView({
         aria-labelledby="settings-permission-title"
         className="settings-permission-preview"
       >
-        <h2 id="settings-permission-title">Permission Card · design preview</h2>
+        <h2 id="settings-permission-title">权限卡 · 设计预览</h2>
         <p>权限卡四种状态的静态预览。</p>
         <div className="settings-permission-preview__grid">
           {permissionPreviewStates.map((state) => (

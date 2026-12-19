@@ -76,7 +76,7 @@ test('Settings keeps stale state for unavailable roots and surfaces the failure'
   });
   try {
     const page = await application.firstWindow();
-    await page.getByRole('tab', { name: 'Settings' }).click();
+    await page.getByRole('tab', { name: '设置' }).click();
     await page.getByRole('button', { name: '更换文件夹…' }).click();
     const settings = page.locator('.settings-view');
     await expect(settings).toHaveAttribute('aria-busy', 'false');
@@ -97,7 +97,7 @@ test('Settings exposes persistence errors and succeeds on a later retry', async 
   });
   try {
     const page = await application.firstWindow();
-    await page.getByRole('tab', { name: 'Settings' }).click();
+    await page.getByRole('tab', { name: '设置' }).click();
     const settings = page.locator('.settings-view');
     await page.getByRole('button', { name: '更换文件夹…' }).click();
     await expect(settings).toContainText('E2E settings persistence rejection.');
@@ -106,9 +106,9 @@ test('Settings exposes persistence errors and succeeds on a later retry', async 
     await page.getByRole('button', { name: '更换文件夹…' }).click();
     await expect(settings).toHaveAttribute('aria-busy', 'false');
     await expect(settings).toContainText(alternateRoot);
-    await page.getByRole('tab', { name: 'Library' }).click();
+    await page.getByRole('tab', { name: '主页' }).click();
     await expect(
-      page.getByRole('button', { name: 'Open project alternate-project' }),
+      page.getByRole('button', { name: '打开项目 alternate-project' }),
     ).toBeVisible();
   } finally {
     await closeAndVerify(application, beforeHash);
@@ -123,7 +123,7 @@ test('Settings cancellation leaves the current root unchanged after deferred pic
   });
   try {
     const page = await application.firstWindow();
-    await page.getByRole('tab', { name: 'Settings' }).click();
+    await page.getByRole('tab', { name: '设置' }).click();
     const settings = page.locator('.settings-view');
     await page.getByRole('button', { name: '更换文件夹…' }).click();
     await expect(settings).toHaveAttribute('aria-busy', 'true');
@@ -167,7 +167,7 @@ test('Library exposes deferred refresh progress, coalesces repeats, recovers fro
     await page.getByRole('button', { name: '更换文件夹…' }).click();
     await expect(library).toContainText(alternateRoot);
     await expect(
-      page.getByRole('button', { name: 'Open project alternate-project' }),
+      page.getByRole('button', { name: '打开项目 alternate-project' }),
     ).toBeVisible();
   } finally {
     await closeAndVerify(application, beforeHash);

@@ -22,7 +22,7 @@
         "exportName": "ProjectPoster",
         "path": "apps/desktop/src/renderer/components/ProjectPoster.tsx",
         "commit": null,
-        "blob": "6f274eb451da9fc9a9e0b4d461d6e0fcb2dbdb6f",
+        "blob": "2d4cf8339a63e531bcf84b51d41315ef34d79f55",
         "inAcceptedMain": false,
         "mainBlob": "5d906b384f7f1297182986844cd8882d148dccc9",
         "props": {
@@ -235,7 +235,7 @@
         "exportName": "SessionTabStrip",
         "path": "apps/desktop/src/renderer/components/SessionTabStrip.tsx",
         "commit": null,
-        "blob": "1af8d7b93c22443c93f7dfb71a57148bc7f9b6a5",
+        "blob": "029d05087a33f4da5bdcfdd12009d13ef28fc74f",
         "inAcceptedMain": false,
         "mainBlob": "01ce7abe75914f3b6b5a7696b7c1de7428e1780d",
         "props": {
@@ -491,8 +491,8 @@
     "apps/desktop/src/renderer/components/Conversation.tsx": "4c0beac41ef9692257e07c2bfa0110957ee010ff",
     "apps/desktop/src/renderer/styles/app.css": "663141e831cc54af5d2d895914cfa1519880fef1",
     "apps/desktop/src/renderer/styles/session-workbench.css": "0bd3b8022caf2231b9df1e6a6c6df8b868db529d",
-    "tests/e2e/design-mappings.e2e.spec.ts": "f160399e8f104815fcd1fd2ed7b9a03d7d05a08b",
-    "tests/e2e/p2-run.e2e.spec.ts": "9b2a3a984c9e96c4b5ad8304fe9fd3983cc3ee73",
-    "tests/e2e/design-decoration.e2e.spec.ts": "0e94c321cdea56d26478aceb2e637b950a69db46"
+    "tests/e2e/design-mappings.e2e.spec.ts": "cf9f4673fcc9e7fd7888dde8848e4bb47a5efade",
+    "tests/e2e/p2-run.e2e.spec.ts": "4c49f6838238b546b35786e775c582942adc12e5",
+    "tests/e2e/design-decoration.e2e.spec.ts": "683c128ad836ad2854b9ba559bc34c6d6b60befb"
   }
 }

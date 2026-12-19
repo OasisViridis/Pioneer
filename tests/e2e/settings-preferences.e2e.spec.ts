@@ -47,7 +47,7 @@ async function createUserDataDir(testInfo: TestInfoLike): Promise<string> {
 }
 
 async function openSettings(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: '设置', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: '设置', exact: true }),
   ).toBeVisible();
@@ -71,7 +71,7 @@ test('persists real preferences across an Electron restart', async ({}, testInfo
   try {
     const page = await application.firstWindow();
     await page
-      .getByRole('button', { name: 'Open project alpha-app', exact: true })
+      .getByRole('button', { name: '打开项目 alpha-app', exact: true })
       .click();
     await page.getByRole('button', { name: '新建会话', exact: true }).click();
     await expect(
@@ -106,7 +106,7 @@ test('persists real preferences across an Electron restart', async ({}, testInfo
     application = await launch(userDataDir);
     const restarted = await application.firstWindow();
     await expect(
-      restarted.getByRole('tab', { name: 'Library', exact: true }),
+      restarted.getByRole('tab', { name: '主页', exact: true }),
     ).toHaveAttribute('aria-selected', 'true');
     await expect(
       restarted.getByRole('tab', { name: '新会话', exact: true }),

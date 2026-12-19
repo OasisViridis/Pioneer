@@ -76,7 +76,7 @@ export function ProjectPoster({
     >
       <div className="project-poster__frame">
         <button
-          aria-label={`Open project ${project.name}`}
+          aria-label={`打开项目 ${project.name}`}
           aria-describedby={unavailable ? reasonId : undefined}
           aria-pressed={selected}
           className="project-poster__button"
