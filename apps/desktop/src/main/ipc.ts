@@ -9,6 +9,7 @@ import {
   SettingsResetResultSchema,
   SettingsSnapshotSchema,
   type SettingsExecutorInfo,
+  type SettingsPreferences,
   type SettingsSnapshot,
 } from '../shared/contracts/settings';
 import {
@@ -218,6 +219,7 @@ export interface SettingsIpcDependencies extends Pick<
 > {
   store: SettingsStore;
   runtime: () => SettingsRuntimeInfo;
+  onPreferencesChanged?: (preferences: SettingsPreferences) => void;
 }
 
 const SavePreferencesRequestSchema = z.tuple([SettingsPreferencesSchema]);
@@ -284,6 +286,7 @@ export function registerSettingsIpc(
       const snapshot = await dependencies.store.savePreferences(
         request.data[0],
       );
+      dependencies.onPreferencesChanged?.(snapshot.preferences);
       return composeSettingsSnapshot(snapshot, dependencies.runtime());
     },
   );
@@ -295,6 +298,7 @@ export function registerSettingsIpc(
         throw new Error('Invalid settings reset request');
       }
       const outcome = await dependencies.store.reset();
+      dependencies.onPreferencesChanged?.(outcome.snapshot.preferences);
       return SettingsResetResultSchema.parse({
         snapshot: composeSettingsSnapshot(
           outcome.snapshot,

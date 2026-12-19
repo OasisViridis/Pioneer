@@ -1,11 +1,33 @@
-import { app, BrowserWindow, screen } from 'electron';
+import { app, BrowserWindow, nativeTheme, screen } from 'electron';
+import {
+  DEFAULT_SETTINGS_PREFERENCES,
+  type ThemePreference,
+} from '../shared/contracts/settings';
 import type { LaunchWindowOptions } from './launch-profile';
 import { secureMainWindow } from './security';
+
+export const LIGHT_WINDOW_BACKGROUND = '#F6F5F1';
+export const DARK_WINDOW_BACKGROUND = '#151A23';
+
+export function resolveWindowBackgroundColor(
+  theme: ThemePreference,
+  systemDark: boolean,
+): string {
+  switch (theme) {
+    case 'light':
+      return LIGHT_WINDOW_BACKGROUND;
+    case 'dark':
+      return DARK_WINDOW_BACKGROUND;
+    case 'system':
+      return systemDark ? DARK_WINDOW_BACKGROUND : LIGHT_WINDOW_BACKGROUND;
+  }
+}
 
 export interface MainWindowOptions {
   entryUrl: string;
   preloadPath: string;
   window?: LaunchWindowOptions;
+  theme?: ThemePreference;
 }
 
 /**
@@ -25,6 +47,7 @@ export const createMainWindow = ({
   entryUrl,
   preloadPath,
   window,
+  theme = DEFAULT_SETTINGS_PREFERENCES.theme,
 }: MainWindowOptions): BrowserWindow => {
   const background = usesBackgroundE2EWindow();
   const workArea =
@@ -40,6 +63,10 @@ export const createMainWindow = ({
       ? 800
       : Math.min(window.height, workArea?.height ?? window.height);
   const mainWindow = new BrowserWindow({
+    backgroundColor: resolveWindowBackgroundColor(
+      theme,
+      nativeTheme.shouldUseDarkColors,
+    ),
     height,
     width,
     ...(window === undefined ? {} : { title: window.title }),
