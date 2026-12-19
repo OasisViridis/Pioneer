@@ -29,6 +29,7 @@ const preferences: SettingsPreferences = {
   companionVisible: true,
   companionRememberPosition: false,
   restoreTabs: false,
+  theme: 'dark',
 };
 
 const fileSnapshot: SettingsStoreSnapshot = {
@@ -71,6 +72,7 @@ function expectedSnapshot(
         'companionVisible',
         'companionRememberPosition',
         'restoreTabs',
+        'theme',
       ],
       backupFiles: fileSnapshot.backupFiles,
     },
@@ -80,7 +82,9 @@ function expectedSnapshot(
   });
 }
 
-function createHarness() {
+function createHarness(
+  onPreferencesChanged?: (preferences: SettingsPreferences) => void,
+) {
   const handlers = new Map<
     string,
     (event: IpcInvokeEventLike, ...args: unknown[]) => Promise<unknown>
@@ -105,6 +109,7 @@ function createHarness() {
     expectedRendererUrl: EXPECTED_URL,
     ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) },
     mainWindow: { webContents },
+    ...(onPreferencesChanged === undefined ? {} : { onPreferencesChanged }),
     runtime: () => runtime,
     store,
   };
@@ -166,10 +171,33 @@ describe('settings IPC registration', () => {
     await expect(
       save(legitimateEvent(), { ...preferences, motion: 'fast' }),
     ).rejects.toThrow('Invalid settings save request');
+    await expect(
+      save(legitimateEvent(), { ...preferences, theme: 'neon' }),
+    ).rejects.toThrow('Invalid settings save request');
     await expect(save(legitimateEvent(), preferences, 'extra')).rejects.toThrow(
       'Invalid settings save request',
     );
     expect(store.savePreferences).not.toHaveBeenCalled();
+  });
+
+  it('notifies the window theme hook after preference saves and resets', async () => {
+    const changed = vi.fn<(preferences: SettingsPreferences) => void>();
+    const { handlers, legitimateEvent, store } = createHarness(changed);
+    store.savePreferences.mockResolvedValueOnce({
+      ...fileSnapshot,
+      preferences,
+    });
+    const save = handlers.get(SETTINGS_IPC_CHANNELS.savePreferences);
+    if (save === undefined) throw new Error('save handler was not registered');
+    const reset = handlers.get(SETTINGS_IPC_CHANNELS.reset);
+    if (reset === undefined)
+      throw new Error('reset handler was not registered');
+
+    await save(legitimateEvent(), preferences);
+    expect(changed).toHaveBeenLastCalledWith(preferences);
+
+    await reset(legitimateEvent());
+    expect(changed).toHaveBeenLastCalledWith(DEFAULT_SETTINGS_PREFERENCES);
   });
 
   it('returns a backed-up reset result and requires a payload-free request', async () => {

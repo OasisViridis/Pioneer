@@ -13,11 +13,21 @@ import { z } from 'zod';
 import {
   DEFAULT_SETTINGS_PREFERENCES,
   SettingsPreferencesSchema,
+  ThemePreferenceSchema,
   type SettingsPreferences,
   type SettingsWarning,
 } from '../shared/contracts/settings';
 
 export const SETTINGS_FILE_NAME = 'pioneer-settings.json';
+
+/**
+ * Older records may carry a preferences object from before `theme` existed.
+ * Missing `theme` is filled with the default on read; invalid values and
+ * unknown fields are still rejected as corrupt.
+ */
+const StoredSettingsPreferencesSchema = SettingsPreferencesSchema.extend({
+  theme: ThemePreferenceSchema.optional(),
+}).strict();
 
 /**
  * A legacy record only carries `rootPath`; a current record adds preferences.
@@ -27,7 +37,7 @@ export const SETTINGS_FILE_NAME = 'pioneer-settings.json';
 export const SettingsRecordSchema = z
   .object({
     rootPath: z.string().min(1).optional(),
-    preferences: SettingsPreferencesSchema.optional(),
+    preferences: StoredSettingsPreferencesSchema.optional(),
   })
   .strict();
 
@@ -200,10 +210,18 @@ export function createSettingsStore(
     }
 
     writesBlocked = false;
+    const preferences: SettingsPreferences | undefined =
+      parsed.preferences === undefined
+        ? undefined
+        : {
+            ...parsed.preferences,
+            theme:
+              parsed.preferences.theme ?? DEFAULT_SETTINGS_PREFERENCES.theme,
+          };
     return {
       record: {
         ...(parsed.rootPath === undefined ? {} : { rootPath: parsed.rootPath }),
-        preferences: parsed.preferences ?? DEFAULT_SETTINGS_PREFERENCES,
+        preferences: preferences ?? DEFAULT_SETTINGS_PREFERENCES,
       },
       warning: pendingWarning,
       filePresent: true,

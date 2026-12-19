@@ -1,18 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import type {
   SettingsPreferences,
   SettingsSnapshot,
+  ThemePreference,
 } from '../../shared/contracts/settings';
 
 export type SettingsPhase = 'loading' | 'ready' | 'error';
 export type SettingsSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 export type SettingsResetStatus = 'idle' | 'resetting' | 'done' | 'error';
 
+export type ResolvedTheme = 'light' | 'dark';
+
 export interface UseSettingsResult {
   phase: SettingsPhase;
   snapshot: SettingsSnapshot | null;
   preferences: SettingsPreferences | null;
+  resolvedTheme: ResolvedTheme;
   loadError: string | null;
   saveStatus: SettingsSaveStatus;
   saveError: string | null;
@@ -23,6 +33,20 @@ export interface UseSettingsResult {
   retryLoad: () => void;
   retrySave: () => void;
   resetPreferences: () => Promise<void>;
+}
+
+function readSystemPrefersDark(): boolean {
+  if (typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function resolveTheme(
+  preference: ThemePreference,
+  systemPrefersDark: boolean,
+): ResolvedTheme {
+  if (preference === 'dark') return 'dark';
+  if (preference === 'system') return systemPrefersDark ? 'dark' : 'light';
+  return 'light';
 }
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -77,6 +101,40 @@ export function useSettings(): UseSettingsResult {
       mounted.current = false;
     };
   }, [reloadToken]);
+
+  const themePreference: ThemePreference = preferences?.theme ?? 'light';
+  const subscribeSystemTheme = useCallback(
+    (onChange: () => void): (() => void) => {
+      if (
+        themePreference !== 'system' ||
+        typeof window.matchMedia !== 'function'
+      ) {
+        return () => undefined;
+      }
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      mediaQuery.addEventListener('change', onChange);
+      return () => {
+        mediaQuery.removeEventListener('change', onChange);
+      };
+    },
+    [themePreference],
+  );
+  const systemPrefersDark = useSyncExternalStore(
+    subscribeSystemTheme,
+    readSystemPrefersDark,
+    () => false,
+  );
+  const resolvedTheme = resolveTheme(themePreference, systemPrefersDark);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = resolvedTheme;
+  }, [resolvedTheme]);
+
+  useEffect(() => {
+    if (preferences !== null) {
+      document.documentElement.dataset.motion = preferences.motion;
+    }
+  }, [preferences]);
 
   const persist = useCallback((next: SettingsPreferences): void => {
     const sequence = ++saveSequence.current;
@@ -159,6 +217,7 @@ export function useSettings(): UseSettingsResult {
     phase,
     snapshot,
     preferences,
+    resolvedTheme,
     loadError,
     saveStatus,
     saveError,
