@@ -16,6 +16,7 @@ import {
 import { V22Icon } from './components/V22Primitives';
 import { useCatalog } from './hooks/use-catalog';
 import { useSessionState } from './hooks/use-session-state';
+import { useSettings } from './hooks/use-settings';
 import { shouldIgnoreComposerShortcut } from './state/composer-commands';
 import { inspectorUiStore } from './state/inspector-ui-store';
 import {
@@ -47,6 +48,7 @@ function isTextInputElement(target: EventTarget | null): boolean {
 export const App = (): React.JSX.Element => {
   const catalog = useCatalog();
   const sessions = useSessionState(window.pioneer);
+  const settings = useSettings();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteSuppressRestore, setPaletteSuppressRestore] = useState(false);
@@ -104,20 +106,6 @@ export const App = (): React.JSX.Element => {
     },
     [],
   );
-
-  useEffect(() => {
-    let current = true;
-    void window.pioneer.settings
-      .loadSettings()
-      .then((snapshot) => {
-        if (current)
-          document.documentElement.dataset.motion = snapshot.preferences.motion;
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, []);
 
   const { state, dispatch } = sessions;
 
@@ -416,6 +404,7 @@ export const App = (): React.JSX.Element => {
                     busy={catalog.busy}
                     error={catalog.error}
                     rootPath={catalog.result?.rootPath ?? null}
+                    settings={settings}
                     stale={catalog.stale}
                     warnings={catalog.result?.warnings ?? []}
                   />
@@ -507,6 +496,10 @@ export const App = (): React.JSX.Element => {
               onCreateSession={createSession}
               onOpenInspectorPanel={openInspectorPanel}
               onToggleInspector={toggleInspectorFromPalette}
+              currentTheme={settings.preferences?.theme ?? 'light'}
+              onSetTheme={(theme) => {
+                settings.updatePreferences({ theme });
+              }}
               onToast={pushToast}
             />
             <Toasts toasts={toasts} onDismiss={dismissToast} />

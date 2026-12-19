@@ -221,8 +221,116 @@ test('backs up a corrupt record, reports it, and resets with confirmation', asyn
     });
     await page.getByRole('tab', { name: '外观与动效', exact: true }).click();
     await expect(
-      page.getByRole('radio', { name: '跟随系统', exact: true }),
+      page
+        .getByRole('radiogroup', { name: '动效', exact: true })
+        .getByRole('radio', { name: '跟随系统', exact: true }),
     ).toBeChecked();
+  } finally {
+    await closeApplication(application);
+  }
+});
+
+test('switches V22 dark mode via Settings and Command Palette, persists across restart, and resets to light', async ({}, testInfo) => {
+  const userDataDir = await createUserDataDir(testInfo);
+  let application: ElectronApplication | null = await launch(userDataDir);
+
+  try {
+    const page = await application.firstWindow();
+    const html = page.locator('html');
+    await expect(html).toHaveAttribute('data-theme', 'light');
+
+    await openSettings(page);
+    const themeGroup = page.getByRole('radiogroup', {
+      name: '外观主题',
+      exact: true,
+    });
+    await expect(
+      themeGroup.getByRole('radio', { name: '浅色', exact: true }),
+    ).toBeChecked();
+    await themeGroup.getByRole('radio', { name: '深色', exact: true }).check();
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => getComputedStyle(document.documentElement).backgroundColor,
+        ),
+      )
+      .toBe('rgb(21, 26, 35)');
+    await expect(page.locator('.settings-save-status')).toHaveText('已保存');
+
+    const savedDark = JSON.parse(
+      await readFile(path.join(userDataDir, settingsFileName), 'utf8'),
+    ) as { preferences: Record<string, unknown> };
+    expect(savedDark.preferences.theme).toBe('dark');
+
+    await application.close();
+    application = await launch(userDataDir);
+    const restarted = await application.firstWindow();
+    await expect(restarted.locator('html')).toHaveAttribute(
+      'data-theme',
+      'dark',
+    );
+    await expect
+      .poll(() =>
+        restarted.evaluate(
+          () => getComputedStyle(document.documentElement).backgroundColor,
+        ),
+      )
+      .toBe('rgb(21, 26, 35)');
+
+    await restarted.keyboard.press('Control+k');
+    const palette = restarted.getByRole('dialog', {
+      name: '命令面板',
+      exact: true,
+    });
+    await expect(palette).toBeVisible();
+    await palette
+      .getByRole('combobox', { name: '搜索命令或线程', exact: true })
+      .fill('浅色模式');
+    await palette.getByRole('option', { name: /切换为浅色模式/ }).click();
+    await expect(restarted.locator('html')).toHaveAttribute(
+      'data-theme',
+      'light',
+    );
+
+    await openSettings(restarted);
+    const restartedThemeGroup = restarted.getByRole('radiogroup', {
+      name: '外观主题',
+      exact: true,
+    });
+    await expect(
+      restartedThemeGroup.getByRole('radio', { name: '浅色', exact: true }),
+    ).toBeChecked();
+    await restartedThemeGroup
+      .getByRole('radio', { name: '深色', exact: true })
+      .check();
+    await expect(restarted.locator('html')).toHaveAttribute(
+      'data-theme',
+      'dark',
+    );
+    await expect(restarted.locator('.settings-save-status')).toHaveText(
+      '已保存',
+    );
+
+    await restarted.getByRole('tab', { name: '本地数据', exact: true }).click();
+    await restarted
+      .getByRole('button', { name: '重置本地偏好…', exact: true })
+      .click();
+    await restarted
+      .getByRole('alertdialog', { name: '确认重置本地偏好？', exact: true })
+      .getByRole('button', { name: '备份并重置', exact: true })
+      .click();
+    await expect(restarted.locator('.settings-reset__result')).toContainText(
+      '已备份并重置。',
+    );
+    await expect(restarted.locator('html')).toHaveAttribute(
+      'data-theme',
+      'light',
+    );
+    const reset = JSON.parse(
+      await readFile(path.join(userDataDir, settingsFileName), 'utf8'),
+    ) as { preferences: Record<string, unknown> };
+    expect(reset.preferences.theme).toBe('light');
   } finally {
     await closeApplication(application);
   }

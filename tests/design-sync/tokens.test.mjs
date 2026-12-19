@@ -234,3 +234,101 @@ test('rejects manual output edits and input/output drift', async () => {
     /Generated CSS drift/,
   );
 });
+
+function parseDarkThemeColors(css) {
+  const match = css.match(/:root\[data-theme='dark'\]\s*\{([^}]*)\}/);
+  assert(match, 'Missing :root[data-theme="dark"] block in dark-theme.css');
+  const map = new Map();
+  for (const [, name, hex] of match[1].matchAll(
+    /--([a-z0-9-]+)\s*:\s*#([0-9a-f]{6})\s*;/gi,
+  )) {
+    const value = hex.toLowerCase();
+    map.set(name, {
+      hex: `#${value}`,
+      components: [
+        Number.parseInt(value.slice(0, 2), 16) / 255,
+        Number.parseInt(value.slice(2, 4), 16) / 255,
+        Number.parseInt(value.slice(4, 6), 16) / 255,
+      ],
+    });
+  }
+  return map;
+}
+
+test('V22 dark-theme.css keeps WCAG 2.2 AA contrast across all 25 pairs and control', async () => {
+  const darkCss = await readFile(
+    path.join(root, 'apps/desktop/src/renderer/styles/dark-theme.css'),
+    'utf8',
+  );
+  const dark = parseDarkThemeColors(darkCss);
+  assert.equal(dark.get('hazel-canvas')?.hex, '#151a23');
+  assert.equal(dark.get('pioneer-seal-ink')?.hex, '#151a23');
+  assertContrastPairs(dark, [
+    ['hazel-ink', 'hazel-surface', 4.5, 'dark ink/surface'],
+    ['hazel-ink', 'hazel-canvas', 4.5, 'dark ink/canvas'],
+    ['hazel-ink', 'hazel-rail', 4.5, 'dark ink/rail'],
+    ['hazel-ink', 'hazel-tool-surface', 4.5, 'dark ink/tool-surface'],
+    ['hazel-ink', 'hazel-user-bubble', 4.5, 'dark ink/user-bubble'],
+    ['hazel-secondary', 'hazel-surface', 4.5, 'dark secondary/surface'],
+    ['hazel-secondary', 'hazel-canvas', 4.5, 'dark secondary/canvas'],
+    ['hazel-secondary', 'hazel-rail', 4.5, 'dark secondary/rail'],
+    [
+      'hazel-secondary',
+      'hazel-tool-surface',
+      4.5,
+      'dark secondary/tool-surface',
+    ],
+    ['hazel-surface', 'hazel-navy', 4.5, 'dark surface/navy'],
+    ['hazel-surface', 'hazel-navy-deep', 4.5, 'dark surface/navy-deep'],
+    ['pioneer-seal-ink', 'hazel-seal', 4.5, 'dark seal-ink/seal'],
+    [
+      'pioneer-seal-ink',
+      'hazel-seal-highlight',
+      4.5,
+      'dark seal-ink/seal-highlight',
+    ],
+    ['hazel-success-ink', 'hazel-mint', 4.5, 'dark success-ink/mint'],
+    ['hazel-success-ink', 'hazel-mint-2', 4.5, 'dark success-ink/mint-2'],
+    ['hazel-berry', 'hazel-rose', 4.5, 'dark berry/rose'],
+    ['hazel-danger-ink', 'hazel-rose', 4.5, 'dark danger-ink/rose'],
+    ['hazel-gold-ink', 'hazel-gold-soft', 4.5, 'dark gold-ink/gold-soft'],
+    [
+      'hazel-gold-ink-strong',
+      'hazel-gold-soft',
+      4.5,
+      'dark gold-ink-strong/gold-soft',
+    ],
+    [
+      'hazel-gold-ink-chip',
+      'hazel-gold-soft',
+      4.5,
+      'dark gold-ink-chip/gold-soft',
+    ],
+    ['hazel-gold-ink-ui', 'hazel-gold-soft', 4.5, 'dark gold-ink-ui/gold-soft'],
+    [
+      'hazel-cover-blue-ink',
+      'hazel-cover-blue',
+      4.5,
+      'dark cover-blue-ink/cover-blue',
+    ],
+    [
+      'hazel-cover-gold-ink',
+      'hazel-cover-gold',
+      4.5,
+      'dark cover-gold-ink/cover-gold',
+    ],
+    [
+      'hazel-cover-mint-ink',
+      'hazel-cover-mint',
+      4.5,
+      'dark cover-mint-ink/cover-mint',
+    ],
+    [
+      'hazel-cover-rose-ink',
+      'hazel-cover-rose',
+      4.5,
+      'dark cover-rose-ink/cover-rose',
+    ],
+    ['hazel-control', 'hazel-surface', 3.0, 'dark control/surface >=3:1'],
+  ]);
+});

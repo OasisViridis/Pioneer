@@ -23,6 +23,7 @@
 | 想知道 | 读什么 |
 | --- | --- |
 | 色彩（含丁香灰紫 `#B4A6BF` 对比度审计）、字体、圆角、阴影、Z-Index、60 图标、组件与动效 | [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) |
+| 深色模式权威色板（`#151A23`）、4 暗色书封、25 组 WCAG 2.2 对比度与默认浅色保障 | [DARK-MODE.md](DARK-MODE.md) |
 | 信息架构、导航历史、Triage 分拣、10 态运行机、就地授权、`/*` / `@`、6 检查器面板与快捷键 | [PRODUCT-SPEC.md](PRODUCT-SPEC.md) |
 | 全量屏幕对象树与 11 张 1440×900 真实 Electron 权威截图 | [SCREEN-MAP.md](SCREEN-MAP.md) · [screenshots/](screenshots/) |
 | V22 各模块 → 工程构建 `apps/desktop` 迁移现状与 M4 工单映射 | [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md) |

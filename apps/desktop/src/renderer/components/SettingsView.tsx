@@ -12,7 +12,10 @@ import type {
   SettingsSnapshot,
   SettingsWarning,
 } from '../../shared/contracts/settings';
-import { useSettings, type SettingsResetStatus } from '../hooks/use-settings';
+import {
+  type SettingsResetStatus,
+  type UseSettingsResult,
+} from '../hooks/use-settings';
 import { CatalogNotice } from './CatalogNotice';
 import { PermissionCard, type PermissionCardState } from './PermissionCard';
 import '../styles/settings.css';
@@ -118,7 +121,12 @@ function Segmented<T extends string>({
   value: T;
 }): React.JSX.Element {
   return (
-    <fieldset className="settings-seg" disabled={disabled}>
+    <fieldset
+      aria-label={label}
+      className="settings-seg"
+      disabled={disabled}
+      role="radiogroup"
+    >
       <legend className="sr-only">{label}</legend>
       {options.map((option) => (
         <label className="settings-seg__option" key={option.value}>
@@ -311,8 +319,24 @@ function SettingsCategories({
               value={preferences.sendShortcut}
             />
           </SettingsRow>
-          <SettingsRow description="目前仅支持浅色纸面主题。" title="主题">
-            <p className="settings-static">浅色</p>
+          <SettingsRow
+            description="切换工作区外观；“跟随系统”自动响应系统深浅色。"
+            title="外观主题"
+          >
+            <Segmented
+              disabled={disabled}
+              label="外观主题"
+              name="settings-theme"
+              onChange={(value) => {
+                updatePreferences({ theme: value });
+              }}
+              options={[
+                { value: 'light', label: '浅色' },
+                { value: 'dark', label: '深色' },
+                { value: 'system', label: '跟随系统' },
+              ]}
+              value={preferences.theme}
+            />
           </SettingsRow>
         </section>
 
@@ -581,6 +605,7 @@ export interface SettingsViewProps {
   rootPath: string | null;
   chooseRoot: () => Promise<void>;
   error: string | null;
+  settings: UseSettingsResult;
   stale: boolean;
   warnings: CatalogWarning[];
   busy: boolean;
@@ -590,11 +615,11 @@ export function SettingsView({
   rootPath,
   chooseRoot,
   error,
+  settings,
   stale,
   warnings,
   busy,
 }: SettingsViewProps): React.JSX.Element {
-  const settings = useSettings();
   const saveCopy =
     settings.saveStatus === 'saving'
       ? '保存中…'

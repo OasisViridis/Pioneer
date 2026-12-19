@@ -1,0 +1,358 @@
+/* Pioneer V22 Dark Mode Theme Layer (Issue #164).
+ * Loaded immediately after generated tokens.css so default light mode
+ * (`data-theme="light"` or unset) remains 100% untouched.
+ */
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --hazel-canvas: #151a23;
+  --hazel-surface: #1c222e;
+  --hazel-rail: #11161e;
+  --hazel-tool-surface: #232a38;
+  --hazel-user-bubble: #272930;
+  --hazel-ink: #e6e8eb;
+  --hazel-secondary: #9aa3ad;
+  --hazel-line: #2e3748;
+  --hazel-silver-2: #252d3c;
+  --hazel-control: #8b94a0;
+  --hazel-navy: #dce2ec;
+  --hazel-navy-deep: #edf1f7;
+  --hazel-seal: #b4a6bf;
+  --hazel-seal-highlight: #c8bcd2;
+  --pioneer-seal-ink: #151a23;
+  --hazel-mint: #1c3027;
+  --hazel-mint-2: #243d31;
+  --hazel-success-ink: #9fd8b0;
+  --hazel-slate: #212a39;
+  --hazel-jade: #1c3027;
+  --hazel-warm: #2b241b;
+  --hazel-gold: #b89d7a;
+  --hazel-gold-soft: #2e261c;
+  --hazel-gold-ink: #e3cca8;
+  --hazel-gold-ink-strong: #f0dcb9;
+  --hazel-gold-ink-chip: #e6d0ac;
+  --hazel-gold-ink-ui: #d9bc8e;
+  --hazel-rose: #352026;
+  --hazel-berry: #f2a3ae;
+  --hazel-danger-ink: #f2a3a3;
+  --hazel-danger: #e07a7a;
+  --hazel-cover-blue: #222d3c;
+  --hazel-cover-blue-ink: #dce5f0;
+  --hazel-cover-gold: #312a20;
+  --hazel-cover-gold-ink: #e9dfcb;
+  --hazel-cover-mint: #212f2a;
+  --hazel-cover-mint-ink: #d5e5dc;
+  --hazel-cover-rose: #352329;
+  --hazel-cover-rose-ink: #eedae0;
+}
+
+/* ─── Scrollbars ─── */
+
+:root[data-theme='dark'] * {
+  scrollbar-color: rgb(255 255 255 / 16%) transparent;
+}
+
+:root[data-theme='dark'] ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+:root[data-theme='dark'] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:root[data-theme='dark'] ::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 14%);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 9999px;
+}
+
+:root[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+  background: rgb(255 255 255 / 24%);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* ─── Legacy tab strip safety ─── */
+
+:root[data-theme='dark'] .tab-strip__tab,
+:root[data-theme='dark'] .tab-strip__close {
+  color: var(--hazel-surface);
+}
+
+:root[data-theme='dark'] .tab-strip__tab[aria-selected='true'] {
+  color: var(--hazel-ink);
+}
+
+/* ─── Book covers & lilac-grey seal ─── */
+
+:root[data-theme='dark'] .project-poster__button {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 7%);
+}
+
+:root[data-theme='dark'] .project-poster__button:hover:not(:disabled) {
+  box-shadow:
+    0 0 0 1px var(--hazel-control),
+    0 22px 38px -20px rgb(0 0 0 / 72%);
+}
+
+:root[data-theme='dark'] .project-poster--selected .project-poster__button {
+  box-shadow:
+    0 0 0 2px var(--hazel-navy),
+    0 16px 32px -18px rgb(0 0 0 / 75%);
+}
+
+:root[data-theme='dark'] .project-poster__cover {
+  background-image: linear-gradient(
+    160deg,
+    color-mix(
+        in oklab,
+        var(--v22-cover-bg, var(--hazel-silver-2)) 93%,
+        rgb(255 255 255 / 7%)
+      )
+      0%,
+    var(--v22-cover-bg, var(--hazel-silver-2)) 58%,
+    color-mix(in oklab, var(--v22-cover-bg, var(--hazel-silver-2)) 80%, #0c1018)
+      100%
+  );
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 7%) inset,
+    0 0 0 1px rgb(255 255 255 / 6%),
+    0 16px 34px -18px rgb(0 0 0 / 72%),
+    0 2px 6px -2px rgb(0 0 0 / 45%);
+}
+
+:root[data-theme='dark'] .v22-cover__grain {
+  opacity: 0.45;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 2px,
+      rgb(0 0 0 / 12%) 2px 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 2px,
+      rgb(255 255 255 / 2.2%) 2px 3px
+    );
+}
+
+:root[data-theme='dark'] .v22-cover__spine {
+  background-image: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 28%) 0%,
+    rgb(0 0 0 / 10%) 48%,
+    transparent 100%
+  );
+}
+
+:root[data-theme='dark'] .v22-cover__inner-frame {
+  border-color: rgb(255 255 255 / 8%);
+}
+
+:root[data-theme='dark'] .v22-cover__seal {
+  color: var(--pioneer-seal-ink);
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--hazel-seal-highlight),
+    var(--hazel-seal) 70%
+  );
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 45%),
+    0 0 0 1px rgb(255 255 255 / 12%);
+}
+
+:root[data-theme='dark'] .v22-cover__lock {
+  background: color-mix(in oklab, var(--pioneer-background) 82%, transparent);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 10%);
+}
+
+:root[data-theme='dark'] .v22-ws-badge,
+:root[data-theme='dark'] .library-home .workspace-mark--small,
+:root[data-theme='dark'] .session-list__items .workspace-mark--small {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+}
+
+/* ─── Home library search, quick-launch & menus ─── */
+
+:root[data-theme='dark'] .library-search:focus-within {
+  box-shadow:
+    0 0 0 1px var(--hazel-control),
+    0 0 0 4px color-mix(in oklab, var(--hazel-navy) 12%, transparent);
+}
+
+:root[data-theme='dark'] .v22-attention-strip:hover {
+  box-shadow:
+    0 0 0 1px var(--hazel-control),
+    0 8px 20px -12px rgb(0 0 0 / 60%);
+}
+
+:root[data-theme='dark'] .v22-quick-launch__form {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 12px 32px -20px rgb(0 0 0 / 68%);
+}
+
+:root[data-theme='dark'] .v22-quick-launch__form:focus-within {
+  box-shadow:
+    0 0 0 1px var(--hazel-control),
+    0 0 0 5px color-mix(in oklab, var(--hazel-navy) 10%, transparent),
+    0 14px 36px -20px rgb(0 0 0 / 72%);
+}
+
+:root[data-theme='dark'] .v22-ws-menu {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 20px 44px -16px rgb(0 0 0 / 72%),
+    0 2px 8px -2px rgb(0 0 0 / 48%);
+}
+
+/* ─── Sidebar ─── */
+
+:root[data-theme='dark'] .v22-nav-btn--active,
+:root[data-theme='dark'] .v22-thread-row__btn--active,
+:root[data-theme='dark'] .v22-thread-row__btn[aria-selected='true'] {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 1px 3px rgb(0 0 0 / 35%);
+}
+
+:root[data-theme='dark'] .v22-row-actions {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 6px 14px -6px rgb(0 0 0 / 60%);
+}
+
+:root[data-theme='dark'] .v22-undo-bar {
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 75%);
+}
+
+:root[data-theme='dark'] .session-branch-hint {
+  box-shadow: 0 6px 16px rgb(0 0 0 / 55%);
+}
+
+:root[data-theme='dark'] .v22-closed-menu {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 12px 30px -8px rgb(0 0 0 / 72%);
+}
+
+/* ─── Thread, bubbles, permission cards & composer ─── */
+
+:root[data-theme='dark'] .v22-inspector-menu,
+:root[data-theme='dark'] .v22-composer-menu,
+:root[data-theme='dark'] .panel-menu > div {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 20px 44px -16px rgb(0 0 0 / 75%);
+}
+
+:root[data-theme='dark'] .v22-user-msg__bubble {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+}
+
+:root[data-theme='dark'] .v22-banner--bad {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklab, var(--hazel-berry) 35%, transparent);
+}
+
+:root[data-theme='dark'] .v22-permission-card {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--hazel-gold) 45%, transparent),
+    0 18px 40px -22px rgb(0 0 0 / 75%),
+    0 2px 6px -2px rgb(0 0 0 / 42%);
+}
+
+:root[data-theme='dark'] .v22-permission-card__shield {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklab, var(--hazel-gold) 38%, transparent);
+}
+
+:root[data-theme='dark'] .v22-permission-card__facts {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+}
+
+:root[data-theme='dark'] .v22-composer-popover {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 22px 48px -20px rgb(0 0 0 / 78%);
+}
+
+:root[data-theme='dark'] .composer.v22-composer {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 20px 46px -24px rgb(0 0 0 / 75%);
+}
+
+:root[data-theme='dark'] .composer.v22-composer:focus-within {
+  box-shadow:
+    0 0 0 1px var(--hazel-control),
+    0 0 0 5px color-mix(in oklab, var(--hazel-navy) 10%, transparent),
+    0 20px 46px -22px rgb(0 0 0 / 80%);
+}
+
+:root[data-theme='dark'] .v22-scroll-pill {
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 75%);
+}
+
+:root[data-theme='dark'] .modal {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 16px 52px rgb(0 0 0 / 68%);
+}
+
+:root[data-theme='dark'] .modal::backdrop {
+  background: rgb(6 9 14 / 62%);
+}
+
+/* ─── Inspector Diff & Outputs ─── */
+
+:root[data-theme='dark'] .v22-seg-btn--active,
+:root[data-theme='dark']
+  .run-outputs
+  .local-tabs
+  [role='tab'][aria-selected='true'] {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+}
+
+:root[data-theme='dark'] .module-content.agent-changes .change-review__lines {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%);
+}
+
+/* ─── Overlays & Settings ─── */
+
+:root[data-theme='dark'] .v22-palette-backdrop {
+  background: rgb(6 9 14 / 62%);
+}
+
+:root[data-theme='dark'] .v22-palette {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 32px 76px -20px rgb(0 0 0 / 82%);
+}
+
+:root[data-theme='dark'] .v22-inbox {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 26px 60px -20px rgb(0 0 0 / 78%);
+}
+
+:root[data-theme='dark'] .v22-toast {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 16px 36px -14px rgb(0 0 0 / 75%);
+}
+
+:root[data-theme='dark'] .settings-workspace,
+:root[data-theme='dark'] .settings-panels,
+:root[data-theme='dark'] .settings-shortcuts,
+:root[data-theme='dark'] .settings-nav__tab[aria-selected='true'] {
+  box-shadow:
+    0 0 0 1px var(--pioneer-border),
+    0 1px 3px rgb(0 0 0 / 32%);
+}
+
+:root[data-theme='dark'] .settings-seg__option:has(input:checked) {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 42%);
+}
