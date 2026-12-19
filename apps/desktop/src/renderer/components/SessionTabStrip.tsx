@@ -60,7 +60,6 @@ export interface SessionTabStripProps {
   onOpenCommandPalette?: () => void;
   inboxOpen?: boolean;
   attention?: readonly RealInboxEntry[];
-  inboxCount?: number;
   onToggleInbox?: () => void;
 }
 
@@ -114,7 +113,6 @@ export function SessionTabStrip({
   onOpenCommandPalette,
   inboxOpen = false,
   attention,
-  inboxCount = 0,
   onToggleInbox,
 }: SessionTabStripProps): React.JSX.Element | null {
   const elements = useRef(new Map<string, HTMLButtonElement>());
@@ -208,7 +206,7 @@ export function SessionTabStrip({
     };
   }, [filteredSessions]);
 
-  const pendingCount = attention ? attention.length : inboxCount;
+  const pendingCount = attention?.length ?? 0;
 
   const groupedActive = useMemo(() => {
     const map = new Map<

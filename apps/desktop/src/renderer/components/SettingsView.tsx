@@ -30,6 +30,9 @@ const SHORTCUT_REFERENCE: readonly { label: string; keys: string }[] = [
   { label: '展开 / 收起检查器', keys: 'Ctrl + I' },
   { label: '返回主页', keys: 'Alt + 0' },
   { label: '历史后退 / 前进', keys: 'Alt + ← / →' },
+  { label: '关闭当前线程标签', keys: 'Alt + W' },
+  { label: '重新打开最近关闭', keys: 'Alt + Shift + T' },
+  { label: '内联重命名', keys: 'F2' },
   { label: '打开 / 关闭设置', keys: 'Alt + ,' },
   { label: '授权决策（允许 / 拒绝 / 退回）', keys: 'Y / N / Esc' },
 ];
@@ -189,10 +192,17 @@ function SettingsCategories({
   const [confirmingReset, setConfirmingReset] = useState(false);
   const navRefs = useRef(new Map<SettingsCategoryId, HTMLButtonElement>());
   const resetConfirmRef = useRef<HTMLButtonElement>(null);
+  const resetTriggerRef = useRef<HTMLButtonElement>(null);
+  const restoreResetFocusRef = useRef(false);
   const disabled = resetStatus === 'resetting';
 
   useEffect(() => {
-    if (confirmingReset) resetConfirmRef.current?.focus();
+    if (confirmingReset) {
+      resetConfirmRef.current?.focus();
+    } else if (restoreResetFocusRef.current) {
+      restoreResetFocusRef.current = false;
+      resetTriggerRef.current?.focus();
+    }
   }, [confirmingReset]);
 
   const onNavKeyDown = (
@@ -481,6 +491,7 @@ function SettingsCategories({
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') {
                     event.stopPropagation();
+                    restoreResetFocusRef.current = true;
                     setConfirmingReset(false);
                   }
                 }}
@@ -495,6 +506,7 @@ function SettingsCategories({
                     className="button settings-danger"
                     disabled={resetStatus === 'resetting'}
                     onClick={() => {
+                      restoreResetFocusRef.current = false;
                       setConfirmingReset(false);
                       void resetPreferences();
                     }}
@@ -506,6 +518,7 @@ function SettingsCategories({
                   <button
                     className="button"
                     onClick={() => {
+                      restoreResetFocusRef.current = true;
                       setConfirmingReset(false);
                     }}
                     type="button"
@@ -519,8 +532,10 @@ function SettingsCategories({
                 className="button settings-danger"
                 disabled={disabled}
                 onClick={() => {
+                  restoreResetFocusRef.current = false;
                   setConfirmingReset(true);
                 }}
+                ref={resetTriggerRef}
                 type="button"
               >
                 重置本地偏好…

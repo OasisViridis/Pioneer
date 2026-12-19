@@ -176,13 +176,28 @@ test('backs up a corrupt record, reports it, and resets with confirmation', asyn
 
     await page.getByRole('tab', { name: '本地数据', exact: true }).click();
     await expect(page.getByText(userDataDir, { exact: true })).toBeVisible();
-    await page
-      .getByRole('button', { name: '重置本地偏好…', exact: true })
-      .click();
+    const resetTrigger = page.getByRole('button', {
+      name: '重置本地偏好…',
+      exact: true,
+    });
     const dialog = page.getByRole('alertdialog', {
       name: '确认重置本地偏好？',
       exact: true,
     });
+    // Cancelling or pressing Escape restores focus to the trigger button.
+    await resetTrigger.click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(resetTrigger).toBeFocused();
+
+    await resetTrigger.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(resetTrigger).toBeFocused();
+
+    await resetTrigger.click();
     await expect(dialog).toBeVisible();
     await dialog
       .getByRole('button', { name: '备份并重置', exact: true })

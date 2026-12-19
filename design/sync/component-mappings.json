@@ -235,7 +235,7 @@
         "exportName": "SessionTabStrip",
         "path": "apps/desktop/src/renderer/components/SessionTabStrip.tsx",
         "commit": null,
-        "blob": "029d05087a33f4da5bdcfdd12009d13ef28fc74f",
+        "blob": "90e1fc3c91a1ef193bef2834cdc70b2af68a05ed",
         "inAcceptedMain": false,
         "mainBlob": "01ce7abe75914f3b6b5a7696b7c1de7428e1780d",
         "props": {
@@ -254,7 +254,6 @@
           "onOpenCommandPalette": "(() => void) | undefined",
           "inboxOpen": "boolean | undefined",
           "attention": "readonly RealInboxEntry[] | undefined",
-          "inboxCount": "number | undefined",
           "onToggleInbox": "(() => void) | undefined"
         },
         "proposedInThisPR": true,
@@ -487,10 +486,10 @@
   ],
   "evidenceFiles": {
     "apps/desktop/design/component-examples.tsx": "a3d52a29d21b8b2e920bcafbc508cf0785728b50",
-    "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "0f8e61bc93fcf2db720d0c04e6e46a1a93320510",
-    "apps/desktop/src/renderer/components/Conversation.tsx": "4c0beac41ef9692257e07c2bfa0110957ee010ff",
+    "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "37ade5cbbf7b9389d416c53fb86a4ab9df846dfa",
+    "apps/desktop/src/renderer/components/Conversation.tsx": "016bbfa408018fd27004c07eb95afbeb09897b79",
     "apps/desktop/src/renderer/styles/app.css": "663141e831cc54af5d2d895914cfa1519880fef1",
-    "apps/desktop/src/renderer/styles/session-workbench.css": "0bd3b8022caf2231b9df1e6a6c6df8b868db529d",
+    "apps/desktop/src/renderer/styles/session-workbench.css": "317034c8d251a78a7fe3daaaa1d2c9817eb36983",
     "tests/e2e/design-mappings.e2e.spec.ts": "cf9f4673fcc9e7fd7888dde8848e4bb47a5efade",
     "tests/e2e/p2-run.e2e.spec.ts": "4c49f6838238b546b35786e775c582942adc12e5",
     "tests/e2e/design-decoration.e2e.spec.ts": "683c128ad836ad2854b9ba559bc34c6d6b60befb"

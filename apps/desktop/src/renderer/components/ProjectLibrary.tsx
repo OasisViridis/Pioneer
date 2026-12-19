@@ -76,9 +76,20 @@ export function ProjectLibrary({
   const [wsMenuOpen, setWsMenuOpen] = useState(false);
   const quickLaunchInputRef = useRef<HTMLInputElement>(null);
   const wsMenuRef = useRef<HTMLDivElement>(null);
+  const wsMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const wsMenuItemRefs = useRef(new Map<string, HTMLButtonElement>());
 
   useEffect(() => {
     if (!wsMenuOpen) return;
+    const items = Array.from(
+      wsMenuRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitemradio"]',
+      ) ?? [],
+    );
+    const checked = items.find(
+      (item) => item.getAttribute('aria-checked') === 'true',
+    );
+    (checked ?? items[0])?.focus();
     const onPointerDown = (event: MouseEvent) => {
       if (
         event.target instanceof Node &&
@@ -89,8 +100,10 @@ export function ProjectLibrary({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         event.stopPropagation();
         setWsMenuOpen(false);
+        wsMenuTriggerRef.current?.focus();
       }
     };
     window.addEventListener('mousedown', onPointerDown);
@@ -326,6 +339,7 @@ export function ProjectLibrary({
           >
             <div ref={wsMenuRef} className="v22-quick-launch__ws-wrap">
               <button
+                ref={wsMenuTriggerRef}
                 type="button"
                 aria-haspopup="menu"
                 aria-expanded={wsMenuOpen}
@@ -369,11 +383,16 @@ export function ProjectLibrary({
                   aria-label="选择工作区"
                   className="v22-ws-menu"
                 >
-                  {projects.map((project) => {
+                  {projects.map((project, index) => {
                     const isReadOnly = readOnlyProjectIds.includes(project.id);
                     const isCurrent = project.id === selected.id;
                     return (
                       <button
+                        ref={(node) => {
+                          if (node)
+                            wsMenuItemRefs.current.set(project.id, node);
+                          else wsMenuItemRefs.current.delete(project.id);
+                        }}
                         key={project.id}
                         type="button"
                         role="menuitemradio"
@@ -382,6 +401,26 @@ export function ProjectLibrary({
                         onClick={() => {
                           setSelectedId(project.id);
                           setWsMenuOpen(false);
+                          wsMenuTriggerRef.current?.focus();
+                        }}
+                        onKeyDown={(event) => {
+                          let nextIndex: number | undefined;
+                          if (event.key === 'ArrowDown') {
+                            nextIndex = (index + 1) % projects.length;
+                          } else if (event.key === 'ArrowUp') {
+                            nextIndex =
+                              (index - 1 + projects.length) % projects.length;
+                          } else if (event.key === 'Home') {
+                            nextIndex = 0;
+                          } else if (event.key === 'End') {
+                            nextIndex = projects.length - 1;
+                          }
+                          if (nextIndex === undefined) return;
+                          event.preventDefault();
+                          const target = projects[nextIndex];
+                          if (target) {
+                            wsMenuItemRefs.current.get(target.id)?.focus();
+                          }
                         }}
                       >
                         <V22Icon

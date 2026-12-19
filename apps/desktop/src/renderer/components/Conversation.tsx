@@ -774,7 +774,12 @@ export function Conversation({
               ) : null}
 
               {hasRunContent ? (
-                <ol className="v22-run-stream" aria-label="运行流">
+                <ol
+                  className="v22-run-stream"
+                  role="log"
+                  aria-live="polite"
+                  aria-label="运行流"
+                >
                   {run.rejectionCode !== null ? (
                     <li role="alert" className="v22-banner v22-banner--bad">
                       <V22Icon name="alert" size={14} />
@@ -993,6 +998,7 @@ export function Conversation({
                               <button
                                 type="button"
                                 className="v22-ghost-btn"
+                                aria-label="复制回复"
                                 onClick={() => {
                                   copyText('agent-live', streamText);
                                 }}
@@ -1013,6 +1019,7 @@ export function Conversation({
                                 <button
                                   type="button"
                                   className="v22-ghost-btn"
+                                  aria-label="从这条回复创建分支"
                                   onClick={() => {
                                     setBranchError(
                                       !onBranch(
@@ -1137,6 +1144,7 @@ export function Conversation({
                               <button
                                 type="button"
                                 className="v22-ghost-btn"
+                                aria-label="复制上次运行输出"
                                 onClick={() => {
                                   copyText(
                                     'agent-history',

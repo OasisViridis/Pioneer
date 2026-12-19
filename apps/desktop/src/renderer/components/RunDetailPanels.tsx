@@ -20,6 +20,7 @@ import {
   callCodeText,
   callStateText,
   eventContextCalls,
+  formatRunIdentity,
   formatUtcTime,
   materialReasonText,
   materialStateText,
@@ -124,7 +125,7 @@ function RunIdentity({
           ? run.summaryMissing
             ? '上次运行无摘要'
             : '尚未运行'
-          : `运行 ${run.runId} · 修订 ${String(run.revision ?? '—')} · ${run.status ?? '未运行'}`}
+          : formatRunIdentity(run.runId, run.revision, run.status)}
       </p>
       {run.fromSnapshot ? <p className="metadata">上次运行摘要</p> : null}
       {run.fromSnapshot && snapshotOutOfDate(session) ? (
@@ -313,19 +314,22 @@ export function RunCapabilitiesPanel({
       ) : null}
       <section className="v22-panel-section">
         <h3 className="run-detail__heading">可用能力</h3>
-        <dl className="capability-list v22-cap-list">
+        <ul className="capability-list v22-cap-list">
           {TOOL_ROWS.map(({ tool, icon, detail }) => {
             const ok = run.runId !== null && authorized.includes(tool);
             return (
-              <div key={tool} className="v22-cap-row">
+              <li key={tool} className="v22-cap-row">
                 <span className="v22-cap-icon" aria-hidden="true">
                   <V22Icon name={icon} size={13} />
                 </span>
                 <div className="v22-cap-copy">
-                  <dt>{toolLabel(tool)}</dt>
+                  <span className="v22-cap-label">{toolLabel(tool)}</span>
                   <span className="v22-cap-detail">{detail}</span>
                 </div>
-                <dd className="v22-cap-pill" data-tone={ok ? 'ok' : 'neutral'}>
+                <span
+                  className="v22-cap-pill"
+                  data-tone={ok ? 'ok' : 'neutral'}
+                >
                   {run.runId === null
                     ? run.summaryMissing
                       ? '无摘要'
@@ -333,38 +337,38 @@ export function RunCapabilitiesPanel({
                     : ok
                       ? '已授权 · 只读'
                       : '未授权'}
-                </dd>
-              </div>
+                </span>
+              </li>
             );
           })}
-          <div className="v22-cap-row">
+          <li className="v22-cap-row">
             <span className="v22-cap-icon" aria-hidden="true">
               <V22Icon name="edit" size={13} />
             </span>
             <div className="v22-cap-copy">
-              <dt>写入工作区</dt>
+              <span className="v22-cap-label">写入工作区</span>
               <span className="v22-cap-detail">单文件 ≤64 KiB · 逐次确认</span>
             </div>
-            <dd
+            <span
               className="v22-cap-pill"
               data-tone={writeAuthorized ? 'warn' : 'neutral'}
             >
               {writeAuthorized ? '已授权（单文件）' : '未授权'}
-            </dd>
-          </div>
-          <div className="v22-cap-row">
+            </span>
+          </li>
+          <li className="v22-cap-row">
             <span className="v22-cap-icon" aria-hidden="true">
               <V22Icon name="terminal" size={13} />
             </span>
             <div className="v22-cap-copy">
-              <dt>执行命令</dt>
+              <span className="v22-cap-label">执行命令</span>
               <span className="v22-cap-detail">当前版本未开放</span>
             </div>
-            <dd className="v22-cap-pill" data-tone="bad">
+            <span className="v22-cap-pill" data-tone="bad">
               未开放
-            </dd>
-          </div>
-        </dl>
+            </span>
+          </li>
+        </ul>
       </section>
       {state.authorization !== null ? (
         <p className="metadata">
@@ -485,7 +489,12 @@ export function RunLogPanel({
         </p>
       ) : null}
       {live && entries.length > 0 ? (
-        <ol className="run-log-entries v22-log-list" aria-label="运行事件">
+        <ol
+          className="run-log-entries v22-log-list"
+          role="log"
+          aria-live="polite"
+          aria-label="运行事件"
+        >
           {entries.map(({ event, display }) => {
             const level = logLevelOf(event, display);
             return (

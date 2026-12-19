@@ -243,7 +243,7 @@ test('V22 global overlays: Command Palette Ctrl+K, Inbox Popover, Alt+, Settings
       exact: true,
     });
     await expect(paletteDialog).toBeVisible();
-    const searchInput = paletteDialog.getByRole('textbox', {
+    const searchInput = paletteDialog.getByRole('combobox', {
       name: '搜索命令或线程',
       exact: true,
     });
@@ -268,6 +268,11 @@ test('V22 global overlays: Command Palette Ctrl+K, Inbox Popover, Alt+, Settings
     ).toBeVisible();
     await expect(page.locator('.settings-shortcuts')).toContainText('Ctrl + K');
     await expect(page.locator('.settings-shortcuts')).toContainText('Ctrl + I');
+    await expect(page.locator('.settings-shortcuts')).toContainText('Alt + W');
+    await expect(page.locator('.settings-shortcuts')).toContainText(
+      'Alt + Shift + T',
+    );
+    await expect(page.locator('.settings-shortcuts')).toContainText('F2');
   } finally {
     await app.close();
     expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
@@ -516,7 +521,13 @@ test('V22 #158: read-only cover pin geometry, focus traps, Inbox undo, keyboard 
     await expect(inboxDialog).toHaveCount(0);
     await expect(inboxTrigger).toBeFocused();
 
-    // (5) CommandPalette guards Ctrl+B, traps Tab/Shift+Tab, and Alt+0 closes it.
+    // (5) CommandPalette guards Ctrl+B, exposes combobox ARIA wiring, traps Tab/Shift+Tab,
+    // and Alt+0 closes it without snapping focus back to the pre-palette trigger.
+    const paletteTrigger = page.getByRole('button', {
+      name: '命令面板',
+      exact: true,
+    });
+    await paletteTrigger.focus();
     await page.keyboard.press('Control+k');
     const paletteDialog = page.getByRole('dialog', {
       name: '命令面板',
@@ -526,11 +537,28 @@ test('V22 #158: read-only cover pin geometry, focus traps, Inbox undo, keyboard 
     await page.keyboard.press('Control+b');
     await expect(page.locator('.v22-sidebar')).toBeVisible();
 
-    const searchInput = paletteDialog.getByRole('textbox', {
+    const searchInput = paletteDialog.getByRole('combobox', {
       name: '搜索命令或线程',
       exact: true,
     });
     await expect(searchInput).toBeFocused();
+    await expect(searchInput).toHaveAttribute('aria-expanded', 'true');
+    const listboxId = await searchInput.getAttribute('aria-controls');
+    expect(listboxId).toBeTruthy();
+    await expect(paletteDialog.locator(`#${listboxId ?? ''}`)).toHaveAttribute(
+      'role',
+      'listbox',
+    );
+    const firstActiveId = await searchInput.getAttribute(
+      'aria-activedescendant',
+    );
+    expect(firstActiveId).toBeTruthy();
+    await searchInput.press('ArrowDown');
+    const secondActiveId = await searchInput.getAttribute(
+      'aria-activedescendant',
+    );
+    expect(secondActiveId).toBeTruthy();
+    expect(secondActiveId).not.toBe(firstActiveId);
     await page.keyboard.press('Shift+Tab');
     expect(
       await paletteDialog.evaluate((el) => el.contains(document.activeElement)),
@@ -538,11 +566,12 @@ test('V22 #158: read-only cover pin geometry, focus traps, Inbox undo, keyboard 
     await page.keyboard.press('Tab');
     await expect(searchInput).toBeFocused();
 
-    // Clicking outside search input into dialog list or body and pressing Alt+0 closes palette.
+    // Moving focus to a palette item button and pressing Alt+0 closes palette without snapback.
     await page.locator('.v22-palette__item').first().focus();
     await page.keyboard.press('Alt+0');
     await expect(paletteDialog).toHaveCount(0);
     await expect(page.locator('#panel-library')).toBeVisible();
+    await expect(paletteTrigger).not.toBeFocused();
 
     // (6) Sidebar search IME keyCode === 229 Escape guard.
     const sidebarSearch = page.getByRole('searchbox', {
@@ -557,6 +586,142 @@ test('V22 #158: read-only cover pin geometry, focus traps, Inbox undo, keyboard 
     await expect(sidebarSearch).toHaveValue('v22-158');
     await sidebarSearch.press('Escape');
     await expect(sidebarSearch).toHaveValue('');
+  } finally {
+    await app.close();
+    expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
+  }
+});
+
+test('V22 #162: Home wsMenu keyboard nav, Diff copy path & hideTests reset, and run stream log role', async ({}, info) => {
+  const beforeHash = await captureFixtureHash(fixtureRoot);
+  const workspace = info.outputPath('workspace');
+  const userDataDir = info.outputPath('user-data');
+  await mkdir(userDataDir, { recursive: true });
+  await cp(fixtureRoot, workspace, { recursive: true });
+  const testFile = path.join(workspace, 'alpha-app', 'sample.test.ts');
+  await writeFile(testFile, 'export const sample = 1;\n', 'utf8');
+  const scriptPath = info.outputPath('script-162.json');
+  await writeFile(
+    scriptPath,
+    JSON.stringify({
+      steps: [
+        {
+          action: 'tool',
+          request: { tool: 'read_file', arguments: { path: 'sample.test.ts' } },
+        },
+        {
+          action: 'tool',
+          request: {
+            tool: 'edit_file',
+            arguments: {
+              path: 'sample.test.ts',
+              oldText: 'export const sample = 1;',
+              newText: 'export const sample = 2;',
+            },
+          },
+        },
+        { action: 'text', text: '测试文件已更新。' },
+        { action: 'complete' },
+      ],
+    }),
+    'utf8',
+  );
+
+  const app = await launchApp(workspace, userDataDir, scriptPath);
+  try {
+    const page = await app.firstWindow();
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 840);
+    });
+
+    // (1) Home wsMenu keyboard navigation and Escape focus restore.
+    const wsTrigger = page.getByRole('button', {
+      name: '选择发起任务的工作区',
+      exact: true,
+    });
+    await wsTrigger.click();
+    const wsMenu = page.getByRole('menu', { name: '选择工作区', exact: true });
+    await expect(wsMenu).toBeVisible();
+    const menuItems = wsMenu.getByRole('menuitemradio');
+    const itemCount = await menuItems.count();
+    expect(itemCount).toBeGreaterThan(1);
+    const firstFocused = await menuItems
+      .first()
+      .evaluate((el) => el === document.activeElement);
+    expect(firstFocused).toBe(true);
+    await page.keyboard.press('ArrowDown');
+    const secondFocused = await menuItems
+      .nth(1)
+      .evaluate((el) => el === document.activeElement);
+    expect(secondFocused).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(wsMenu).toHaveCount(0);
+    await expect(wsTrigger).toBeFocused();
+
+    // (2) Run edit on a test file, verify role="log" and agent reply aria-labels.
+    await newSessionForProject(page, 'alpha-app', 'v22-162-diff');
+    await page.locator('details.run-log summary').click();
+    await page.getByRole('textbox', { name: '运行任务' }).fill('更新测试文件');
+    await page
+      .getByRole('combobox', { name: '文件权限' })
+      .selectOption('workspace_write');
+    await page.getByRole('radio', { name: /sample\.test\.ts/ }).check();
+    await page.getByRole('button', { name: '启动运行', exact: true }).click();
+    await expect(page.locator('.run-status')).toContainText('已完成');
+
+    const runStream = page.locator('.v22-run-stream');
+    await expect(runStream).toHaveAttribute('role', 'log');
+    await expect(runStream).toHaveAttribute('aria-live', 'polite');
+    await expect(
+      page.getByRole('button', { name: '复制回复', exact: true }),
+    ).toBeVisible();
+
+    // (3) RunLog event list has role="log" and aria-live="polite".
+    await page.keyboard.press('Control+i');
+    const diffPanel = page.locator('.dock-panel[data-panel-id="diff"]');
+    await expect(diffPanel).toBeVisible();
+
+    // Copy path button in Diff header.
+    const copyPathBtn = diffPanel.getByRole('button', {
+      name: '复制路径',
+      exact: true,
+    });
+    await expect(copyPathBtn).toBeVisible();
+    await copyPathBtn.click();
+    await expect(
+      diffPanel.getByRole('button', { name: '已复制路径', exact: true }),
+    ).toBeVisible();
+
+    // hideTests shows 0/1 count, +0/-0 visible stats, and inline reset button.
+    const hideTestsBox = diffPanel.getByRole('checkbox', { name: '隐藏测试' });
+    await hideTestsBox.check();
+    await expect(diffPanel.locator('.v22-diff-sticky__files')).toHaveText(
+      '0/1 个文件',
+    );
+    await expect(diffPanel.locator('.v22-diff-stat__add')).toHaveText('+0');
+    await expect(diffPanel.locator('.v22-diff-stat__del')).toHaveText('−0');
+    const resetBtn = diffPanel
+      .locator('.v22-diff-hidden-note')
+      .getByRole('button', { name: '显示测试文件', exact: true });
+    await expect(resetBtn).toBeVisible();
+    await resetBtn.click();
+    await expect(hideTestsBox).not.toBeChecked();
+    await expect(diffPanel.locator('.v22-diff-sticky__files')).toHaveText(
+      '1 个文件',
+    );
+
+    // Verify RunLog panel <ol> also carries role="log" and aria-live="polite".
+    await page
+      .getByRole('button', { name: '添加检查器面板', exact: true })
+      .click();
+    await page
+      .getByRole('menuitemcheckbox', { name: '运行日志', exact: true })
+      .click();
+    const runLogList = page
+      .locator('.dock-panel[data-panel-id="runlog"]')
+      .locator('ol.run-log-entries');
+    await expect(runLogList).toHaveAttribute('role', 'log');
+    await expect(runLogList).toHaveAttribute('aria-live', 'polite');
   } finally {
     await app.close();
     expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);

@@ -49,6 +49,7 @@ export const App = (): React.JSX.Element => {
   const sessions = useSessionState(window.pioneer);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteSuppressRestore, setPaletteSuppressRestore] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [toasts, setToasts] = useState<V22Toast[]>([]);
   const [, setRunTick] = useState(0);
@@ -199,6 +200,7 @@ export const App = (): React.JSX.Element => {
         if (document.querySelector('dialog[open]')) return;
         event.preventDefault();
         setInboxOpen(false);
+        setPaletteSuppressRestore(false);
         setPaletteOpen((open) => !open);
         return;
       }
@@ -226,6 +228,7 @@ export const App = (): React.JSX.Element => {
         return;
       if (event.code === 'Comma') {
         event.preventDefault();
+        setPaletteSuppressRestore(true);
         setPaletteOpen(false);
         setInboxOpen(false);
         if (state.activeTabId === 'settings') {
@@ -238,16 +241,19 @@ export const App = (): React.JSX.Element => {
       }
       if (event.code === 'Digit0') {
         event.preventDefault();
+        setPaletteSuppressRestore(true);
         setPaletteOpen(false);
         setInboxOpen(false);
         dispatch({ type: 'ACTIVATE_TAB', tabId: 'library' });
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
+        setPaletteSuppressRestore(true);
         setPaletteOpen(false);
         setInboxOpen(false);
         handleNavBack();
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
+        setPaletteSuppressRestore(true);
         setPaletteOpen(false);
         setInboxOpen(false);
         handleNavForward();
@@ -336,12 +342,13 @@ export const App = (): React.JSX.Element => {
               onCreateSession={createSession}
               onOpenCommandPalette={() => {
                 setInboxOpen(false);
+                setPaletteSuppressRestore(false);
                 setPaletteOpen(true);
               }}
               inboxOpen={inboxOpen}
               attention={inbox.attention}
-              inboxCount={inbox.attention.length}
               onToggleInbox={() => {
+                setPaletteSuppressRestore(false);
                 setPaletteOpen(false);
                 setInboxOpen((open) => !open);
               }}
@@ -475,13 +482,15 @@ export const App = (): React.JSX.Element => {
             />
             <CommandPalette
               open={paletteOpen}
+              suppressFocusRestore={paletteSuppressRestore}
               state={state}
               projects={catalog.result?.projects ?? []}
               readOnlyProjectIds={state.readOnlyProjectIds ?? []}
               sidebarCollapsed={sidebarCollapsed}
               canGoBack={canNavigateBack(navHistory)}
               canGoForward={canNavigateForward(navHistory)}
-              onClose={() => {
+              onClose={(suppressRestore = false) => {
+                if (suppressRestore) setPaletteSuppressRestore(true);
                 setPaletteOpen(false);
               }}
               onToggleSidebar={() => {
