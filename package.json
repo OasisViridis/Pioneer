@@ -2,7 +2,7 @@
   "name": "pioneer",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "packageManager": "pnpm@11.7.0",
   "engines": {
     "node": ">=24"

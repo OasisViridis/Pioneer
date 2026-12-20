@@ -2,6 +2,7 @@
   "name": "@pioneer/desktop",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN ../../LICENSE",
   "main": ".webpack/main",
   "scripts": {
     "start": "electron-forge start",

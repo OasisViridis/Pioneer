@@ -1,5 +1,7 @@
 # Pioneer
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
 > **基于TypeScript的模块化智能体交互系统设计与实现**（毕业设计课题）
 
 Pioneer 是一个桌面端模块化智能体工作台，工程源码位于 [apps/desktop](apps/desktop/)。它用工作区首页管理本地项目，用左侧栏与线程承载多任务对话，并将上下文、改动对比、运行日志、能力与授权等内容按需展开为右侧检查器。
@@ -63,4 +65,4 @@ docs/            adr / exhibition / design / agents / testing / archive
 
 ## 协议
 
-源码遵循 [MIT License](LICENSE) 开源；离线字体、插画与第三方设计素材保留原作者版权。
+源码遵循 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) 协议；离线字体、插画与第三方设计素材保留原作者版权。
