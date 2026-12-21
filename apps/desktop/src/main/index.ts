@@ -1,4 +1,4 @@
-import { app, dialog, ipcMain, shell } from 'electron';
+import { app, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import { join } from 'node:path';
 
 import { CatalogService } from './catalog/catalog-service';
@@ -10,8 +10,10 @@ import {
 } from './ipc';
 import { IPC_CHANNELS, WRITE_IPC_CHANNELS } from '../shared/contracts/ipc';
 import {
+  DEFAULT_SETTINGS_PREFERENCES,
   SETTINGS_IPC_CHANNELS,
   type SettingsExecutorInfo,
+  type ThemePreference,
 } from '../shared/contracts/settings';
 import { WriteExecutionService } from './write-execution';
 import { applyLaunchRuntimeConfig } from './runtime-config';
@@ -24,7 +26,7 @@ import {
   writePackagedAcceptanceReport,
 } from './acceptance-report';
 import { createSettingsStore, type SettingsStore } from './settings-store';
-import { createMainWindow } from './window';
+import { createMainWindow, resolveWindowBackgroundColor } from './window';
 import {
   createSessionStateStore,
   type SessionStateStore,
@@ -63,6 +65,8 @@ let sessionStore: SessionStateStore | null = null;
 let runHost: AssembledRunHost | null = null;
 let windowEpochCounter = 0;
 let activeWindowBinding: { webContentsId: number; epoch: number } | null = null;
+let currentThemePreference: ThemePreference =
+  DEFAULT_SETTINGS_PREFERENCES.theme;
 const acceptedSaves = createPendingSaveTracker();
 const launchStartedAt = new Date().toISOString();
 
@@ -206,9 +210,29 @@ const openMainWindow = (service: CatalogService): void => {
     entryUrl: MAIN_WINDOW_WEBPACK_ENTRY,
     preloadPath: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
     window: launchProfile?.window,
+    theme: currentThemePreference,
   });
 
   const trustedWindow = mainWindow;
+  const applyWindowTheme = (theme: ThemePreference): void => {
+    currentThemePreference = theme;
+    if (!trustedWindow.isDestroyed()) {
+      trustedWindow.setBackgroundColor(
+        resolveWindowBackgroundColor(theme, nativeTheme.shouldUseDarkColors),
+      );
+    }
+  };
+  const handleNativeThemeUpdated = (): void => {
+    if (!trustedWindow.isDestroyed()) {
+      trustedWindow.setBackgroundColor(
+        resolveWindowBackgroundColor(
+          currentThemePreference,
+          nativeTheme.shouldUseDarkColors,
+        ),
+      );
+    }
+  };
+  nativeTheme.on('updated', handleNativeThemeUpdated);
   const store = sessionStore;
   const boundWebContentsId = trustedWindow.webContents.id;
   windowEpochCounter += 1;
@@ -297,6 +321,7 @@ const openMainWindow = (service: CatalogService): void => {
     };
   });
   trustedWindow.once('closed', () => {
+    nativeTheme.removeListener('updated', handleNativeThemeUpdated);
     closeCoordinator.disconnect();
     closeBarrier.invalidate();
     writeExecution.invalidate();
@@ -400,6 +425,9 @@ const openMainWindow = (service: CatalogService): void => {
     },
     mainWindow: { webContents: trustedWindow.webContents },
     store: settings,
+    onPreferencesChanged: (preferences) => {
+      applyWindowTheme(preferences.theme);
+    },
     runtime: () => ({
       app: {
         version: app.getVersion(),
@@ -513,6 +541,7 @@ void app.whenReady().then(async () => {
         }
       : baseSettings;
   settingsStore = settings;
+  currentThemePreference = (await settings.load()).preferences.theme;
   let rejectedRescan = false;
   const beforeRescan =
     launchRuntimeConfig !== null &&

@@ -34,6 +34,7 @@ const customPreferences: SettingsPreferences = {
   companionVisible: true,
   companionRememberPosition: false,
   restoreTabs: false,
+  theme: 'dark',
 };
 
 afterEach(async () => {
@@ -121,6 +122,33 @@ describe('isolated settings store', () => {
     await expect(readFile(settingsPath, 'utf8')).resolves.toBe(legacy);
   });
 
+  it('loads preferences written before the theme field existed by defaulting theme to light', async () => {
+    const userDataPath = await createUserDataDirectory();
+    const settingsPath = join(userDataPath, SETTINGS_FILE_NAME);
+    const legacyPreferences = {
+      motion: 'reduce',
+      sendShortcut: 'enter',
+      companionVisible: true,
+      companionRememberPosition: false,
+      restoreTabs: false,
+    } as const;
+    const legacy = JSON.stringify({
+      rootPath: 'C:\\legacy',
+      preferences: legacyPreferences,
+    });
+    await writeFile(settingsPath, legacy, 'utf8');
+
+    const store = createSettingsStore(userDataPath);
+    await expect(store.load()).resolves.toEqual({
+      rootPath: 'C:\\legacy',
+      preferences: { ...legacyPreferences, theme: 'light' },
+      warning: null,
+      backupFiles: [],
+    });
+    await expect(readFile(settingsPath, 'utf8')).resolves.toBe(legacy);
+    await expect(readdir(userDataPath)).resolves.toEqual([SETTINGS_FILE_NAME]);
+  });
+
   it('round-trips preferences while preserving rootPath across store instances', async () => {
     const userDataPath = await createUserDataDirectory();
     const store = createSettingsStore(userDataPath);
@@ -134,6 +162,46 @@ describe('isolated settings store', () => {
     expect(restored.preferences).toEqual(customPreferences);
     expect(restored.warning).toBeNull();
   });
+
+  it.each(['light', 'dark', 'system'] as const)(
+    'round-trips the %s theme preference',
+    async (theme) => {
+      const userDataPath = await createUserDataDirectory();
+      const store = createSettingsStore(userDataPath);
+
+      await store.savePreferences({ ...customPreferences, theme });
+
+      const restored = await createSettingsStore(userDataPath).load();
+      expect(restored.preferences.theme).toBe(theme);
+      expect(restored.warning).toBeNull();
+    },
+  );
+
+  it.each([
+    ['an unknown theme value', { theme: 'neon' }],
+    ['a non-string theme value', { theme: 123 }],
+    ['an unknown preference key', { legacyAccent: true }],
+  ] as const)(
+    'treats %s on disk as corrupt and preserves the original bytes',
+    async (_label, overrides) => {
+      const userDataPath = await createUserDataDirectory();
+      const settingsPath = join(userDataPath, SETTINGS_FILE_NAME);
+      const invalidContents = JSON.stringify({
+        rootPath: 'C:\\workspace',
+        preferences: { ...customPreferences, ...overrides },
+      });
+      await writeFile(settingsPath, invalidContents, 'utf8');
+
+      const store = createSettingsStore(userDataPath);
+      const snapshot = await store.load();
+      expect(snapshot.warning?.code).toBe('CORRUPT_RECORD');
+      const backupPath = snapshot.warning?.backupPath;
+      if (backupPath === null || backupPath === undefined)
+        throw new Error('Missing corrupt backup path');
+      await expect(readFile(backupPath, 'utf8')).resolves.toBe(invalidContents);
+      expect(snapshot.backupFiles).toContain(basename(backupPath));
+    },
+  );
 
   it('backs up a corrupt record before recovering defaults instead of overwriting it', async () => {
     const userDataPath = await createUserDataDirectory();

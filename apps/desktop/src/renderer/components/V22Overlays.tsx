@@ -8,6 +8,7 @@ import {
   type Dispatch,
 } from 'react';
 import type { ProjectSummary } from '../../shared/contracts/catalog';
+import type { ThemePreference } from '../../shared/contracts/settings';
 import type {
   PanelId,
   Session,
@@ -159,6 +160,8 @@ export function CommandPalette({
   onCreateSession,
   onOpenInspectorPanel,
   onToggleInspector,
+  currentTheme,
+  onSetTheme,
   onToast,
 }: {
   open: boolean;
@@ -178,6 +181,8 @@ export function CommandPalette({
   onCreateSession: (project: ProjectSummary) => void;
   onOpenInspectorPanel: (sessionId: SessionId, panel: PanelId) => void;
   onToggleInspector: (sessionId: SessionId) => void;
+  currentTheme?: ThemePreference;
+  onSetTheme?: (theme: ThemePreference) => void;
   onToast: (text: string, tone?: V22Toast['tone']) => void;
 }): React.JSX.Element | null {
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -230,6 +235,8 @@ export function CommandPalette({
       onCreateSession={onCreateSession}
       onOpenInspectorPanel={onOpenInspectorPanel}
       onToggleInspector={onToggleInspector}
+      currentTheme={currentTheme}
+      onSetTheme={onSetTheme}
       onToast={onToast}
     />
   );
@@ -252,6 +259,8 @@ function CommandPaletteDialog({
   onCreateSession,
   onOpenInspectorPanel,
   onToggleInspector,
+  currentTheme,
+  onSetTheme,
   onToast,
 }: {
   searchInputRef: React.RefObject<HTMLInputElement | null>;
@@ -270,6 +279,8 @@ function CommandPaletteDialog({
   onCreateSession: (project: ProjectSummary) => void;
   onOpenInspectorPanel: (sessionId: SessionId, panel: PanelId) => void;
   onToggleInspector: (sessionId: SessionId) => void;
+  currentTheme?: ThemePreference;
+  onSetTheme?: (theme: ThemePreference) => void;
   onToast: (text: string, tone?: V22Toast['tone']) => void;
 }): React.JSX.Element {
   const [query, setQuery] = useState('');
@@ -420,6 +431,52 @@ function CommandPaletteDialog({
         onClose(true);
       },
     });
+    if (onSetTheme) {
+      const themeCommands: readonly {
+        id: string;
+        theme: ThemePreference;
+        label: string;
+        toast: string;
+        keywords: readonly string[];
+      }[] = [
+        {
+          id: 'theme-dark',
+          theme: 'dark',
+          label: '切换为深色模式',
+          toast: '已切换为深色模式',
+          keywords: ['theme', 'dark', '深色', '暗色', '主题'],
+        },
+        {
+          id: 'theme-light',
+          theme: 'light',
+          label: '切换为浅色模式',
+          toast: '已切换为浅色模式',
+          keywords: ['theme', 'light', '浅色', '亮色', '主题'],
+        },
+        {
+          id: 'theme-system',
+          theme: 'system',
+          label: '主题跟随系统',
+          toast: '主题已设为跟随系统',
+          keywords: ['theme', 'system', '自动', '跟随系统', '主题'],
+        },
+      ];
+      for (const item of themeCommands) {
+        list.push({
+          id: item.id,
+          group: 'navigation',
+          label: item.label,
+          hint: currentTheme === item.theme ? '当前' : undefined,
+          keywords: item.keywords,
+          icon: 'sparkle',
+          execute: () => {
+            onSetTheme(item.theme);
+            onToast(item.toast, 'ok');
+            onClose(true);
+          },
+        });
+      }
+    }
 
     if (activeSession) {
       const surfaces: {
@@ -508,6 +565,7 @@ function CommandPaletteDialog({
     activeSession,
     canGoBack,
     canGoForward,
+    currentTheme,
     onClose,
     onCreateSession,
     onNavBack,
@@ -515,6 +573,7 @@ function CommandPaletteDialog({
     onOpenInspectorPanel,
     onOpenSession,
     onOpenTab,
+    onSetTheme,
     onToast,
     onToggleInspector,
     onToggleSidebar,

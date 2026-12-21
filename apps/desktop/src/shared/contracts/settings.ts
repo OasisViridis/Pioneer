@@ -6,6 +6,10 @@ export const SETTINGS_IPC_CHANNELS = {
   reset: 'settings:reset',
 } as const;
 
+export const ThemePreferenceSchema = z.enum(['light', 'dark', 'system']);
+
+export type ThemePreference = z.infer<typeof ThemePreferenceSchema>;
+
 /**
  * Renderer-facing preference vocabulary. It is deliberately narrow: every field
  * here is persisted, and nothing here grants a run, tool, or filesystem power.
@@ -17,6 +21,7 @@ export const SettingsPreferencesSchema = z
     companionVisible: z.boolean(),
     companionRememberPosition: z.boolean(),
     restoreTabs: z.boolean(),
+    theme: ThemePreferenceSchema,
   })
   .strict();
 
@@ -28,6 +33,7 @@ export const DEFAULT_SETTINGS_PREFERENCES: SettingsPreferences = {
   companionVisible: false,
   companionRememberPosition: true,
   restoreTabs: true,
+  theme: 'light',
 };
 
 /** Keys shown in the local-data section; never derive them from user input. */
@@ -37,6 +43,7 @@ export const SETTINGS_PREFERENCE_KEYS = [
   'companionVisible',
   'companionRememberPosition',
   'restoreTabs',
+  'theme',
 ] as const;
 
 export const SettingsWarningCodeSchema = z.enum([
