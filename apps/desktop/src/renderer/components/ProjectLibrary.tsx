@@ -15,20 +15,18 @@ import type {
   SessionId,
 } from '../../shared/contracts/session-workspace';
 import type { CatalogStatus } from '../hooks/use-catalog';
-import {
-  matchesSearchTokens,
-  prioritizeInboxItems,
-} from '../state/command-palette';
+import { shouldIgnoreComposerShortcut } from '../state/composer-commands';
+import { matchesSearchTokens } from '../state/command-palette';
 import { triageStatusOf } from '../state/triage';
 import { CatalogNotice } from './CatalogNotice';
 import { ProjectPoster } from './ProjectPoster';
 import { SessionList } from './SessionList';
+import type { RealInboxEntry } from './V22Overlays';
 import { V22_COVER_TINT, V22Icon, workspaceMonogram } from './V22Primitives';
 import {
   projectCoverKind,
   projectSessions,
   recentSessions,
-  sessionNeedsYou,
 } from './library-model';
 import '../styles/library.css';
 
@@ -42,6 +40,7 @@ export interface ProjectLibraryProps {
   chooseRoot: () => Promise<void>;
   rescan: () => Promise<void>;
   sessions: Session[];
+  attention: readonly RealInboxEntry[];
   openIds: SessionId[];
   pinnedProjectIds: string[];
   readOnlyProjectIds: string[];
@@ -61,6 +60,7 @@ export function ProjectLibrary({
   chooseRoot,
   rescan,
   sessions,
+  attention,
   openIds,
   pinnedProjectIds,
   readOnlyProjectIds,
@@ -149,27 +149,7 @@ export function ProjectLibrary({
     [sessions],
   );
 
-  const attentionItems = useMemo(() => {
-    const candidates = sessions.flatMap((session) => {
-      if (triageStatusOf(session) !== 'active') return [];
-      const reason = sessionNeedsYou(session);
-      if (!reason) return [];
-      return [
-        {
-          id: session.id,
-          phase:
-            session.lastRunView?.status === 'failed'
-              ? ('denied' as const)
-              : ('empty' as const),
-          triageState: 'active' as const,
-          updatedAt: session.lastActivityAt ?? 0,
-          session,
-          reason,
-        },
-      ];
-    });
-    return prioritizeInboxItems(candidates).attention;
-  }, [sessions]);
+  const attentionItems = attention;
 
   if (status === 'loading' && result === null)
     return <p role="status">正在加载工作区…</p>;
@@ -232,6 +212,7 @@ export function ProjectLibrary({
                 setQuery(event.currentTarget.value);
               }}
               onKeyDown={(event) => {
+                if (shouldIgnoreComposerShortcut(event.nativeEvent)) return;
                 if (event.key === 'Escape' && query) {
                   event.stopPropagation();
                   setQuery('');
@@ -287,7 +268,7 @@ export function ProjectLibrary({
 
       <CatalogNotice error={error} stale={stale} warnings={result.warnings} />
 
-      {!hasQuery && topAttention && topTint ? (
+      {!hasQuery && topAttention?.reason && topTint ? (
         <button
           type="button"
           className="v22-attention-strip"
@@ -442,8 +423,8 @@ export function ProjectLibrary({
                 setQuickLaunchDraft(event.currentTarget.value);
               }}
               onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing && event.key === 'Enter') {
-                  event.preventDefault();
+                if (shouldIgnoreComposerShortcut(event.nativeEvent)) {
+                  if (event.key === 'Enter') event.preventDefault();
                 }
               }}
             />

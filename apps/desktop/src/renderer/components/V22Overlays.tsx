@@ -23,7 +23,7 @@ import {
 import { shouldIgnoreComposerShortcut } from '../state/composer-commands';
 import type { RunViewState } from '../state/run-view';
 import type { SessionWorkspaceAction } from '../state/session-workspace-reducer';
-import { triageStatusOf } from '../state/triage';
+import { createTriageUndoSnapshot, triageStatusOf } from '../state/triage';
 import {
   projectCoverKind,
   relativeTime,
@@ -166,7 +166,7 @@ export function CommandPalette({
   sidebarCollapsed: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
-  onClose: () => void;
+  onClose: (suppressRestore?: boolean) => void;
   onToggleSidebar: () => void;
   onNavBack: () => void;
   onNavForward: () => void;
@@ -179,15 +179,23 @@ export function CommandPalette({
 }): React.JSX.Element | null {
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(false);
+  const suppressFocusRestoreRef = useRef(false);
 
   useEffect(() => {
     if (open && !wasOpenRef.current) {
+      suppressFocusRestoreRef.current = false;
       previousFocusRef.current =
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null;
     } else if (!open && wasOpenRef.current) {
-      previousFocusRef.current?.focus();
+      if (
+        !suppressFocusRestoreRef.current &&
+        previousFocusRef.current?.isConnected
+      ) {
+        previousFocusRef.current.focus();
+      }
+      suppressFocusRestoreRef.current = false;
       previousFocusRef.current = null;
     }
     wasOpenRef.current = open;
@@ -203,7 +211,10 @@ export function CommandPalette({
       sidebarCollapsed={sidebarCollapsed}
       canGoBack={canGoBack}
       canGoForward={canGoForward}
-      onClose={onClose}
+      onClose={(suppressRestore = false) => {
+        if (suppressRestore) suppressFocusRestoreRef.current = true;
+        onClose();
+      }}
       onToggleSidebar={onToggleSidebar}
       onNavBack={onNavBack}
       onNavForward={onNavForward}
@@ -241,7 +252,7 @@ function CommandPaletteDialog({
   sidebarCollapsed: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
-  onClose: () => void;
+  onClose: (suppressRestore?: boolean) => void;
   onToggleSidebar: () => void;
   onNavBack: () => void;
   onNavForward: () => void;
@@ -255,6 +266,7 @@ function CommandPaletteDialog({
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
 
   useEffect(() => {
@@ -266,7 +278,33 @@ function CommandPaletteDialog({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        closeRef.current();
+        closeRef.current(false);
+        return;
+      }
+      if (event.key === 'Tab') {
+        const container = dialogRef.current;
+        if (!container) return;
+        const focusables = Array.from(
+          container.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (event.shiftKey) {
+          if (!active || active === first || !container.contains(active)) {
+            event.preventDefault();
+            last?.focus();
+          }
+        } else if (!active || active === last || !container.contains(active)) {
+          event.preventDefault();
+          first?.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -301,7 +339,7 @@ function CommandPaletteDialog({
         },
         execute: () => {
           onOpenSession(session.id);
-          onClose();
+          onClose(true);
         },
       });
     }
@@ -316,7 +354,7 @@ function CommandPaletteDialog({
       kbd: 'Alt 0',
       execute: () => {
         onOpenTab('library');
-        onClose();
+        onClose(true);
       },
     });
     if (canGoBack) {
@@ -329,7 +367,7 @@ function CommandPaletteDialog({
         kbd: 'Alt ←',
         execute: () => {
           onNavBack();
-          onClose();
+          onClose(true);
         },
       });
     }
@@ -343,7 +381,7 @@ function CommandPaletteDialog({
         kbd: 'Alt →',
         execute: () => {
           onNavForward();
-          onClose();
+          onClose(true);
         },
       });
     }
@@ -369,7 +407,7 @@ function CommandPaletteDialog({
       kbd: 'Alt ,',
       execute: () => {
         onOpenTab('settings');
-        onClose();
+        onClose(true);
       },
     });
 
@@ -420,7 +458,7 @@ function CommandPaletteDialog({
           icon: item.icon,
           execute: () => {
             onOpenInspectorPanel(activeSession.id, item.panel);
-            onClose();
+            onClose(true);
           },
         });
       }
@@ -450,7 +488,7 @@ function CommandPaletteDialog({
         execute: () => {
           onCreateSession(project);
           onToast(`已在 ${project.name} 新建线程`, 'ok');
-          onClose();
+          onClose(true);
         },
       });
     }
@@ -493,6 +531,7 @@ function CommandPaletteDialog({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="命令面板"
@@ -638,7 +677,11 @@ export function InboxPopover({
   sidebarCollapsed: boolean;
   dispatch: Dispatch<SessionWorkspaceAction>;
   onClose: () => void;
-  onToast: (text: string, tone?: V22Toast['tone']) => void;
+  onToast: (
+    text: string,
+    tone?: V22Toast['tone'],
+    options?: Pick<V22Toast, 'actionLabel' | 'onAction'>,
+  ) => void;
 }): React.JSX.Element | null {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -646,6 +689,11 @@ export function InboxPopover({
   useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
+
+  const closeAndRestoreFocus = (): void => {
+    closeRef.current();
+    document.querySelector<HTMLElement>('[data-inbox-anchor]')?.focus();
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -700,7 +748,7 @@ export function InboxPopover({
           type="button"
           className="v22-icon-btn v22-icon-btn--sm"
           aria-label="关闭收件箱"
-          onClick={onClose}
+          onClick={closeAndRestoreFocus}
         >
           <V22Icon name="x" size={12} />
         </button>
@@ -765,12 +813,18 @@ export function InboxPopover({
                     className="v22-inbox__snooze"
                     aria-label={`暂缓 ${session.title}`}
                     onClick={() => {
+                      const snapshot = createTriageUndoSnapshot(session);
                       dispatch({
                         type: 'SET_SESSION_TRIAGE',
                         id: session.id,
                         status: 'snoozed',
                       });
-                      onToast(`已暂缓 ${session.title}`, 'neutral');
+                      onToast(`已暂缓 ${session.title}`, 'neutral', {
+                        actionLabel: '撤回',
+                        onAction: () => {
+                          dispatch({ type: 'UNDO_TRIAGE', snapshot });
+                        },
+                      });
                     }}
                   >
                     暂缓
@@ -809,12 +863,18 @@ export function InboxPopover({
                     className="v22-inbox__wake"
                     aria-label={`现在唤醒 ${entry.session.title}`}
                     onClick={() => {
+                      const snapshot = createTriageUndoSnapshot(entry.session);
                       dispatch({
                         type: 'SET_SESSION_TRIAGE',
                         id: entry.session.id,
                         status: 'active',
                       });
-                      onToast(`已唤醒 ${entry.session.title}`, 'ok');
+                      onToast(`已唤醒 ${entry.session.title}`, 'ok', {
+                        actionLabel: '撤回',
+                        onAction: () => {
+                          dispatch({ type: 'UNDO_TRIAGE', snapshot });
+                        },
+                      });
                     }}
                   >
                     现在唤醒

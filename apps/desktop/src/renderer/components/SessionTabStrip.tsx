@@ -18,6 +18,7 @@ import type {
   SessionWorkspaceState,
 } from '../../shared/contracts/session-workspace';
 import { matchesSearchTokens } from '../state/command-palette';
+import { shouldIgnoreComposerShortcut } from '../state/composer-commands';
 import {
   resolveBranchOrigin,
   type BranchOriginView,
@@ -32,9 +33,9 @@ import {
 import {
   projectCoverKind,
   relativeTime,
-  sessionNeedsYou,
   sessionStatusView,
 } from './library-model';
+import type { RealInboxEntry } from './V22Overlays';
 import {
   V22_COVER_TINT,
   V22Icon,
@@ -58,6 +59,7 @@ export interface SessionTabStripProps {
   onCreateSession?: (project: ProjectSummary) => void;
   onOpenCommandPalette?: () => void;
   inboxOpen?: boolean;
+  attention?: readonly RealInboxEntry[];
   inboxCount?: number;
   onToggleInbox?: () => void;
 }
@@ -111,11 +113,13 @@ export function SessionTabStrip({
   onCreateSession,
   onOpenCommandPalette,
   inboxOpen = false,
+  attention,
   inboxCount = 0,
   onToggleInbox,
 }: SessionTabStripProps): React.JSX.Element | null {
   const elements = useRef(new Map<string, HTMLButtonElement>());
   const restoreFocus = useRef(false);
+  const cancelRenameRef = useRef(false);
   const hintElement = useRef<HTMLDivElement>(null);
 
   const [focusedOrigin, setFocusedOrigin] = useState<SessionTabId | null>(null);
@@ -204,15 +208,7 @@ export function SessionTabStrip({
     };
   }, [filteredSessions]);
 
-  const pendingCount = useMemo(
-    () =>
-      state.sessions.filter(
-        (session) =>
-          triageStatusOf(session) === 'active' &&
-          sessionNeedsYou(session) !== null,
-      ).length,
-    [state.sessions],
-  );
+  const pendingCount = attention ? attention.length : inboxCount;
 
   const groupedActive = useMemo(() => {
     const map = new Map<
@@ -257,7 +253,8 @@ export function SessionTabStrip({
 
   useEffect(() => {
     const shortcut = (event: globalThis.KeyboardEvent): void => {
-      if (event.isComposing || isInputTarget(event.target)) return;
+      if (shouldIgnoreComposerShortcut(event) || isInputTarget(event.target))
+        return;
       if (!event.altKey || event.ctrlKey || event.metaKey) return;
       if (!event.shiftKey && event.code === 'KeyW') {
         const activeTabId = state.activeTabId;
@@ -533,10 +530,18 @@ export function SessionTabStrip({
               className="v22-thread-row__rename"
               defaultValue={session.title}
               maxLength={48}
+              onFocus={() => {
+                cancelRenameRef.current = false;
+              }}
               onClick={(event) => {
                 event.stopPropagation();
               }}
               onBlur={(event) => {
+                if (cancelRenameRef.current) {
+                  cancelRenameRef.current = false;
+                  setEditingId(null);
+                  return;
+                }
                 const title = event.currentTarget.value.trim();
                 if (title && title !== session.title) {
                   dispatch({
@@ -549,9 +554,13 @@ export function SessionTabStrip({
               }}
               onKeyDown={(event) => {
                 event.stopPropagation();
-                if (event.nativeEvent.isComposing) return;
+                if (shouldIgnoreComposerShortcut(event.nativeEvent)) return;
                 if (event.key === 'Enter') event.currentTarget.blur();
-                if (event.key === 'Escape') setEditingId(null);
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  cancelRenameRef.current = true;
+                  setEditingId(null);
+                }
               }}
             />
           ) : (
@@ -606,7 +615,7 @@ export function SessionTabStrip({
               className="v22-row-action"
               aria-label={`暂缓 ${session.title}`}
               title="暂缓"
-              tabIndex={-1}
+              tabIndex={selected ? 0 : -1}
               onClick={(event) => {
                 event.stopPropagation();
                 changeTriage(session, 'snoozed', `已暂缓 ${session.title}`);
@@ -619,7 +628,7 @@ export function SessionTabStrip({
               className="v22-row-action"
               aria-label={`收尾 ${session.title}`}
               title="收尾归档"
-              tabIndex={-1}
+              tabIndex={selected ? 0 : -1}
               onClick={(event) => {
                 event.stopPropagation();
                 changeTriage(session, 'settled', `已收尾 ${session.title}`);
@@ -761,6 +770,7 @@ export function SessionTabStrip({
                   setSearchQuery(event.currentTarget.value);
                 }}
                 onKeyDown={(event) => {
+                  if (shouldIgnoreComposerShortcut(event.nativeEvent)) return;
                   if (event.key === 'Escape' && searchQuery) {
                     event.stopPropagation();
                     setSearchQuery('');
@@ -1198,8 +1208,8 @@ export function SessionTabStrip({
                 onClick={onToggleInbox}
               >
                 <V22Icon name="bell" size={14} />
-                {inboxCount > 0 ? (
-                  <span className="v22-inbox-badge">{inboxCount}</span>
+                {pendingCount > 0 ? (
+                  <span className="v22-inbox-badge">{pendingCount}</span>
                 ) : null}
               </button>
             ) : null}

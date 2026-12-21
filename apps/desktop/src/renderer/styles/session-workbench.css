@@ -529,7 +529,7 @@
   background: var(--hazel-surface);
   border: 1px solid var(--hazel-line);
   border-radius: 8px;
-  box-shadow: 0 6px 18px #2c35471a;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--hazel-ink) 10%, transparent);
 }
 @media (max-width: 760px) {
   .workbench-toolbar .panel-menu > div {
@@ -630,7 +630,7 @@
   color: var(--hazel-secondary);
 }
 .run-panel__task textarea {
-  border: 1px solid #858d92;
+  border: 1px solid var(--hazel-control);
   border-radius: 8px;
   background: var(--hazel-surface);
   color: var(--hazel-ink);
@@ -673,7 +673,7 @@
   font-weight: 600;
 }
 .run-status--failed {
-  color: #b3541e;
+  color: var(--hazel-danger-ink);
 }
 .run-detail {
   display: grid;
@@ -1970,7 +1970,7 @@ button.v22-step-item__row:hover {
 }
 .persistence-footer p {
   margin: 0;
-  color: #934342;
+  color: var(--hazel-danger-ink);
 }
 .library-sessions {
   max-width: 84rem;
@@ -2015,10 +2015,10 @@ button.v22-step-item__row:hover {
   overflow: auto;
   background: var(--hazel-surface);
   color: var(--hazel-ink);
-  box-shadow: 0 12px 48px #2c354726;
+  box-shadow: 0 12px 48px color-mix(in srgb, var(--hazel-ink) 15%, transparent);
 }
 .modal::backdrop {
-  background: #2c354733;
+  background: color-mix(in srgb, var(--hazel-ink) 20%, transparent);
 }
 .modal__header {
   display: flex;
@@ -2223,7 +2223,7 @@ button.v22-step-item__row:hover {
 .permission-card__action--primary {
   border-color: var(--hazel-navy);
   background: var(--hazel-navy);
-  color: #fff;
+  color: var(--pioneer-surface);
 }
 
 .permission-card__action:hover:not(:disabled) {
