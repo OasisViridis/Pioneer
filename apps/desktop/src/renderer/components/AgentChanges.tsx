@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { structuredPatch } from 'diff';
 
 import type { Session } from '../../shared/contracts/session-workspace';
@@ -107,6 +107,29 @@ export function AgentChanges({
     inspectorUiStore.get(session.id),
   );
   const [fileOpen, setFileOpen] = useState(true);
+  const [copiedPathKey, setCopiedPathKey] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const copyEditPath = (pathText: string): void => {
+    const key = `${session.id}:${pathText}`;
+    void navigator.clipboard.writeText(pathText).catch(() => undefined);
+    setCopiedPathKey(key);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopiedPathKey(null);
+    }, 1200);
+  };
 
   const snapshot = session.lastRunView;
   const snapshotMatches =
@@ -176,17 +199,22 @@ export function AgentChanges({
   const hideTests = ui.inspector.hideTests;
   const isTestFile = isTestFilePath(edit.path);
   const hiddenByFilter = hideTests && isTestFile;
-  const visibleFileCount = hiddenByFilter ? 0 : 1;
+  const totalFileCount = 1;
+  const visibleFileCount = hiddenByFilter ? 0 : totalFileCount;
+  const visibleAdded = hiddenByFilter ? 0 : added;
+  const visibleRemoved = hiddenByFilter ? 0 : removed;
 
   return (
     <div className="module-content agent-changes v22-diff-root">
       <div className="v22-diff-sticky">
         <span className="v22-diff-sticky__files">
-          {String(visibleFileCount)} 个文件
+          {hiddenByFilter
+            ? `${String(visibleFileCount)}/${String(totalFileCount)} 个文件`
+            : `${String(visibleFileCount)} 个文件`}
         </span>
         <span className="v22-diff-stat">
-          <span className="v22-diff-stat__add">+{String(added)}</span>
-          <span className="v22-diff-stat__del">−{String(removed)}</span>
+          <span className="v22-diff-stat__add">+{String(visibleAdded)}</span>
+          <span className="v22-diff-stat__del">−{String(visibleRemoved)}</span>
         </span>
         <span className="v22-spacer" />
         <label className="v22-diff-hide-tests">
@@ -246,9 +274,18 @@ export function AgentChanges({
       </div>
 
       {hiddenByFilter ? (
-        <p className="v22-diff-hidden-note">
-          已隐藏 1 个测试文件（{edit.path}）
-        </p>
+        <div className="v22-diff-hidden-note">
+          <span>已隐藏 1 个测试文件（{edit.path}）</span>
+          <button
+            type="button"
+            className="v22-diff-reset-btn"
+            onClick={() => {
+              inspectorUiStore.setHideTests(session.id, false);
+            }}
+          >
+            显示测试文件
+          </button>
+        </div>
       ) : (
         <div className="v22-diff-file">
           <div className="v22-diff-file__bar">
@@ -275,6 +312,37 @@ export function AgentChanges({
             {isTestFile ? (
               <span className="v22-diff-test-pill">测试</span>
             ) : null}
+            <button
+              type="button"
+              className="v22-diff-copy-btn"
+              aria-label={
+                copiedPathKey === `${session.id}:${edit.path}`
+                  ? '已复制路径'
+                  : '复制路径'
+              }
+              title={
+                copiedPathKey === `${session.id}:${edit.path}`
+                  ? '已复制路径'
+                  : '复制路径'
+              }
+              onClick={() => {
+                copyEditPath(edit.path);
+              }}
+            >
+              <V22Icon
+                name={
+                  copiedPathKey === `${session.id}:${edit.path}`
+                    ? 'check'
+                    : 'copy'
+                }
+                size={11}
+              />
+              <span>
+                {copiedPathKey === `${session.id}:${edit.path}`
+                  ? '已复制'
+                  : '复制路径'}
+              </span>
+            </button>
             <span className="v22-spacer" />
             <span className="v22-diff-stat">
               <span className="v22-diff-stat__add">+{String(added)}</span>

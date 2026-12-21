@@ -47,9 +47,9 @@ const launch = (userData: string) =>
     },
   });
 async function createSession(page: Page, title: string) {
-  await page.getByRole('tab', { name: 'Library', exact: true }).click();
+  await page.getByRole('tab', { name: '主页', exact: true }).click();
   await page
-    .getByRole('button', { name: 'Open project alpha-app', exact: true })
+    .getByRole('button', { name: '打开项目 alpha-app', exact: true })
     .click();
   await page.getByRole('button', { name: '新建会话', exact: true }).click();
   await page.getByRole('button', { name: '重命名会话', exact: true }).click();
@@ -264,12 +264,12 @@ test('creates independent sessions, reopens a closed tab and restores draft, mes
       page.getByRole('textbox', { name: '给 Agent 的消息', exact: true }),
     ).toHaveValue('修复缓存键冲突，并补充并发请求测试');
     await page
-      .getByRole('button', { name: 'Close 修复请求缓存', exact: true })
+      .getByRole('button', { name: '关闭 修复请求缓存', exact: true })
       .click();
     await expect(
       page.getByRole('tab', { name: '补充扫描测试', exact: true }),
     ).toHaveAttribute('aria-selected', 'true');
-    await page.getByRole('tab', { name: 'Library', exact: true }).click();
+    await page.getByRole('tab', { name: '主页', exact: true }).click();
     await page
       .getByRole('complementary', { name: '最近' })
       .getByRole('button', { name: '打开会话 修复请求缓存', exact: true })
@@ -344,7 +344,7 @@ test('retries loading a repaired record without replacing the damaged original',
     );
     await page.getByRole('button', { name: '重试', exact: true }).click();
     await expect(
-      page.getByRole('tab', { name: 'Library', exact: true }),
+      page.getByRole('tab', { name: '主页', exact: true }),
     ).toBeVisible();
     await createSession(page, '恢复后继续开发');
     await expect(page.locator('.save-status')).toHaveText('已保存');
@@ -433,7 +433,7 @@ test('migrates a v4 record without restoring its intent card and keeps draft, me
   try {
     let page = await app.firstWindow();
     await expect(
-      page.getByRole('button', { name: 'Open project alpha-app', exact: true }),
+      page.getByRole('button', { name: '打开项目 alpha-app', exact: true }),
     ).toBeVisible();
     const project = await page.evaluate(async () =>
       (await (window as RendererWindow).pioneer.getCatalog()).projects.find(
@@ -527,7 +527,7 @@ test('reads a v3 active layout without rewriting it, then preserves its history 
   try {
     let page = await app.firstWindow();
     await expect(
-      page.getByRole('button', { name: 'Open project alpha-app', exact: true }),
+      page.getByRole('button', { name: '打开项目 alpha-app', exact: true }),
     ).toBeVisible();
     const project = await page.evaluate(async () =>
       (await (window as RendererWindow).pioneer.getCatalog()).projects.find(
@@ -607,7 +607,7 @@ test('preserves a failed atomic save target, keeps drafts editable and retries s
   try {
     const page = await app.firstWindow();
     await expect(
-      page.getByRole('button', { name: 'Open project alpha-app', exact: true }),
+      page.getByRole('button', { name: '打开项目 alpha-app', exact: true }),
     ).toBeVisible();
     await mkdir(target);
     await createSession(page, '重试原子保存');
@@ -693,7 +693,7 @@ test('branch tabs reveal real origin on focus and hover and handle changed sourc
   try {
     let page = await app.firstWindow();
     await page
-      .getByRole('button', { name: 'Open project alpha-app', exact: true })
+      .getByRole('button', { name: '打开项目 alpha-app', exact: true })
       .click();
     await page.getByRole('button', { name: '新建会话', exact: true }).click();
     await page.getByRole('button', { name: '重命名会话', exact: true }).click();
@@ -721,7 +721,7 @@ test('branch tabs reveal real origin on focus and hover and handle changed sourc
     await expect(hint).toContainText('来源：原会话 · 第 1 条消息');
     await branch.press('Escape');
     await expect(hint).toBeHidden();
-    await page.getByRole('tab', { name: 'Library', exact: true }).focus();
+    await page.getByRole('tab', { name: '主页', exact: true }).focus();
     await branch.focus();
     await expect(hint).toBeVisible();
     await page.screenshot({ path: info.outputPath('branch-tab-focused.png') });
@@ -731,7 +731,7 @@ test('branch tabs reveal real origin on focus and hover and handle changed sourc
     await source.press('ArrowRight');
     await expect(branch).toBeFocused();
     await expect(branch).toHaveAttribute('aria-selected', 'true');
-    await page.getByRole('tab', { name: 'Library', exact: true }).focus();
+    await page.getByRole('tab', { name: '主页', exact: true }).focus();
     await page.mouse.move(0, 0);
     await expect(hint).toBeHidden();
     await branch.hover();
@@ -791,8 +791,8 @@ test('branch tabs reveal real origin on focus and hover and handle changed sourc
       name: '原会话 分支',
       exact: true,
     });
-    const strip = page.getByRole('tablist', { name: 'Workspace sections' });
-    await page.getByRole('tab', { name: 'Settings', exact: true }).focus();
+    const strip = page.getByRole('tablist', { name: '工作区导航' });
+    await page.getByRole('tab', { name: '设置', exact: true }).focus();
     await page.mouse.move(0, 0);
     const narrowBranchBox = await narrowBranch.boundingBox();
     if (!narrowBranchBox) throw new Error('Missing branch tab geometry');
@@ -811,7 +811,7 @@ test('branch tabs reveal real origin on focus and hover and handle changed sourc
     await expect(narrowHint).toContainText(original.title);
     const hintBox = await narrowHint.boundingBox();
     const closeBox = await page
-      .getByRole('button', { name: 'Close 原会话 分支', exact: true })
+      .getByRole('button', { name: '关闭 原会话 分支', exact: true })
       .boundingBox();
     const stripBox = await strip.boundingBox();
     if (!hintBox || !closeBox || !stripBox)
@@ -857,13 +857,13 @@ test('branch tabs reveal real origin on focus and hover and handle changed sourc
       page.getByRole('button', { name: '打开来源会话', exact: true }),
     ).toHaveCount(0);
     await page
-      .getByRole('button', { name: 'Close 原会话 分支', exact: true })
+      .getByRole('button', { name: '关闭 原会话 分支', exact: true })
       .click();
     await expect(stale).toHaveCount(0);
     await expect(
       page.getByRole('tab', { name: original.title, exact: true }),
     ).toBeFocused();
-    await page.getByRole('tab', { name: 'Library', exact: true }).click();
+    await page.getByRole('tab', { name: '主页', exact: true }).click();
     await page
       .getByRole('complementary', { name: '最近' })
       .getByRole('button', { name: '打开会话 原会话 分支', exact: true })

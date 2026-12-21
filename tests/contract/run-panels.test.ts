@@ -7,6 +7,7 @@ import {
   callStateText,
   capabilityCalls,
   eventContextCalls,
+  formatRunIdentity,
   formatUtcTime,
   materialReasonText,
   materialStateText,
@@ -280,6 +281,13 @@ describe('run panel projections (#17)', () => {
     expect(callCodeText('MATERIAL_NOT_ALLOWED')).toContain('授权范围');
     expect(callCodeText('UNKNOWN_CODE')).toBe('UNKNOWN_CODE');
     expect(formatUtcTime('2026-10-27T10:00:02.000Z')).toBe('10:00:02');
+    expect(formatRunIdentity('run:1', 3)).toBe('运行 run:1 · 修订 3');
+    expect(formatRunIdentity('run:1', 3, '已完成')).toBe(
+      '运行 run:1 · 修订 3 · 已完成',
+    );
+    expect(formatRunIdentity('run:1', null, null)).toBe(
+      '运行 run:1 · 修订 — · 未运行',
+    );
     expect(materialReasonText('CONTENT_NOT_ALLOWED', 'read')).toBe(
       '读取后文件内容已变更，后续调用已拒绝',
     );

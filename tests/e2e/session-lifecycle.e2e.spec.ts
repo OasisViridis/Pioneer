@@ -39,7 +39,7 @@ test('a second process cannot open another writer for the same profile', async (
   });
   try {
     const page = await app.firstWindow();
-    await page.getByRole('button', { name: 'Open project alpha-app' }).click();
+    await page.getByRole('button', { name: '打开项目 alpha-app' }).click();
     await page.getByRole('button', { name: '新建会话', exact: true }).click();
     await page
       .getByRole('textbox', { name: '给 Agent 的消息' })
@@ -90,7 +90,7 @@ test('reload with an in-flight save preserves the window and draft, then safely 
     page.on('dialog', (dialog) => {
       expect(dialog.type()).toBe('beforeunload');
     });
-    await page.getByRole('button', { name: 'Open project alpha-app' }).click();
+    await page.getByRole('button', { name: '打开项目 alpha-app' }).click();
     await page.getByRole('button', { name: '新建会话', exact: true }).click();
     await expect(page.locator('.save-status')).toHaveText('已保存');
     await page
@@ -136,7 +136,7 @@ test('canceling a slow close prevents its late save completion from closing the 
   });
   try {
     const page = await app.firstWindow();
-    await page.getByRole('button', { name: 'Open project alpha-app' }).click();
+    await page.getByRole('button', { name: '打开项目 alpha-app' }).click();
     await page.getByRole('button', { name: '新建会话', exact: true }).click();
     await page
       .getByRole('textbox', { name: '给 Agent 的消息' })
@@ -179,10 +179,10 @@ test('closing without retry preserves the obstructing target after a save failur
   try {
     const page = await app.firstWindow();
     await expect(
-      page.getByRole('button', { name: 'Open project alpha-app' }),
+      page.getByRole('button', { name: '打开项目 alpha-app' }),
     ).toBeVisible();
     await mkdir(target);
-    await page.getByRole('button', { name: 'Open project alpha-app' }).click();
+    await page.getByRole('button', { name: '打开项目 alpha-app' }).click();
     await page.getByRole('button', { name: '新建会话', exact: true }).click();
     await expect(
       page.getByRole('button', { name: '重试保存', exact: true }),
@@ -239,7 +239,7 @@ test('closing without retry after timeout still waits for an accepted atomic wri
   const processHandle = app.process();
   try {
     const page = await app.firstWindow();
-    await page.getByRole('button', { name: 'Open project alpha-app' }).click();
+    await page.getByRole('button', { name: '打开项目 alpha-app' }).click();
     await page.getByRole('button', { name: '新建会话', exact: true }).click();
     await expect(page.locator('.save-status')).toHaveText('保存中…');
     await app.evaluate(({ BrowserWindow }) =>

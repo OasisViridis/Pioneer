@@ -774,498 +774,510 @@ export function Conversation({
               ) : null}
 
               {hasRunContent ? (
-                <ol className="v22-run-stream" aria-label="运行流">
+                <>
                   {run.rejectionCode !== null ? (
-                    <li role="alert" className="v22-banner v22-banner--bad">
+                    <p role="alert" className="v22-banner v22-banner--bad">
                       <V22Icon name="alert" size={14} />
                       <span>{rejectionText(run.rejectionCode)}</span>
-                    </li>
+                    </p>
                   ) : null}
+                  <div role="log" aria-live="polite" aria-label="运行流">
+                    <ol className="v22-run-stream" aria-label="运行流">
+                      {run.phase === 'authorizing' ? (
+                        <li className="v22-notice v22-notice--neutral">
+                          <span
+                            className="v22-status-dot v22-status-dot--pulse"
+                            aria-hidden="true"
+                          />
+                          <span>正在准备运行…</span>
+                        </li>
+                      ) : null}
 
-                  {run.phase === 'authorizing' ? (
-                    <li className="v22-notice v22-notice--neutral">
-                      <span
-                        className="v22-status-dot v22-status-dot--pulse"
-                        aria-hidden="true"
-                      />
-                      <span>正在准备运行…</span>
-                    </li>
-                  ) : null}
+                      {run.runId !== null ? (
+                        <>
+                          {toolCalls.length > 0 ? (
+                            <li className="v22-run-block">
+                              <button
+                                type="button"
+                                className="v22-run-block__toggle"
+                                aria-expanded={stepsExpanded}
+                                onClick={() => {
+                                  setStepsExpanded((open) => !open);
+                                }}
+                              >
+                                <span
+                                  className="v22-run-block__icon"
+                                  aria-hidden="true"
+                                >
+                                  {toolCalls.some(
+                                    (item) => item.state === 'requested',
+                                  ) ? (
+                                    <span className="v22-status-dot v22-status-dot--pulse" />
+                                  ) : toolCalls.some(
+                                      (item) =>
+                                        item.state === 'rejected' ||
+                                        item.state === 'failed',
+                                    ) ? (
+                                    <V22Icon name="alert" size={13} />
+                                  ) : (
+                                    <V22Icon name="check" size={13} />
+                                  )}
+                                </span>
+                                <span className="v22-run-block__title">
+                                  {toolCalls.some(
+                                    (item) => item.state === 'requested',
+                                  )
+                                    ? `正在执行 · ${toolLabel(toolCalls.at(-1)?.tool ?? null)}`
+                                    : `工具步骤 · ${String(toolCalls.filter((item) => item.state === 'succeeded').length)}/${String(toolCalls.length)} 完成`}
+                                </span>
+                                <span className="v22-spacer" />
+                                <V22Icon
+                                  name="down"
+                                  size={12}
+                                  className={
+                                    'v22-run-block__chevron' +
+                                    (stepsExpanded
+                                      ? ' v22-run-block__chevron--open'
+                                      : '')
+                                  }
+                                />
+                              </button>
+                              {stepsExpanded ? (
+                                <ol className="v22-step-timeline">
+                                  {toolCalls.map((step) => {
+                                    const open = expandedStepId === step.callId;
+                                    return (
+                                      <li
+                                        key={step.callId}
+                                        className="v22-step-item"
+                                      >
+                                        <button
+                                          type="button"
+                                          className="v22-step-item__row"
+                                          aria-expanded={open}
+                                          onClick={() => {
+                                            setExpandedStepId(
+                                              open ? null : step.callId,
+                                            );
+                                          }}
+                                        >
+                                          <span className="v22-step-item__tool">
+                                            {toolLabel(step.tool)}
+                                          </span>
+                                          <span className="v22-step-item__target">
+                                            {step.target ?? step.callId}
+                                          </span>
+                                          <span
+                                            className={`v22-step-item__state v22-step-item__state--${step.state}`}
+                                          >
+                                            {callStateText(step.state)}
+                                          </span>
+                                        </button>
+                                        {open ? (
+                                          <div className="v22-step-item__detail">
+                                            <div>
+                                              {formatUtcTime(step.at)} UTC ·{' '}
+                                              {step.tool ?? 'tool'}(
+                                              {step.target ?? '目标受限'})
+                                            </div>
+                                            {step.code ? (
+                                              <div className="v22-step-item__code">
+                                                {callCodeText(step.code)}（
+                                                {step.code}）
+                                              </div>
+                                            ) : null}
+                                            {step.resultText ? (
+                                              <pre className="v22-step-item__result">
+                                                {step.resultText}
+                                              </pre>
+                                            ) : null}
+                                          </div>
+                                        ) : null}
+                                      </li>
+                                    );
+                                  })}
+                                </ol>
+                              ) : null}
+                            </li>
+                          ) : null}
 
-                  {run.runId !== null ? (
-                    <>
-                      {toolCalls.length > 0 ? (
-                        <li className="v22-run-block">
-                          <button
-                            type="button"
-                            className="v22-run-block__toggle"
-                            aria-expanded={stepsExpanded}
-                            onClick={() => {
-                              setStepsExpanded((open) => !open);
-                            }}
-                          >
-                            <span
-                              className="v22-run-block__icon"
-                              aria-hidden="true"
-                            >
-                              {toolCalls.some(
-                                (item) => item.state === 'requested',
-                              ) ? (
-                                <span className="v22-status-dot v22-status-dot--pulse" />
-                              ) : toolCalls.some(
-                                  (item) =>
-                                    item.state === 'rejected' ||
-                                    item.state === 'failed',
-                                ) ? (
-                                <V22Icon name="alert" size={13} />
-                              ) : (
-                                <V22Icon name="check" size={13} />
-                              )}
-                            </span>
-                            <span className="v22-run-block__title">
-                              {toolCalls.some(
-                                (item) => item.state === 'requested',
-                              )
-                                ? `正在执行 · ${toolLabel(toolCalls.at(-1)?.tool ?? null)}`
-                                : `工具步骤 · ${String(toolCalls.filter((item) => item.state === 'succeeded').length)}/${String(toolCalls.length)} 完成`}
-                            </span>
-                            <span className="v22-spacer" />
-                            <V22Icon
-                              name="down"
-                              size={12}
-                              className={
-                                'v22-run-block__chevron' +
-                                (stepsExpanded
-                                  ? ' v22-run-block__chevron--open'
-                                  : '')
-                              }
-                            />
-                          </button>
-                          {stepsExpanded ? (
-                            <ol className="v22-step-timeline">
-                              {toolCalls.map((step) => {
-                                const open = expandedStepId === step.callId;
-                                return (
-                                  <li
-                                    key={step.callId}
-                                    className="v22-step-item"
-                                  >
+                          {streamText.length > 0 ||
+                          isRunActive ||
+                          run.status === 'failed' ||
+                          run.status === 'stopped' ||
+                          run.status === 'completed' ? (
+                            <li className="v22-agent-msg">
+                              <div className="v22-agent-msg__head">
+                                <span className="v22-agent-msg__mark">
+                                  <V22Mark size={15} />
+                                </span>
+                                <span className="v22-agent-msg__brand">
+                                  Pioneer
+                                </span>
+                                <span className="v22-agent-msg__model">
+                                  · {modelLabel}
+                                </span>
+                                {isRunActive ? (
+                                  <span className="v22-agent-msg__streaming">
+                                    <span
+                                      className="v22-status-dot v22-status-dot--pulse"
+                                      aria-hidden="true"
+                                    />
+                                    {stopping ? '停止中' : '生成中'}
+                                  </span>
+                                ) : null}
+                              </div>
+                              {streamText.length > 0 || isRunActive ? (
+                                <div className="v22-agent-msg__body">
+                                  {streamText.length > 0
+                                    ? streamText.trimEnd()
+                                    : '思考中…'}
+                                  {isRunActive ? (
+                                    <span
+                                      className="v22-caret"
+                                      aria-hidden="true"
+                                    />
+                                  ) : null}
+                                </div>
+                              ) : null}
+                              {run.status === 'failed' ? (
+                                <div
+                                  role="alert"
+                                  className="v22-banner v22-banner--bad"
+                                >
+                                  <V22Icon name="alert" size={14} />
+                                  <span>
+                                    {run.failureCode
+                                      ? failureText(run.failureCode)
+                                      : '运行失败'}
+                                  </span>
+                                </div>
+                              ) : run.status === 'stopped' ? (
+                                <div className="v22-notice v22-notice--neutral">
+                                  <V22Icon name="stop" size={13} />
+                                  <span>运行已停止</span>
+                                </div>
+                              ) : null}
+                              {liveEditedPath || liveReadPaths.length > 0 ? (
+                                <div className="v22-file-chips">
+                                  {liveEditedPath ? (
                                     <button
                                       type="button"
-                                      className="v22-step-item__row"
-                                      aria-expanded={open}
+                                      className="v22-file-chip v22-file-chip--edited"
+                                      title={`查看改动 Diff：${liveEditedPath}`}
                                       onClick={() => {
-                                        setExpandedStepId(
-                                          open ? null : step.callId,
+                                        onOpenInspectorPanel('diff');
+                                      }}
+                                    >
+                                      <V22Icon name="diff" size={11} />
+                                      <span>{liveEditedPath}</span>
+                                    </button>
+                                  ) : null}
+                                  {liveReadPaths.map((filePath) => (
+                                    <button
+                                      key={filePath}
+                                      type="button"
+                                      className="v22-file-chip"
+                                      title={`在上下文面板查看：${filePath}`}
+                                      onClick={() => {
+                                        onOpenInspectorPanel('context');
+                                      }}
+                                    >
+                                      <V22Icon name="file" size={11} />
+                                      <span>{filePath}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : null}
+                              {!isRunActive && streamText.trim().length > 0 ? (
+                                <div className="v22-msg-actions v22-msg-actions--agent">
+                                  <button
+                                    type="button"
+                                    className="v22-ghost-btn"
+                                    aria-label="复制回复"
+                                    onClick={() => {
+                                      copyText('agent-live', streamText);
+                                    }}
+                                  >
+                                    <V22Icon
+                                      name={
+                                        copiedId === 'agent-live'
+                                          ? 'check'
+                                          : 'copy'
+                                      }
+                                      size={12}
+                                    />
+                                    <span>
+                                      {copiedId === 'agent-live'
+                                        ? '已复制'
+                                        : '复制'}
+                                    </span>
+                                  </button>
+                                  {session.messages.length > 0 ? (
+                                    <button
+                                      type="button"
+                                      className="v22-ghost-btn"
+                                      aria-label="从这条回复创建分支"
+                                      onClick={() => {
+                                        setBranchError(
+                                          !onBranch(
+                                            session.id,
+                                            session.messages.length - 1,
+                                          ),
                                         );
                                       }}
                                     >
-                                      <span className="v22-step-item__tool">
-                                        {toolLabel(step.tool)}
-                                      </span>
-                                      <span className="v22-step-item__target">
-                                        {step.target ?? step.callId}
-                                      </span>
-                                      <span
-                                        className={`v22-step-item__state v22-step-item__state--${step.state}`}
-                                      >
-                                        {callStateText(step.state)}
-                                      </span>
+                                      <V22Icon name="fork" size={12} />
+                                      <span>从这里分叉</span>
                                     </button>
-                                    {open ? (
-                                      <div className="v22-step-item__detail">
-                                        <div>
-                                          {formatUtcTime(step.at)} UTC ·{' '}
-                                          {step.tool ?? 'tool'}(
-                                          {step.target ?? '目标受限'})
-                                        </div>
-                                        {step.code ? (
-                                          <div className="v22-step-item__code">
-                                            {callCodeText(step.code)}（
-                                            {step.code}）
-                                          </div>
-                                        ) : null}
-                                        {step.resultText ? (
-                                          <pre className="v22-step-item__result">
-                                            {step.resultText}
-                                          </pre>
-                                        ) : null}
-                                      </div>
-                                    ) : null}
-                                  </li>
-                                );
-                              })}
-                            </ol>
-                          ) : null}
-                        </li>
-                      ) : null}
-
-                      {streamText.length > 0 ||
-                      isRunActive ||
-                      run.status === 'failed' ||
-                      run.status === 'stopped' ||
-                      run.status === 'completed' ? (
-                        <li className="v22-agent-msg">
-                          <div className="v22-agent-msg__head">
-                            <span className="v22-agent-msg__mark">
-                              <V22Mark size={15} />
-                            </span>
-                            <span className="v22-agent-msg__brand">
-                              Pioneer
-                            </span>
-                            <span className="v22-agent-msg__model">
-                              · {modelLabel}
-                            </span>
-                            {isRunActive ? (
-                              <span className="v22-agent-msg__streaming">
-                                <span
-                                  className="v22-status-dot v22-status-dot--pulse"
-                                  aria-hidden="true"
-                                />
-                                {stopping ? '停止中' : '生成中'}
-                              </span>
-                            ) : null}
-                          </div>
-                          {streamText.length > 0 || isRunActive ? (
-                            <div className="v22-agent-msg__body">
-                              {streamText.length > 0
-                                ? streamText.trimEnd()
-                                : '思考中…'}
-                              {isRunActive ? (
-                                <span
-                                  className="v22-caret"
-                                  aria-hidden="true"
-                                />
+                                  ) : null}
+                                </div>
                               ) : null}
-                            </div>
+                            </li>
                           ) : null}
-                          {run.status === 'failed' ? (
-                            <div
-                              role="alert"
-                              className="v22-banner v22-banner--bad"
-                            >
-                              <V22Icon name="alert" size={14} />
-                              <span>
-                                {run.failureCode
-                                  ? failureText(run.failureCode)
-                                  : '运行失败'}
-                              </span>
-                            </div>
-                          ) : run.status === 'stopped' ? (
-                            <div className="v22-notice v22-notice--neutral">
-                              <V22Icon name="stop" size={13} />
-                              <span>运行已停止</span>
-                            </div>
-                          ) : null}
-                          {liveEditedPath || liveReadPaths.length > 0 ? (
-                            <div className="v22-file-chips">
-                              {liveEditedPath ? (
-                                <button
-                                  type="button"
-                                  className="v22-file-chip v22-file-chip--edited"
-                                  title={`查看改动 Diff：${liveEditedPath}`}
-                                  onClick={() => {
-                                    onOpenInspectorPanel('diff');
-                                  }}
-                                >
-                                  <V22Icon name="diff" size={11} />
-                                  <span>{liveEditedPath}</span>
-                                </button>
-                              ) : null}
-                              {liveReadPaths.map((filePath) => (
-                                <button
-                                  key={filePath}
-                                  type="button"
-                                  className="v22-file-chip"
-                                  title={`在上下文面板查看：${filePath}`}
-                                  onClick={() => {
-                                    onOpenInspectorPanel('context');
-                                  }}
-                                >
-                                  <V22Icon name="file" size={11} />
-                                  <span>{filePath}</span>
-                                </button>
-                              ))}
-                            </div>
-                          ) : null}
-                          {!isRunActive && streamText.trim().length > 0 ? (
-                            <div className="v22-msg-actions v22-msg-actions--agent">
-                              <button
-                                type="button"
-                                className="v22-ghost-btn"
-                                onClick={() => {
-                                  copyText('agent-live', streamText);
-                                }}
-                              >
-                                <V22Icon
-                                  name={
-                                    copiedId === 'agent-live' ? 'check' : 'copy'
-                                  }
-                                  size={12}
-                                />
-                                <span>
-                                  {copiedId === 'agent-live'
-                                    ? '已复制'
-                                    : '复制'}
-                                </span>
-                              </button>
-                              {session.messages.length > 0 ? (
-                                <button
-                                  type="button"
-                                  className="v22-ghost-btn"
-                                  onClick={() => {
-                                    setBranchError(
-                                      !onBranch(
-                                        session.id,
-                                        session.messages.length - 1,
-                                      ),
-                                    );
-                                  }}
-                                >
-                                  <V22Icon name="fork" size={12} />
-                                  <span>从这里分叉</span>
-                                </button>
-                              ) : null}
-                            </div>
-                          ) : null}
-                        </li>
-                      ) : null}
-                    </>
-                  ) : (
-                    <>
-                      {persistedSnapshot &&
-                      persistedSnapshot.calls.length > 0 ? (
-                        <li className="v22-run-block">
-                          <button
-                            type="button"
-                            className="v22-run-block__toggle"
-                            aria-expanded={stepsExpanded}
-                            onClick={() => {
-                              setStepsExpanded((open) => !open);
-                            }}
-                          >
-                            <span
-                              className="v22-run-block__icon"
-                              aria-hidden="true"
-                            >
-                              <V22Icon name="check" size={13} />
-                            </span>
-                            <span className="v22-run-block__title">
-                              上次运行调用摘要 ·{' '}
-                              {persistedSnapshot.calls.length} 步
-                            </span>
-                            <span className="v22-spacer" />
-                            <V22Icon
-                              name="down"
-                              size={12}
-                              className={
-                                'v22-run-block__chevron' +
-                                (stepsExpanded
-                                  ? ' v22-run-block__chevron--open'
-                                  : '')
-                              }
-                            />
-                          </button>
-                          {stepsExpanded ? (
-                            <ol className="v22-step-timeline">
-                              {persistedSnapshot.calls.map((step) => (
-                                <li key={step.callId} className="v22-step-item">
-                                  <div className="v22-step-item__row">
-                                    <span className="v22-step-item__tool">
-                                      {toolLabel(step.tool)}
-                                    </span>
-                                    <span className="v22-step-item__target">
-                                      {step.target ?? step.callId}
-                                    </span>
-                                    <span
-                                      className={`v22-step-item__state v22-step-item__state--${step.state}`}
-                                    >
-                                      {callStateText(step.state)}
-                                    </span>
-                                  </div>
-                                </li>
-                              ))}
-                            </ol>
-                          ) : null}
-                        </li>
-                      ) : null}
-
-                      {latestPersistedRecord ? (
-                        <li className="v22-agent-msg">
-                          <div className="v22-agent-msg__head">
-                            <span className="v22-agent-msg__mark">
-                              <V22Mark size={15} />
-                            </span>
-                            <span className="v22-agent-msg__brand">
-                              Pioneer
-                            </span>
-                            <span className="v22-agent-msg__model">
-                              · 上次运行（
-                              {latestPersistedRecord.status === 'completed'
-                                ? '已完成'
-                                : latestPersistedRecord.status === 'stopped'
-                                  ? '已停止'
-                                  : latestPersistedRecord.failureCode
-                                    ? failureText(
-                                        latestPersistedRecord.failureCode,
-                                      )
-                                    : '失败'}
-                              ）
-                            </span>
-                          </div>
-                          <div className="v22-agent-msg__body">
-                            {latestPersistedRecord.resultText.length > 0
-                              ? latestPersistedRecord.resultText
-                              : '无文本输出。'}
-                          </div>
-                          {persistedSnapshot?.edit ? (
-                            <div className="v22-file-chips">
-                              <button
-                                type="button"
-                                className="v22-file-chip v22-file-chip--edited"
-                                onClick={() => {
-                                  onOpenInspectorPanel('diff');
-                                }}
-                              >
-                                <V22Icon name="diff" size={11} />
-                                <span>{persistedSnapshot.edit.path}</span>
-                              </button>
-                            </div>
-                          ) : null}
-                          {latestPersistedRecord.resultText.length > 0 ? (
-                            <div className="v22-msg-actions v22-msg-actions--agent">
-                              <button
-                                type="button"
-                                className="v22-ghost-btn"
-                                onClick={() => {
-                                  copyText(
-                                    'agent-history',
-                                    latestPersistedRecord.resultText,
-                                  );
-                                }}
-                              >
-                                <V22Icon
-                                  name={
-                                    copiedId === 'agent-history'
-                                      ? 'check'
-                                      : 'copy'
-                                  }
-                                  size={12}
-                                />
-                                <span>
-                                  {copiedId === 'agent-history'
-                                    ? '已复制'
-                                    : '复制'}
-                                </span>
-                              </button>
-                            </div>
-                          ) : null}
-                        </li>
-                      ) : null}
-                    </>
-                  )}
-
-                  {pendingPermission ? (
-                    <li>
-                      {pendingPermission.status === 'open' ? (
-                        <section
-                          role="group"
-                          aria-label="写入授权"
-                          className="v22-permission-card"
-                        >
-                          <div className="v22-permission-card__head">
-                            <span
-                              className="v22-permission-card__shield"
-                              aria-hidden="true"
-                            >
-                              <V22Icon name="shield" size={15} />
-                            </span>
-                            <div className="v22-permission-card__title-wrap">
-                              <h3>允许写入该文件？</h3>
-                              <p>仅对本次运行的单次修改生效。</p>
-                            </div>
-                          </div>
-                          <dl className="v22-permission-card__facts">
-                            <div>
-                              <dt>操作</dt>
-                              <dd className="v22-mono">edit_file</dd>
-                            </div>
-                            <div>
-                              <dt>目标文件</dt>
-                              <dd className="v22-mono">
-                                {pendingPermission.targetPath}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt>限制</dt>
-                              <dd className="v22-mono">单文件 ≤64 KiB</dd>
-                            </div>
-                            <div>
-                              <dt>有效期</dt>
-                              <dd>仅本次运行</dd>
-                            </div>
-                          </dl>
-                          <div className="v22-permission-card__actions">
-                            <button
-                              ref={approveButtonRef}
-                              type="button"
-                              className="v22-btn v22-btn--primary"
-                              onClick={approvePendingPermission}
-                            >
-                              允许本次 <kbd className="v22-kbd-inline">Y</kbd>
-                            </button>
-                            <span className="v22-spacer" />
-                            <button
-                              type="button"
-                              className="v22-btn v22-btn--quiet"
-                              onClick={denyPendingPermission}
-                            >
-                              拒绝 <kbd className="v22-kbd-inline">N</kbd>
-                            </button>
-                          </div>
-                          <div className="v22-permission-card__hint">
-                            <kbd className="v22-kbd">Y</kbd> 允许 ·{' '}
-                            <kbd className="v22-kbd">N</kbd> 拒绝 ·{' '}
-                            <kbd className="v22-kbd">Esc</kbd> 返回
-                          </div>
-                        </section>
-                      ) : pendingPermission.status === 'approved' ? (
-                        <div className="v22-notice v22-notice--ok">
-                          <V22Icon name="shield" size={13} />
-                          <span>
-                            已允许写入 ·{' '}
-                            <span className="v22-mono">
-                              {pendingPermission.targetPath}
-                            </span>
-                          </span>
-                        </div>
+                        </>
                       ) : (
-                        <div className="v22-notice v22-notice--bad">
-                          <V22Icon name="x" size={13} />
-                          <span>
-                            已拒绝写入 ·{' '}
-                            <span className="v22-mono">
-                              {pendingPermission.targetPath}
-                            </span>
-                          </span>
-                          <button
-                            type="button"
-                            className="v22-btn v22-btn--outline v22-btn--xs"
-                            onClick={() => {
-                              setPendingPermission({
-                                ...pendingPermission,
-                                status: 'open',
-                              });
-                            }}
-                          >
-                            <V22Icon name="replay" size={11} />
-                            <span>重新授权</span>
-                          </button>
-                        </div>
+                        <>
+                          {persistedSnapshot &&
+                          persistedSnapshot.calls.length > 0 ? (
+                            <li className="v22-run-block">
+                              <button
+                                type="button"
+                                className="v22-run-block__toggle"
+                                aria-expanded={stepsExpanded}
+                                onClick={() => {
+                                  setStepsExpanded((open) => !open);
+                                }}
+                              >
+                                <span
+                                  className="v22-run-block__icon"
+                                  aria-hidden="true"
+                                >
+                                  <V22Icon name="check" size={13} />
+                                </span>
+                                <span className="v22-run-block__title">
+                                  上次运行调用摘要 ·{' '}
+                                  {persistedSnapshot.calls.length} 步
+                                </span>
+                                <span className="v22-spacer" />
+                                <V22Icon
+                                  name="down"
+                                  size={12}
+                                  className={
+                                    'v22-run-block__chevron' +
+                                    (stepsExpanded
+                                      ? ' v22-run-block__chevron--open'
+                                      : '')
+                                  }
+                                />
+                              </button>
+                              {stepsExpanded ? (
+                                <ol className="v22-step-timeline">
+                                  {persistedSnapshot.calls.map((step) => (
+                                    <li
+                                      key={step.callId}
+                                      className="v22-step-item"
+                                    >
+                                      <div className="v22-step-item__row">
+                                        <span className="v22-step-item__tool">
+                                          {toolLabel(step.tool)}
+                                        </span>
+                                        <span className="v22-step-item__target">
+                                          {step.target ?? step.callId}
+                                        </span>
+                                        <span
+                                          className={`v22-step-item__state v22-step-item__state--${step.state}`}
+                                        >
+                                          {callStateText(step.state)}
+                                        </span>
+                                      </div>
+                                    </li>
+                                  ))}
+                                </ol>
+                              ) : null}
+                            </li>
+                          ) : null}
+
+                          {latestPersistedRecord ? (
+                            <li className="v22-agent-msg">
+                              <div className="v22-agent-msg__head">
+                                <span className="v22-agent-msg__mark">
+                                  <V22Mark size={15} />
+                                </span>
+                                <span className="v22-agent-msg__brand">
+                                  Pioneer
+                                </span>
+                                <span className="v22-agent-msg__model">
+                                  · 上次运行（
+                                  {latestPersistedRecord.status === 'completed'
+                                    ? '已完成'
+                                    : latestPersistedRecord.status === 'stopped'
+                                      ? '已停止'
+                                      : latestPersistedRecord.failureCode
+                                        ? failureText(
+                                            latestPersistedRecord.failureCode,
+                                          )
+                                        : '失败'}
+                                  ）
+                                </span>
+                              </div>
+                              <div className="v22-agent-msg__body">
+                                {latestPersistedRecord.resultText.length > 0
+                                  ? latestPersistedRecord.resultText
+                                  : '无文本输出。'}
+                              </div>
+                              {persistedSnapshot?.edit ? (
+                                <div className="v22-file-chips">
+                                  <button
+                                    type="button"
+                                    className="v22-file-chip v22-file-chip--edited"
+                                    onClick={() => {
+                                      onOpenInspectorPanel('diff');
+                                    }}
+                                  >
+                                    <V22Icon name="diff" size={11} />
+                                    <span>{persistedSnapshot.edit.path}</span>
+                                  </button>
+                                </div>
+                              ) : null}
+                              {latestPersistedRecord.resultText.length > 0 ? (
+                                <div className="v22-msg-actions v22-msg-actions--agent">
+                                  <button
+                                    type="button"
+                                    className="v22-ghost-btn"
+                                    aria-label="复制上次运行输出"
+                                    onClick={() => {
+                                      copyText(
+                                        'agent-history',
+                                        latestPersistedRecord.resultText,
+                                      );
+                                    }}
+                                  >
+                                    <V22Icon
+                                      name={
+                                        copiedId === 'agent-history'
+                                          ? 'check'
+                                          : 'copy'
+                                      }
+                                      size={12}
+                                    />
+                                    <span>
+                                      {copiedId === 'agent-history'
+                                        ? '已复制'
+                                        : '复制'}
+                                    </span>
+                                  </button>
+                                </div>
+                              ) : null}
+                            </li>
+                          ) : null}
+                        </>
                       )}
-                    </li>
-                  ) : null}
-                </ol>
+
+                      {pendingPermission ? (
+                        <li>
+                          {pendingPermission.status === 'open' ? (
+                            <section
+                              role="group"
+                              aria-label="写入授权"
+                              className="v22-permission-card"
+                            >
+                              <div className="v22-permission-card__head">
+                                <span
+                                  className="v22-permission-card__shield"
+                                  aria-hidden="true"
+                                >
+                                  <V22Icon name="shield" size={15} />
+                                </span>
+                                <div className="v22-permission-card__title-wrap">
+                                  <h3>允许写入该文件？</h3>
+                                  <p>仅对本次运行的单次修改生效。</p>
+                                </div>
+                              </div>
+                              <dl className="v22-permission-card__facts">
+                                <div>
+                                  <dt>操作</dt>
+                                  <dd className="v22-mono">edit_file</dd>
+                                </div>
+                                <div>
+                                  <dt>目标文件</dt>
+                                  <dd className="v22-mono">
+                                    {pendingPermission.targetPath}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt>限制</dt>
+                                  <dd className="v22-mono">单文件 ≤64 KiB</dd>
+                                </div>
+                                <div>
+                                  <dt>有效期</dt>
+                                  <dd>仅本次运行</dd>
+                                </div>
+                              </dl>
+                              <div className="v22-permission-card__actions">
+                                <button
+                                  ref={approveButtonRef}
+                                  type="button"
+                                  className="v22-btn v22-btn--primary"
+                                  onClick={approvePendingPermission}
+                                >
+                                  允许本次{' '}
+                                  <kbd className="v22-kbd-inline">Y</kbd>
+                                </button>
+                                <span className="v22-spacer" />
+                                <button
+                                  type="button"
+                                  className="v22-btn v22-btn--quiet"
+                                  onClick={denyPendingPermission}
+                                >
+                                  拒绝 <kbd className="v22-kbd-inline">N</kbd>
+                                </button>
+                              </div>
+                              <div className="v22-permission-card__hint">
+                                <kbd className="v22-kbd">Y</kbd> 允许 ·{' '}
+                                <kbd className="v22-kbd">N</kbd> 拒绝 ·{' '}
+                                <kbd className="v22-kbd">Esc</kbd> 返回
+                              </div>
+                            </section>
+                          ) : pendingPermission.status === 'approved' ? (
+                            <div className="v22-notice v22-notice--ok">
+                              <V22Icon name="shield" size={13} />
+                              <span>
+                                已允许写入 ·{' '}
+                                <span className="v22-mono">
+                                  {pendingPermission.targetPath}
+                                </span>
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="v22-notice v22-notice--bad">
+                              <V22Icon name="x" size={13} />
+                              <span>
+                                已拒绝写入 ·{' '}
+                                <span className="v22-mono">
+                                  {pendingPermission.targetPath}
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                className="v22-btn v22-btn--outline v22-btn--xs"
+                                onClick={() => {
+                                  setPendingPermission({
+                                    ...pendingPermission,
+                                    status: 'open',
+                                  });
+                                }}
+                              >
+                                <V22Icon name="replay" size={11} />
+                                <span>重新授权</span>
+                              </button>
+                            </div>
+                          )}
+                        </li>
+                      ) : null}
+                    </ol>
+                  </div>
+                </>
               ) : null}
             </>
           )}

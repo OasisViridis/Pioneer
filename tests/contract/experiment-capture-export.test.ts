@@ -743,3 +743,88 @@ describe('experiment capture export from real RunManager and RunJournal', () => 
     ).toThrow(/events are unavailable/);
   });
 });
+
+describe('experiment capture de-identification gaps (Issue #160)', () => {
+  it('redacts and scans token-only URL userinfo while preserving normal URLs and emails', () => {
+    const tokenOnly = 'https://tokenonly@example.com/path?q=1';
+    const redacted = redactExperimentString(tokenOnly);
+    expect(redacted).toBe(
+      'https://[REDACTED:credential-url-userinfo]@example.com/path?q=1',
+    );
+    expect(scanExperimentSensitiveValue(tokenOnly)).toBe(
+      'credential-url-userinfo',
+    );
+    expect(scanExperimentSensitiveValue(redacted)).toBeNull();
+    expect(redactExperimentString(redacted)).toBe(redacted);
+
+    const withPassword = redactExperimentString(
+      'https://user:secret@example.com/path',
+    );
+    expect(withPassword).not.toContain('secret');
+    expect(scanExperimentSensitiveValue(withPassword)).toBeNull();
+
+    const benign = [
+      'https://example.com/docs/getting-started',
+      'http://localhost:3000/main_window?email=a@b',
+      'http://localhost:3000?email=a@b',
+      'https://example.com#x@y',
+      'user@example.com',
+      'mailto:user@example.com',
+      'ANSWER: alpha',
+    ].join(' | ');
+    expect(redactExperimentString(benign)).toBe(benign);
+    for (const value of benign.split(' | ')) {
+      expect(scanExperimentSensitiveValue(value)).toBeNull();
+    }
+
+    expect(() => {
+      assertExperimentCaptureDeidentified([
+        {
+          file: 'events.ndjson',
+          text: `${JSON.stringify({
+            body: { type: 'text.delta', text: tokenOnly },
+          })}\n`,
+          format: 'ndjson',
+        },
+      ]);
+    }).toThrow(/credential-url-userinfo/);
+  });
+
+  it('redacts and scans extended-length UNC and device paths', () => {
+    const extendedUnc = String.raw`\\?\UNC\fileserver\share\secret.txt`;
+    const extendedDrive = String.raw`\\?\C:\Users\oasis\secret.txt`;
+    const devicePipe = String.raw`\\.\pipe\pioneer-secret`;
+
+    const redactedUnc = redactExperimentString(extendedUnc);
+    expect(redactedUnc).toContain('[REDACTED:unc-path]');
+    expect(redactedUnc).not.toContain('fileserver');
+    expect(redactedUnc).not.toContain('secret');
+    expect(scanExperimentSensitiveValue(redactedUnc)).toBeNull();
+
+    const redactedDrive = redactExperimentString(extendedDrive);
+    expect(redactedDrive).toContain('[REDACTED:windows-absolute-path]');
+    expect(redactedDrive).not.toContain('oasis');
+    expect(scanExperimentSensitiveValue(redactedDrive)).toBeNull();
+
+    const redactedPipe = redactExperimentString(devicePipe);
+    expect(redactedPipe).toContain('[REDACTED:windows-extended-path]');
+    expect(redactedPipe).not.toContain('pioneer-secret');
+    expect(scanExperimentSensitiveValue(redactedPipe)).toBeNull();
+
+    expect(scanExperimentSensitiveValue(extendedUnc)).not.toBeNull();
+    expect(scanExperimentSensitiveValue(extendedDrive)).not.toBeNull();
+    expect(scanExperimentSensitiveValue(devicePipe)).not.toBeNull();
+
+    expect(() => {
+      assertExperimentCaptureDeidentified([
+        {
+          file: 'events.ndjson',
+          text: `${JSON.stringify({
+            body: { type: 'text.delta', text: extendedUnc },
+          })}\n`,
+          format: 'ndjson',
+        },
+      ]);
+    }).toThrow(/unc-path/);
+  });
+});

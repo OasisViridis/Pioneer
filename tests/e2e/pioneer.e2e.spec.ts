@@ -41,10 +41,10 @@ test('opens fixture projects and restores stored sessions in unique MRU tabs wit
   let bodyError: unknown;
   try {
     const page = await application.firstWindow();
-    const projectPosters = page.getByRole('button', { name: /^Open project / });
+    const projectPosters = page.getByRole('button', { name: /^打开项目 / });
 
-    const libraryTab = page.getByRole('tab', { name: 'Library' });
-    const settingsTab = page.getByRole('tab', { name: 'Settings' });
+    const libraryTab = page.getByRole('tab', { name: '主页' });
+    const settingsTab = page.getByRole('tab', { name: '设置' });
     await expect(libraryTab).toBeVisible();
     await libraryTab.focus();
     await libraryTab.press('ArrowRight');
@@ -62,13 +62,13 @@ test('opens fixture projects and restores stored sessions in unique MRU tabs wit
     await expect(libraryTab).toBeFocused();
 
     await expect(
-      page.getByRole('button', { name: 'Open project alpha-app' }),
+      page.getByRole('button', { name: '打开项目 alpha-app' }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Open project beta-notes' }),
+      page.getByRole('button', { name: '打开项目 beta-notes' }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Open project broken-metadata' }),
+      page.getByRole('button', { name: '打开项目 broken-metadata' }),
     ).toBeVisible();
     await expect(projectPosters).toHaveCount(3);
     await expect(page.getByText('not-a-project.txt')).toHaveCount(0);
@@ -82,7 +82,7 @@ test('opens fixture projects and restores stored sessions in unique MRU tabs wit
       '"Noto Sans SC", "Microsoft YaHei UI", system-ui, sans-serif',
     );
     const alphaPoster = page.getByRole('button', {
-      name: 'Open project alpha-app',
+      name: '打开项目 alpha-app',
     });
     await alphaPoster.hover();
     await expect(alphaPoster).toHaveCSS(
@@ -97,8 +97,8 @@ test('opens fixture projects and restores stored sessions in unique MRU tabs wit
     await newSessionForProject(page, 'alpha-app');
     await expect(page.getByRole('tab', { name: 'alpha-app' })).toHaveCount(1);
 
-    await page.getByRole('tab', { name: 'Library' }).click();
-    await page.getByRole('button', { name: 'Open project alpha-app' }).click();
+    await page.getByRole('tab', { name: '主页' }).click();
+    await page.getByRole('button', { name: '打开项目 alpha-app' }).click();
     await page
       .locator('.library-detail')
       .getByRole('button', { name: '打开会话 alpha-app', exact: true })
@@ -109,29 +109,29 @@ test('opens fixture projects and restores stored sessions in unique MRU tabs wit
       'true',
     );
 
-    await page.getByRole('tab', { name: 'Library' }).click();
+    await page.getByRole('tab', { name: '主页' }).click();
     await newSessionForProject(page, 'beta-notes');
     await page.getByRole('tab', { name: 'alpha-app' }).click();
-    await page.getByRole('button', { name: 'Close alpha-app' }).click();
+    await page.getByRole('button', { name: '关闭 alpha-app' }).click();
     await expect(page.getByRole('tab', { name: 'beta-notes' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
     await expect(page.getByRole('tab', { name: 'beta-notes' })).toBeFocused();
 
-    await page.getByRole('button', { name: 'Close beta-notes' }).click();
-    await expect(page.getByRole('tab', { name: 'Library' })).toHaveAttribute(
+    await page.getByRole('button', { name: '关闭 beta-notes' }).click();
+    await expect(page.getByRole('tab', { name: '主页' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await expect(page.getByRole('tab', { name: 'Library' })).toBeFocused();
+    await expect(page.getByRole('tab', { name: '主页' })).toBeFocused();
 
-    await page.getByRole('tab', { name: 'Settings' }).click();
+    await page.getByRole('tab', { name: '设置' }).click();
     await expect(page.getByText(fixtureRoot, { exact: true })).toBeVisible();
-    await page.getByRole('tab', { name: 'Library' }).click();
+    await page.getByRole('tab', { name: '主页' }).click();
     await expect(page.locator('.catalog-notice')).toContainText('metadata');
     await expect(
-      page.getByRole('button', { name: 'Open project alpha-app' }),
+      page.getByRole('button', { name: '打开项目 alpha-app' }),
     ).toBeVisible();
   } catch (error) {
     bodyError = error;

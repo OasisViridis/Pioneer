@@ -42,7 +42,7 @@ test('S1 poster variants retain gradients and unavailable cards recover after re
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 1000),
     );
-    const posters = page.getByRole('button', { name: /^Open project / });
+    const posters = page.getByRole('button', { name: /^打开项目 / });
     await expect(posters).toHaveCount(3);
     // Code/Map/Doc all intentionally use this existing visual. No runtime
     // classification is inferred from the catalog's name or technologies.
@@ -103,7 +103,7 @@ test('S1 session and dock compositions preserve selection, focus and close seman
     await newSessionForProject(page, 'alpha-app');
     const draft = page.getByRole('textbox', { name: '给 Agent 的消息' });
     await draft.fill('S1 映射不改变草稿或 Run');
-    await page.getByRole('tab', { name: 'Library', exact: true }).click();
+    await page.getByRole('tab', { name: '主页', exact: true }).click();
     await newSessionForProject(page, 'beta-notes');
     const alpha = page.getByRole('tab', { name: 'alpha-app', exact: true });
     const beta = page.getByRole('tab', { name: 'beta-notes', exact: true });
@@ -113,7 +113,7 @@ test('S1 session and dock compositions preserve selection, focus and close seman
     await expect(beta).toHaveCSS('color', 'rgb(44, 53, 71)');
     await expect(beta).toHaveCSS('background-color', 'rgb(253, 252, 250)');
     await expect(
-      page.getByRole('button', { name: 'Close alpha-app', exact: true }),
+      page.getByRole('button', { name: '关闭 alpha-app', exact: true }),
     ).toHaveAttribute('tabindex', '-1');
     await page.screenshot({
       path: info.outputPath('s1-session-active-inactive.png'),
@@ -121,7 +121,7 @@ test('S1 session and dock compositions preserve selection, focus and close seman
     await alpha.click();
     await expect(draft).toHaveValue('S1 映射不改变草稿或 Run');
     await page
-      .getByRole('button', { name: 'Close beta-notes', exact: true })
+      .getByRole('button', { name: '关闭 beta-notes', exact: true })
       .click();
     await expect(alpha).toHaveAttribute('aria-selected', 'true');
     await expect(draft).toHaveValue('S1 映射不改变草稿或 Run');
@@ -170,10 +170,10 @@ test('S1 session and dock compositions preserve selection, focus and close seman
       page.getByRole('tab', { name: 'alpha-app', exact: true }),
     ).toHaveAttribute('aria-selected', 'true');
     await page
-      .getByRole('button', { name: 'Close alpha-app', exact: true })
+      .getByRole('button', { name: '关闭 alpha-app', exact: true })
       .click();
     await expect(
-      page.getByRole('tab', { name: 'Library', exact: true }),
+      page.getByRole('tab', { name: '主页', exact: true }),
     ).toHaveAttribute('aria-selected', 'true');
     await page
       .getByRole('complementary', { name: '最近' })
@@ -197,10 +197,10 @@ test('S2 permission card renders four reviewed states without enabling actions',
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 1000),
     );
-    await page.getByRole('tab', { name: 'Settings', exact: true }).click();
+    await page.getByRole('tab', { name: '设置', exact: true }).click();
     await expect(
       page.getByRole('heading', {
-        name: 'Permission Card · design preview',
+        name: '权限卡 · 设计预览',
         exact: true,
       }),
     ).toBeVisible();

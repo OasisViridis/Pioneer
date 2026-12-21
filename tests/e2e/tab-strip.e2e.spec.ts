@@ -40,8 +40,8 @@ test('supports keyboard activation and restores focus after closing active sessi
 
   try {
     const page = await application.firstWindow();
-    const libraryTab = page.getByRole('tab', { name: 'Library' });
-    const settingsTab = page.getByRole('tab', { name: 'Settings' });
+    const libraryTab = page.getByRole('tab', { name: '主页' });
+    const settingsTab = page.getByRole('tab', { name: '设置' });
 
     await newSessionForProject(page, 'alpha-app');
     const alphaTab = page.getByRole('tab', { name: 'alpha-app' });
@@ -60,15 +60,15 @@ test('supports keyboard activation and restores focus after closing active sessi
     await libraryTab.click();
     await newSessionForProject(page, 'beta-notes');
     await expect(
-      page.getByRole('button', { name: 'Close alpha-app' }),
+      page.getByRole('button', { name: '关闭 alpha-app' }),
     ).toHaveAttribute('tabindex', '-1');
     await alphaTab.click();
-    await page.getByRole('button', { name: 'Close alpha-app' }).click();
+    await page.getByRole('button', { name: '关闭 alpha-app' }).click();
     const betaTab = page.getByRole('tab', { name: 'beta-notes' });
     await expect(betaTab).toHaveAttribute('aria-selected', 'true');
     await expect(betaTab).toBeFocused();
 
-    await page.getByRole('button', { name: 'Close beta-notes' }).click();
+    await page.getByRole('button', { name: '关闭 beta-notes' }).click();
     await expect(libraryTab).toHaveAttribute('aria-selected', 'true');
     await expect(libraryTab).toBeFocused();
   } finally {

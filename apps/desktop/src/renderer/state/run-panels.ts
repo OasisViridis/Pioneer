@@ -186,6 +186,16 @@ export const toolLabel = (tool: HarnessToolName | null): string =>
 export const formatUtcTime = (iso: string): string =>
   iso.replace('T', ' ').slice(11, 19);
 
+/** Shared run-identity label used by RunDetailPanels and RunOutputs. */
+export function formatRunIdentity(
+  runId: string,
+  revision: number | null,
+  status?: string | null,
+): string {
+  const base = `运行 ${runId} · 修订 ${String(revision ?? '—')}`;
+  return status === undefined ? base : `${base} · ${status ?? '未运行'}`;
+}
+
 /**
  * True when the session started a newer run than the one the persisted summary
  * describes. The summary then belongs to an earlier run, and the panel must say

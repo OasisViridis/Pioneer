@@ -610,6 +610,124 @@ describe('controlled write contract (#19)', () => {
     }
   });
 
+  it('short-circuits an already aborted batch as CANCELLED without writing or journaling', async () => {
+    const root = await makeProject();
+    const readme = join(root, 'README.md');
+    const original = await readFile(readme, 'utf8');
+    const service = serviceFor(root);
+    const review = await preparedReview(service);
+    const controller = new AbortController();
+    controller.abort();
+
+    const result = await executeControlledWrite(
+      { ...dependenciesFor(root), signal: controller.signal },
+      review.request,
+      EXPECTATION,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe('failed');
+    expect(result.code).toBe('CANCELLED');
+    expect(result.targets[0]).toMatchObject({
+      path: 'README.md',
+      status: 'failed',
+      code: 'CANCELLED',
+      observedSha256: null,
+      verification: 'not_attempted',
+    });
+    expect(await readFile(readme, 'utf8')).toBe(original);
+    expect(await exists(journalFor(root))).toBe(false);
+  });
+
+  it('reports CANCELLED when the atomic write aborts before rename', async () => {
+    const root = await makeProject();
+    const readme = join(root, 'README.md');
+    const original = await readFile(readme, 'utf8');
+    const controller = new AbortController();
+    const service = serviceFor(root);
+    const review = await preparedReview(service);
+
+    const result = await executeControlledWrite(
+      {
+        ...dependenciesFor(root, {
+          beforeWrite: () => {
+            controller.abort();
+            return Promise.resolve();
+          },
+        }),
+        signal: controller.signal,
+      },
+      review.request,
+      EXPECTATION,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe('failed');
+    expect(result.code).toBe('CANCELLED');
+    expect(result.targets[0]).toMatchObject({
+      path: 'README.md',
+      status: 'failed',
+      code: 'CANCELLED',
+      verification: 'not_attempted',
+    });
+    expect(await readFile(readme, 'utf8')).toBe(original);
+    const records = await readJournal(journalFor(root));
+    expect(records.at(-1)).toMatchObject({
+      kind: 'failed',
+      path: 'README.md',
+      code: 'CANCELLED',
+    });
+  });
+
+  it('refuses a post-write symlink read-back even when it points at identical bytes', async (context) => {
+    const root = await makeProject();
+    const readme = join(root, 'README.md');
+    const outside = join(dirname(root), 'outside-after.txt');
+    const state = { skipped: false };
+    const service = serviceFor(root, {
+      afterWrite: async () => {
+        const after = await readFile(readme);
+        await writeFile(outside, after);
+        await rm(readme);
+        try {
+          await symlink(outside, readme, 'file');
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code;
+          if (
+            code === 'EPERM' ||
+            code === 'EACCES' ||
+            code === 'ENOTSUP' ||
+            code === 'UNKNOWN'
+          ) {
+            state.skipped = true;
+            await writeFile(readme, after);
+            return;
+          }
+          await writeFile(readme, after);
+          throw error;
+        }
+      },
+    });
+    const review = await preparedReview(service);
+
+    const result = await executeReview(service, review.request);
+    if (state.skipped) {
+      context.skip();
+      return;
+    }
+
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe('verification_failed');
+    expect(result.code).toBe('VERIFY_FAILED');
+    expect(result.targets[0]).toMatchObject({
+      path: 'README.md',
+      status: 'verification_failed',
+      code: 'VERIFY_FAILED',
+      observedSha256: null,
+      verification: 'failed',
+    });
+  });
+
   it('preserves the post-image and reports verification_failed on a bad read-back', async () => {
     const root = await makeProject();
     const readme = join(root, 'README.md');

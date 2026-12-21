@@ -90,7 +90,7 @@ test('S1 decoration follows the current single-workspace pool, geometry and empt
   try {
     let page = await app.firstWindow();
     await expect(
-      page.getByRole('button', { name: 'Open project alpha-app', exact: true }),
+      page.getByRole('button', { name: '打开项目 alpha-app', exact: true }),
     ).toBeVisible();
     const project = await page.evaluate(async () =>
       (

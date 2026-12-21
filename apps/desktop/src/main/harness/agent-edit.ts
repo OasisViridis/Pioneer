@@ -110,7 +110,11 @@ export async function executeAgentEdit(input: {
         : 'not_applied';
   receipt.code = result.code;
   input.onReceipt({ ...receipt });
-  if (!result.ok) return { status: 'failed', code: 'TOOL_FAILED' };
+  if (!result.ok) {
+    return result.code === 'CANCELLED'
+      ? { status: 'cancelled', code: 'CANCELLED' }
+      : { status: 'failed', code: 'TOOL_FAILED' };
+  }
   // Only the verified self-written bytes become readable by this grant.
   input.material.bytes = bytes.length;
   input.material.sha256 = sha256OfBytes(bytes);
