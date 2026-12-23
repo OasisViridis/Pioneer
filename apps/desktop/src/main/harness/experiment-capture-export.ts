@@ -166,6 +166,113 @@ function expandSensitiveRoot(root: string): string[] {
   return [...variants];
 }
 
+function isAsciiAlpha(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function isWordChar(code: number): boolean {
+  return (
+    isAsciiAlpha(code) || (code >= 48 && code <= 57) || code === 95 /* _ */
+  );
+}
+
+function isSchemeTailChar(code: number): boolean {
+  return (
+    isAsciiAlpha(code) ||
+    (code >= 48 && code <= 57) ||
+    code === 43 /* + */ ||
+    code === 45 /* - */ ||
+    code === 46 /* . */
+  );
+}
+
+function isUrlAuthorityDelimiter(ch: string): boolean {
+  return (
+    ch === '/' ||
+    ch === '?' ||
+    ch === '#' ||
+    ch === '@' ||
+    ch === ' ' ||
+    ch === '\t' ||
+    ch === '\n' ||
+    ch === '\r' ||
+    ch === '\f' ||
+    ch === '\v'
+  );
+}
+
+function hasValidUrlSchemeBefore(
+  value: string,
+  sep: number,
+  floor: number,
+): boolean {
+  for (let index = sep - 1; index >= floor; index -= 1) {
+    const code = value.charCodeAt(index);
+    if (!isSchemeTailChar(code)) return false;
+    if (
+      isAsciiAlpha(code) &&
+      (index === 0 || !isWordChar(value.charCodeAt(index - 1)))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Linear-time scan for `scheme://userinfo@` spans. Anchoring on `://` avoids
+ * quadratic backtracking when an input repeats `[a-z0-9+.-]` characters
+ * without a following scheme separator.
+ */
+function findUrlUserinfoSpans(value: string): [number, number][] {
+  const spans: [number, number][] = [];
+  let searchFrom = 0;
+  let schemeFloor = 0;
+  while (searchFrom < value.length) {
+    const sep = value.indexOf('://', searchFrom);
+    if (sep === -1) break;
+    const authorityStart = sep + 3;
+    let end = authorityStart;
+    while (end < value.length && !isUrlAuthorityDelimiter(value[end] ?? '')) {
+      end += 1;
+    }
+    if (
+      end > authorityStart &&
+      value[end] === '@' &&
+      hasValidUrlSchemeBefore(value, sep, schemeFloor)
+    ) {
+      spans.push([authorityStart, end]);
+      searchFrom = end + 1;
+      schemeFloor = end + 1;
+    } else {
+      searchFrom = Math.max(authorityStart, end);
+      schemeFloor = authorityStart;
+    }
+  }
+  return spans;
+}
+
+function redactUrlUserinfo(value: string): string {
+  const spans = findUrlUserinfoSpans(value);
+  if (spans.length === 0) return value;
+  let output = '';
+  let cursor = 0;
+  for (const [start, end] of spans) {
+    output += value.slice(cursor, start);
+    output += '[REDACTED:credential-url-userinfo]';
+    cursor = end;
+  }
+  output += value.slice(cursor);
+  return output;
+}
+
+function hasUnredactedUrlUserinfo(value: string): boolean {
+  for (const [start] of findUrlUserinfoSpans(value)) {
+    if (!value.startsWith('[REDACTED:', start)) return true;
+  }
+  return false;
+}
+
 const REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
   [
     /-----BEGIN ([A-Z ]*)PRIVATE KEY-----[\s\S]*?-----END \1PRIVATE KEY-----/g,
@@ -173,10 +280,6 @@ const REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
   ],
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/g, '[REDACTED:credential-pem]'],
   [/-----END [A-Z ]*PRIVATE KEY-----/g, '[REDACTED:credential-pem]'],
-  [
-    /\b([a-z][a-z0-9+.-]*:\/\/)[^/?#\s@]+@/gi,
-    '$1[REDACTED:credential-url-userinfo]@',
-  ],
   [
     /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
     'Bearer [REDACTED:credential-bearer]',
@@ -242,6 +345,7 @@ export function redactExperimentString(
     );
     output = output.replace(pattern, '[REDACTED:path]');
   }
+  output = redactUrlUserinfo(output);
   for (const [pattern, replacement] of REDACTION_RULES) {
     output = output.replace(pattern, replacement);
   }
@@ -346,8 +450,7 @@ const SENSITIVE_PATTERNS: readonly SensitivePattern[] = [
   },
   {
     name: 'credential-url-userinfo',
-    test: (value) =>
-      /\b[a-z][a-z0-9+.-]*:\/\/(?!\[REDACTED:)[^/?#\s@]+@/i.test(value),
+    test: (value) => hasUnredactedUrlUserinfo(value),
   },
   {
     name: 'user-home',

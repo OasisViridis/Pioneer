@@ -827,4 +827,26 @@ describe('experiment capture de-identification gaps (Issue #160)', () => {
       ]);
     }).toThrow(/unc-path/);
   });
+
+  it('scans and redacts 80 KiB repeated scheme-like characters in linear time (#170)', () => {
+    const repeatedDots = 'a.'.repeat(40_960);
+    const trailingNoAt = `${repeatedDots}://host/path`;
+    const trailingSecret = `${repeatedDots}https://tokensecret@example.com/path`;
+
+    const startedAt = performance.now();
+    expect(scanExperimentSensitiveValue(repeatedDots)).toBeNull();
+    expect(redactExperimentString(repeatedDots)).toBe(repeatedDots);
+    expect(scanExperimentSensitiveValue(trailingNoAt)).toBeNull();
+    expect(redactExperimentString(trailingNoAt)).toBe(trailingNoAt);
+    expect(scanExperimentSensitiveValue(trailingSecret)).toBe(
+      'credential-url-userinfo',
+    );
+    const redactedSecret = redactExperimentString(trailingSecret);
+    expect(redactedSecret).toBe(
+      `${repeatedDots}https://[REDACTED:credential-url-userinfo]@example.com/path`,
+    );
+    expect(scanExperimentSensitiveValue(redactedSecret)).toBeNull();
+    const elapsedMs = performance.now() - startedAt;
+    expect(elapsedMs).toBeLessThan(500);
+  });
 });

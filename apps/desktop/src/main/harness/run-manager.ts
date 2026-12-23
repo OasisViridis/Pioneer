@@ -186,6 +186,8 @@ interface ActiveRun {
   subscribers: Map<number, Subscriber>;
   /** Resolves once the accept record is durable (or definitively failed). */
   admission: Promise<boolean> | null;
+  /** True while the durable accept record write is still in flight. */
+  admissionPending: boolean;
   /** Terminal delivery waits for the durable terminal record (contract §4). */
   publishHeld: boolean;
   disposed: boolean;
@@ -543,6 +545,7 @@ export class RunManager {
       publishHeld: false,
       disposed: false,
       admission: null,
+      admissionPending: true,
       terminalEmitted: false,
       preStartMessages: [],
       grant,
@@ -602,6 +605,7 @@ export class RunManager {
     } catch {
       accepted = false;
     } finally {
+      run.admissionPending = false;
       settleAdmission(accepted);
     }
     if (!accepted) {
@@ -1156,15 +1160,25 @@ export class RunManager {
       clearTimeout(run.grantTimer);
       run.grantTimer = null;
     }
-    run.stopTimer = setTimeout(() => {
-      void this.forceEnd(run).catch(() => undefined);
-    }, this.limits.stopGraceMs);
+    // While the accept journal write is still in flight, start() owns the
+    // terminal transition once admission settles; arming stopTimer early would
+    // let forceEnd emit or journal a terminal record before accept completes.
+    if (!run.admissionPending) {
+      run.stopTimer = setTimeout(() => {
+        void this.forceEnd(run).catch(() => undefined);
+      }, this.limits.stopGraceMs);
+    }
     return true;
   }
 
   /** Stop-grace expiry: the stopping path must converge to a fixed code. */
   private async forceEnd(run: ActiveRun): Promise<void> {
+    if (run.admission !== null) {
+      const accepted = await run.admission;
+      if (!accepted) return;
+    }
     if (this.isTerminal(run)) return;
+    if (this.runs.get(run.identity.runId) !== run) return;
     const code =
       run.pendingFailure ??
       (run.disconnected ? 'ADAPTER_DISCONNECTED' : 'STOP_TIMEOUT');
