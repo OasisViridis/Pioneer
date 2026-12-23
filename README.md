@@ -20,7 +20,7 @@ Pioneer 是一个桌面端模块化智能体工作台，工程源码位于 [apps
 | :--- | :--- |
 | 桌面外壳与打包 | Electron 44 · Electron Forge · Webpack |
 | 前端界面 | React 19 · TypeScript 6 · Style Dictionary Tokens |
-| 状态与校验 | Zod 4 · 主进程原子会话存储（v8） |
+| 状态与校验 | Zod 4 · 主进程原子会话存储（v9，含 Triage 三态） |
 | 智能体内核（工程构建） | `pi-agent-core` / `pi-ai` 1.4.0 |
 
 ## 快速开始
@@ -47,6 +47,8 @@ pnpm exhibition:start
 | `pnpm test:prototype` | 冻结的 M1 模拟器 210 项 Prototype Tests（非 Electron 证据） |
 | `pnpm test:e2e` | Playwright 启动真实 Electron 走通核心用户流程 |
 | `pnpm test:visual` | Windows 1440/900/640 像素基线回归（独立 CI 任务） |
+| `pnpm test:experiments` | M5-A 实验采集导出（`pnpm experiment:export`）、数据构建与分析工具链测试 |
+| `pnpm acceptance:packaged` | 重新打包并启动成品 `@pioneer-desktop.exe` 的冷启动只读验收（独立于 `pnpm check`） |
 | `pnpm check` | 依次执行设计检查、格式、lint、typecheck、三层测试与打包冒烟 |
 
 ## 目录结构
@@ -55,7 +57,7 @@ pnpm exhibition:start
 apps/desktop/src/
 ├── main/        Electron 主进程（窗口、存储、扫描、Harness 宿主、展览隔离入口）
 ├── preload/     contextBridge 暴露的窄接口 window.pioneer
-├── renderer/    React 界面（工程构建：Library / 会话标签 / Dock；展览构建：V22 左侧栏 / 首页 / 线程 / 检查器）
+├── renderer/    React 界面（工程构建：V22 左侧栏 / 书封首页 / 线程工作台 / 右侧检查器 / 全局覆盖层；展览构建：离线演示外壳）
 └── shared/      跨进程共享的 Zod schema、IPC 通道与状态契约
 tests/           contract / e2e / prototype / repository / design-sync / experiments
 docs/            adr / exhibition / design / agents / testing / archive

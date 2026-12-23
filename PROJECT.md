@@ -2,11 +2,11 @@
 
 ## 权威与当前边界
 
-开发排期与当前目标见 [`PLAN.md`](PLAN.md)，里程碑状态见 [`themasterplan/ROADMAP.md`](themasterplan/ROADMAP.md)。M1、M1.5、M2 与 M3（2026-12 毕业设计展）已完成，当前进入 **M4（撤展转实装）**。
+开发排期与当前目标见 [`PLAN.md`](PLAN.md)，里程碑状态见 [`themasterplan/ROADMAP.md`](themasterplan/ROADMAP.md)。M1–M4（含 2026-12 毕业设计展与 V22 工程界面实装迁移）均已完成（2026-12-15），当前待启动 **M5（真实对比实验与论文初稿）**。
 
 当前产品实现是 [`apps/desktop`](apps/desktop/) 的 Electron + React + TypeScript 应用，并在编译期拆分为两种构建形态（详见 [ADR-0001](docs/adr/0001-exhibition-offline-demo-mode.md)）：
 
-- **Engineering Build（工程构建）**：保留 M2 只读桌面底座与安全边界（窄 preload、受限只读工具、单文件 `edit_file`、真实 Diff、会话分支与状态 v8 原子持久化），不含展览演示剧本；命令执行默认关闭。M4 将按 V22 设计基线逐步迁移工程前端界面。
+- **Engineering Build（工程构建）**：保留只读桌面底座与安全边界（窄 preload、受限只读工具、单文件 `edit_file`、真实 Diff、会话分支与状态 v9 原子持久化），不含展览演示剧本；命令执行默认关闭。M4 已按 Pioneer V22 基线完成生产 Token（72 项）、左侧 284px 分拣侧栏、书封首页、760px 对话流、就地权限卡、悬浮输入器、右侧单一检查器与全局覆盖层迁移。
 - **Exhibition Build（展览演示构建，已归档并采纳为视觉基线）**：2026-12-08 定稿并用于 12-09–12 离线盲评展台的完整可交互 Demo；展览结束后其视觉体系与组件结构正式采纳为 Pioneer V22 设计基线，源码保留于 `apps/desktop/src/renderer/exhibition/` 并由 `pnpm exhibition:verify` 保证与工程包隔离。
 
 最近一次完整门禁记录见 [`TEST_INFRA.md`](TEST_INFRA.md) 与 CI；本文件不固定测试数字或快照 SHA。
@@ -28,7 +28,7 @@ M2 只覆盖以下目标边界：
 
 - `apps/desktop/src/main` 拥有 Electron 生命周期、sender 校验的固定 IPC、`userData` 下隔离的设置与原子会话存储、接受写入的关闭屏障、即时子目录只读扫描，以及 Harness 运行宿主。E2E 运行 seam 需要隔离的 fixture/profile。
 - `apps/desktop/src/preload` 通过 `contextBridge` 暴露带类型的 `window.pioneer`：目录、会话、运行与写入都是固定门面，永远不暴露通用 IPC 或文件系统访问。
-- `apps/desktop/src/renderer` 拥有 Library、固定 Settings、可键盘操作的会话标签、Conversation 与 Dock 运行面板；会话身份独立于项目身份。当前 Dock 有五个面板：上下文、能力、运行日志、改动与产物（产物为空态）。
+- `apps/desktop/src/renderer` 拥有 V22 左侧 284px 分拣侧栏（`SessionTabStrip` 承载 Triage 三态与导航历史）、书封质感工作区首页、Settings、760px 对话流与就地权限卡、悬浮输入器、右侧单一检查器（上下文、能力、运行日志、改动与产物/文件预览）及命令面板/收件箱/Toast 全局覆盖层；会话身份独立于项目身份。
 - `apps/desktop/src/shared` 包含可序列化契约、固定 IPC 通道名、schema 与稳定警告码，跨进程共用。
 - `tests/contract` 覆盖确定性的领域与进程边界行为。`tests/e2e` 启动真实 Electron 链，对 `tests/fixtures/workspaces/library` 运行并校验 fixture 树未被改动。
 
@@ -48,7 +48,7 @@ interface PioneerDesktopApi extends SessionDesktopApi {
 
 当前设计目标是 [Pioneer V22 设计基线](docs/design/pioneer-v22/README.md)（2026-12-15 正式采纳 2026-12-08 定稿展览 Demo，丁香灰紫印章 `#B4A6BF`）：视觉与组件规范见 [V22 DESIGN-SYSTEM](docs/design/pioneer-v22/DESIGN-SYSTEM.md)，交互与功能规格见 [V22 PRODUCT-SPEC](docs/design/pioneer-v22/PRODUCT-SPEC.md)，屏幕清单与 1440×900 权威截图见 [V22 SCREEN-MAP](docs/design/pioneer-v22/SCREEN-MAP.md) 与 `docs/design/pioneer-v22/screenshots/`，迁移对照见 [V22 IMPLEMENTATION-MATRIX](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md)，参考 token 见 [V22 design-tokens.json](docs/design/pioneer-v22/design-tokens.json)。`docs/design/pioneer-v22/reference/v22-review-orchestration.png` 仅作未合入的局部「评审编排 / 子代理调度」单组件概念参考。V22 是唯一设计入口，直接取代 v5。设计基线是目标，不是工程实现证明；模拟执行器、Git、终端、验收/交付、桌面与托盘都不能写成已实现。
 
-当前工程构建的 renderer 仍是 Library + Session Tabs + 单个 Dock 的五个运行面板，将在 M4 按 [V22 迁移矩阵](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md) 逐步迁移到 V22 的工作区首页、左侧栏、线程、就地权限卡、右侧检查器与命令面板；V22 视觉与交互参照实现位于展览构建 `apps/desktop/src/renderer/exhibition/`。生产 token 目前保留 v5 基础色板、离线 Noto 字体与圆角尺度，V22 新增 Token（含 `rail #F1F0EB`、丁香灰紫 `seal #B4A6BF`、书封四色等）将在 M4 通过 `design/tokens/pioneer.tokens.json` 管线迁入。
+工程构建 renderer 已在 M4 按 [V22 迁移矩阵](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md) 完成核心视觉与交互迁移（左侧 284px 分拣侧栏、书封首页、760px 对话流、就地权限卡、悬浮输入器、右侧单一检查器与命令面板/收件箱/设置覆盖层），同时保持 `apps/desktop/src/renderer/exhibition/` 展览参照构建完全隔离；独立多窗口、模拟终端与验收/交付状态机仍未迁入工程构建。生产 Token 已通过 `design/tokens/pioneer.tokens.json` 管线升级为 72 项 DTCG Token（含 `rail #F1F0EB`、丁香灰紫 `seal #B4A6BF`、书封四色与 14 项对比度校验），并同步刷新 `windows-2025` 视觉回归基线。
 
 v5（[历史基线](docs/design/pioneer-v5/README.md)）、F9 回填页 `925:3`、冻结 Make F9 与 Hazel v3.2 是历史设计证据，不再是当前入口。更早的 DEMO Lab（`132:2`）与 D03/D04 契约描述当时的 M3 实现，也不是当前 UI 目标。`WindowChrome` 未接线，应用当前使用原生窗口外观；托盘未实现，需 #27 的 Windows 交付决定。冻结 HTML demos 与电影素材独立于桌面运行时。当前工程构建 renderer 使用 `SessionWorkbench`，会话标签、Dock 与保存布局已经接通；不包含意图摘要或意图核对。`ProjectWorkspace` 是未挂载的历史参考。
 

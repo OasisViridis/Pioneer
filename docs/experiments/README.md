@@ -42,7 +42,8 @@ node tools/experiments/freeze.mjs --protocol-dir docs/experiments/m5a/v1 --verif
 ## 命令
 
 ```powershell
-pnpm test:experiments        # 记录与分析链路的 node:test 套件
+pnpm test:experiments        # 记录、脱敏导出与分析链路的 node:test 套件
+pnpm experiment:export       # 将真实运行 journal/events 脱敏导出为 M5-A 采集包（fail-closed 校验）
 node tools/experiments/build-dataset.mjs --captures <dir> --tasks docs/experiments/m5a/v1/tasks.json --out <outDir>
 node tools/experiments/analyze.mjs --dataset <dataset.jsonl> --tasks docs/experiments/m5a/v1/tasks.json --protocol docs/experiments/m5a/v1/protocol.json --plan docs/experiments/m5a/v1/analysis-plan.json --out <outDir>
 node tools/experiments/freeze.mjs --protocol-dir docs/experiments/m5a/v1 --write   # 冻结或勘误后重生成清单

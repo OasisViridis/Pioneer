@@ -6,7 +6,7 @@
 
 本目录是**生产 token 与组件映射管线**，不是当前界面规范。2026-12-15 展览收尾后，设计基线已正式定稿为 [docs/design/pioneer-v22](../docs/design/pioneer-v22/README.md)（含 [V22 DESIGN-SYSTEM](../docs/design/pioneer-v22/DESIGN-SYSTEM.md) 与 [迁移差异清单](../docs/design/pioneer-v22/DESIGN-SYSTEM.md#11-与生产-token-管线的差异与-m4-迁移清单)）；v5 只作历史参考。
 
-- 生产 token 已迁移 v5 时期的基础色板、字体与圆角（#100）；V22 新增的侧栏底色 `rail #F1F0EB`、丁香灰紫印章 `seal #B4A6BF`、书封四色与终端色板将在 M4（#129）按管线迁入，组件映射与 12 主题资产池同批评审。
+- 生产 token 已于 2026-12-15 在 M4（#129 / PR #146）按管线完成 V22 升级：在保留既有基础色板与变量名的同时迁入侧栏底色 `rail #F1F0EB`、丁香灰紫印章 `seal #B4A6BF`、书封四色与终端色板，并配套 14 项 WCAG 对比度断言；组件映射同步跟踪源码 blob SHA-1。
 - V22 参考色板见 [pioneer-v22/design-tokens.json](../docs/design/pioneer-v22/design-tokens.json) 与 [design-tokens.css](../docs/design/pioneer-v22/design-tokens.css)，但生产唯一输入仍是本目录的 `tokens/pioneer.tokens.json`。
 - 不要因为 V22 截图或任何旧截图而手改本目录的 token、映射或校验规则；管线规则保持原样。
 
@@ -14,7 +14,7 @@
 
 ## 唯一生产输入
 
-- [tokens/pioneer.tokens.json](tokens/pioneer.tokens.json)：27 个 DTCG token，单 Light。Git 审阅接受，Figma 提出设计变更。
+- [tokens/pioneer.tokens.json](tokens/pioneer.tokens.json)：72 个 DTCG token，单 Light。Git 审阅接受，Figma 提出设计变更。
 - [生成 CSS](../apps/desktop/src/renderer/styles/tokens.css)：Style Dictionary 5.7.1 的标准 CSS transform/format，保留语义引用。只运行 `pnpm tokens:build`，禁止手改。
 - [逐项差异](sync/token-diff.md)和 [101 项决定/版本/哈希](sync/evidence.json)：颜色、字体、几何、别名、F9 补充值、原生 modes 和历史材料的处理依据。
 

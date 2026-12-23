@@ -68,3 +68,6 @@ __pycache__
 .private/
 .quarantine/
 local-secrets/
+
+# 毕业论文构建产物（源码 Markdown 保留，生成的 docx/pdf 不入库）
+thesis/dist/

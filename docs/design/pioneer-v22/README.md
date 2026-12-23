@@ -15,7 +15,7 @@
 本基线描述的是**设计目标与视觉权威**，不是工程构建的运行证明：
 
 - **展览构建**（`apps/desktop/src/renderer/exhibition/`）完整呈现了 V22 视觉与交互形态，但其执行器、模型列表、文件系统、Git、终端与验收交付均为离线模拟。
-- **工程构建**（`apps/desktop/src/renderer/`）目前仍保留 M2/v5 时期外壳与真实 Pi Harness 安全底座，将在 **M4 撤展转实装** 中按 [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md) 逐步迁移至 V22。
+- **工程构建**（`apps/desktop/src/renderer/`）已于 2026-12-15 在 M4 按 [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md) 完成核心 V22 视觉与交互迁移，并保留真实 Pi Harness 安全底座；独立多窗口、验收/交付状态机与模拟终端仍未迁入或默认关闭。
 - 真实能力、安全边界与验证层级始终以 `apps/desktop`、[README.md](../../../README.md) 与 [TEST_INFRA.md](../../../TEST_INFRA.md) 为准。
 
 ## 2. 规范文档索引
