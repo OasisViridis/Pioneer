@@ -286,7 +286,7 @@ function CommandPaletteDialog({
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const listboxId = useId();
-  const listRef = useRef<HTMLUListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
 
@@ -584,6 +584,23 @@ function CommandPaletteDialog({
     query,
   ]);
 
+  const groupedCommands = useMemo(() => {
+    const groups: {
+      group: PaletteCommand['group'];
+      items: { command: ResolvedPaletteCommand; index: number }[];
+    }[] = [];
+    commands.forEach((command, index) => {
+      const current = groups.at(-1);
+      if (current?.group === command.group) {
+        current.items.push({ command, index });
+      } else {
+        groups.push({ group: command.group, items: [{ command, index }] });
+      }
+    });
+    return groups;
+  }, [commands]);
+
+  const hasResults = commands.length > 0;
   const activeIndex = Math.min(selectedIndex, Math.max(0, commands.length - 1));
   const activeCommand = commands[activeIndex];
   const activeOptionId = activeCommand
@@ -620,8 +637,8 @@ function CommandPaletteDialog({
             ref={searchInputRef}
             type="text"
             role="combobox"
-            aria-expanded="true"
-            aria-controls={listboxId}
+            aria-expanded={hasResults}
+            aria-controls={hasResults ? listboxId : undefined}
             aria-autocomplete="list"
             aria-activedescendant={activeOptionId}
             value={query}
@@ -654,81 +671,92 @@ function CommandPaletteDialog({
           <kbd className="v22-kbd">Esc</kbd>
         </div>
 
-        <ul
-          id={listboxId}
-          ref={listRef}
-          role="listbox"
-          aria-label="命令与线程选项"
-          className="v22-palette__list"
-        >
-          {commands.map((command, index) => {
-            const showHeader =
-              index === 0 || commands[index - 1]?.group !== command.group;
-            const selected = index === activeIndex;
-            const optionId = `${listboxId}-opt-${command.id}`;
-            return (
-              <li key={command.id} role="presentation">
-                {showHeader ? (
-                  <div className="v22-palette__group">
-                    {GROUP_TITLES[command.group]}
+        {hasResults ? (
+          <div
+            id={listboxId}
+            ref={listRef}
+            role="listbox"
+            aria-label="命令与线程选项"
+            className="v22-palette__list"
+          >
+            {groupedCommands.map(({ group, items }) => {
+              const groupLabelId = `${listboxId}-group-${group}`;
+              return (
+                <div key={group} role="group" aria-labelledby={groupLabelId}>
+                  <div
+                    id={groupLabelId}
+                    role="presentation"
+                    className="v22-palette__group"
+                  >
+                    {GROUP_TITLES[group]}
                   </div>
-                ) : null}
-                <button
-                  id={optionId}
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  className={
-                    'v22-palette__item' +
-                    (selected ? ' v22-palette__item--selected' : '')
-                  }
-                  onMouseMove={() => {
-                    if (activeIndex !== index) setSelectedIndex(index);
-                  }}
-                  onClick={() => {
-                    command.execute();
-                  }}
-                >
-                  {command.badge ? (
-                    <span
-                      className="v22-ws-badge"
-                      style={
-                        {
-                          '--v22-badge-bg': command.badge.bg,
-                          '--v22-badge-ink': command.badge.ink,
-                        } as CSSProperties
-                      }
-                      aria-hidden="true"
-                    >
-                      {command.badge.code}
-                    </span>
-                  ) : (
-                    <V22Icon
-                      name={command.icon ?? 'chevron'}
-                      size={14}
-                      className="v22-palette__item-icon"
-                    />
-                  )}
-                  <span className="v22-palette__item-label">
-                    {command.label}
-                  </span>
-                  {command.hint ? (
-                    <span className="v22-palette__item-hint">
-                      {command.hint}
-                    </span>
-                  ) : null}
-                  <span className="v22-spacer" />
-                  {command.kbd ? (
-                    <kbd className="v22-kbd">{command.kbd}</kbd>
-                  ) : null}
-                </button>
-              </li>
-            );
-          })}
-          {commands.length === 0 ? (
-            <li className="v22-palette__empty">没有匹配的命令或线程</li>
-          ) : null}
-        </ul>
+                  {items.map(({ command, index }) => {
+                    const selected = index === activeIndex;
+                    const optionId = `${listboxId}-opt-${command.id}`;
+                    return (
+                      <button
+                        key={command.id}
+                        id={optionId}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        className={
+                          'v22-palette__item' +
+                          (selected ? ' v22-palette__item--selected' : '')
+                        }
+                        onMouseMove={() => {
+                          if (activeIndex !== index) setSelectedIndex(index);
+                        }}
+                        onClick={() => {
+                          command.execute();
+                        }}
+                      >
+                        {command.badge ? (
+                          <span
+                            className="v22-ws-badge"
+                            style={
+                              {
+                                '--v22-badge-bg': command.badge.bg,
+                                '--v22-badge-ink': command.badge.ink,
+                              } as CSSProperties
+                            }
+                            aria-hidden="true"
+                          >
+                            {command.badge.code}
+                          </span>
+                        ) : (
+                          <V22Icon
+                            name={command.icon ?? 'chevron'}
+                            size={14}
+                            className="v22-palette__item-icon"
+                          />
+                        )}
+                        <span className="v22-palette__item-label">
+                          {command.label}
+                        </span>
+                        {command.hint ? (
+                          <span className="v22-palette__item-hint">
+                            {command.hint}
+                          </span>
+                        ) : null}
+                        <span className="v22-spacer" />
+                        {command.kbd ? (
+                          <kbd className="v22-kbd">{command.kbd}</kbd>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div ref={listRef} className="v22-palette__list">
+            <div className="v22-palette__empty" role="status">
+              没有匹配的命令或线程
+            </div>
+          </div>
+        )}
 
         <div className="v22-palette__footer">
           <span>

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type KeyboardEvent,
@@ -120,14 +121,17 @@ function Segmented<T extends string>({
   options: readonly { value: T; label: string }[];
   value: T;
 }): React.JSX.Element {
+  const legendId = useId();
   return (
     <fieldset
-      aria-label={label}
+      aria-labelledby={legendId}
       className="settings-seg"
       disabled={disabled}
       role="radiogroup"
     >
-      <legend className="sr-only">{label}</legend>
+      <legend className="sr-only" id={legendId}>
+        {label}
+      </legend>
       {options.map((option) => (
         <label className="settings-seg__option" key={option.value}>
           <input
@@ -201,7 +205,11 @@ function SettingsCategories({
   const navRefs = useRef(new Map<SettingsCategoryId, HTMLButtonElement>());
   const resetConfirmRef = useRef<HTMLButtonElement>(null);
   const resetTriggerRef = useRef<HTMLButtonElement>(null);
+  const resetResultRef = useRef<HTMLParagraphElement>(null);
+  const resetStatusRef = useRef<HTMLParagraphElement>(null);
+  const resetErrorRef = useRef<HTMLParagraphElement>(null);
   const restoreResetFocusRef = useRef(false);
+  const pendingResetFocusRef = useRef(false);
   const disabled = resetStatus === 'resetting';
 
   useEffect(() => {
@@ -212,6 +220,27 @@ function SettingsCategories({
       resetTriggerRef.current?.focus();
     }
   }, [confirmingReset]);
+
+  useEffect(() => {
+    if (!pendingResetFocusRef.current || confirmingReset) return;
+    if (resetStatus === 'resetting') {
+      resetStatusRef.current?.focus();
+      return;
+    }
+    if (resetStatus === 'done') {
+      pendingResetFocusRef.current = false;
+      resetResultRef.current?.focus();
+      return;
+    }
+    if (resetError !== null || resetStatus === 'error') {
+      pendingResetFocusRef.current = false;
+      if (resetErrorRef.current !== null) {
+        resetErrorRef.current.focus();
+      } else {
+        resetTriggerRef.current?.focus();
+      }
+    }
+  }, [confirmingReset, resetError, resetStatus]);
 
   const onNavKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
@@ -494,16 +523,28 @@ function SettingsCategories({
             <h3>重置本地偏好</h3>
             <p>将本页偏好恢复为默认值并备份当前设置文件，不影响会话记录。</p>
             {resetStatus === 'done' ? (
-              <p className="settings-reset__result" role="status">
+              <p
+                className="settings-reset__result"
+                ref={resetResultRef}
+                role="status"
+                tabIndex={-1}
+              >
                 已备份并重置。
                 {resetBackupPath === null ? '' : `备份：${resetBackupPath}`}
               </p>
             ) : null}
             {resetStatus === 'resetting' ? (
-              <p role="status">正在备份并重置…</p>
+              <p ref={resetStatusRef} role="status" tabIndex={-1}>
+                正在备份并重置…
+              </p>
             ) : null}
             {resetError === null ? null : (
-              <p className="settings-reset__error" role="alert">
+              <p
+                className="settings-reset__error"
+                ref={resetErrorRef}
+                role="alert"
+                tabIndex={-1}
+              >
                 {resetError}
               </p>
             )}
@@ -531,6 +572,7 @@ function SettingsCategories({
                     disabled={resetStatus === 'resetting'}
                     onClick={() => {
                       restoreResetFocusRef.current = false;
+                      pendingResetFocusRef.current = true;
                       setConfirmingReset(false);
                       void resetPreferences();
                     }}

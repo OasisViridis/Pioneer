@@ -600,7 +600,110 @@ test('V22 #158: read-only cover pin geometry, focus traps, Inbox undo, keyboard 
   }
 });
 
-test('V22 #162: Home wsMenu keyboard nav, Diff copy path & hideTests reset, and run stream log role', async ({}, info) => {
+test('V22 Home wsMenu supports keyboard navigation and Escape focus restore', async ({}, info) => {
+  const beforeHash = await captureFixtureHash(fixtureRoot);
+  const userDataDir = info.outputPath('user-data');
+  await mkdir(userDataDir, { recursive: true });
+
+  const app = await launchApp(fixtureRoot, userDataDir);
+  try {
+    const page = await app.firstWindow();
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 840);
+    });
+
+    const wsTrigger = page.getByRole('button', {
+      name: '选择发起任务的工作区',
+      exact: true,
+    });
+    await wsTrigger.click();
+    const wsMenu = page.getByRole('menu', { name: '选择工作区', exact: true });
+    await expect(wsMenu).toBeVisible();
+    const menuItems = wsMenu.getByRole('menuitemradio');
+    expect(await menuItems.count()).toBeGreaterThan(1);
+    expect(
+      await menuItems.first().evaluate((el) => el === document.activeElement),
+    ).toBe(true);
+    await page.keyboard.press('ArrowDown');
+    expect(
+      await menuItems.nth(1).evaluate((el) => el === document.activeElement),
+    ).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(wsMenu).toHaveCount(0);
+    await expect(wsTrigger).toBeFocused();
+  } finally {
+    await app.close();
+    expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
+  }
+});
+
+test('V22 Command Palette exposes grouped listbox ARIA and updates aria-expanded when empty', async ({}, info) => {
+  const beforeHash = await captureFixtureHash(fixtureRoot);
+  const userDataDir = info.outputPath('user-data');
+  await mkdir(userDataDir, { recursive: true });
+
+  const app = await launchApp(fixtureRoot, userDataDir);
+  try {
+    const page = await app.firstWindow();
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 840);
+    });
+
+    await expect(
+      page.getByRole('button', { name: '命令面板', exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press('Control+k');
+    const paletteDialog = page.getByRole('dialog', {
+      name: '命令面板',
+      exact: true,
+    });
+    await expect(paletteDialog).toBeVisible();
+
+    const searchInput = paletteDialog.getByRole('combobox', {
+      name: '搜索命令或线程',
+      exact: true,
+    });
+    await expect(searchInput).toHaveAttribute('aria-expanded', 'true');
+    const listboxId = await searchInput.getAttribute('aria-controls');
+    expect(listboxId).toBeTruthy();
+
+    const listbox = paletteDialog.locator(`#${listboxId ?? ''}`);
+    await expect(listbox).toHaveAttribute('role', 'listbox');
+    const groupRolesValid = await listbox.evaluate((el) => {
+      const children = Array.from(el.children);
+      if (children.length === 0) return false;
+      return children.every((child) => {
+        if (child.getAttribute('role') !== 'group') return false;
+        const labelId = child.getAttribute('aria-labelledby');
+        if (!labelId) return false;
+        const labelEl = document.getElementById(labelId);
+        if (!labelEl || labelEl.textContent.trim().length === 0) return false;
+        return child.querySelectorAll('[role="option"]').length > 0;
+      });
+    });
+    expect(groupRolesValid).toBe(true);
+    await expect(
+      listbox.getByRole('group', { name: '视图与历史', exact: true }),
+    ).toBeVisible();
+    await expect(
+      listbox.getByRole('group', { name: '新建线程', exact: true }),
+    ).toBeVisible();
+
+    await searchInput.fill('__no_matching_palette_command__');
+    await expect(searchInput).toHaveAttribute('aria-expanded', 'false');
+    await expect(paletteDialog.getByRole('listbox')).toHaveCount(0);
+    await expect(
+      paletteDialog
+        .getByRole('status')
+        .filter({ hasText: '没有匹配的命令或线程' }),
+    ).toBeVisible();
+  } finally {
+    await app.close();
+    expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
+  }
+});
+
+test('V22 Diff copy path reports clipboard success and failure, and hideTests reset restores checkbox focus', async ({}, info) => {
   const beforeHash = await captureFixtureHash(fixtureRoot);
   const workspace = info.outputPath('workspace');
   const userDataDir = info.outputPath('user-data');
@@ -608,7 +711,7 @@ test('V22 #162: Home wsMenu keyboard nav, Diff copy path & hideTests reset, and 
   await cp(fixtureRoot, workspace, { recursive: true });
   const testFile = path.join(workspace, 'alpha-app', 'sample.test.ts');
   await writeFile(testFile, 'export const sample = 1;\n', 'utf8');
-  const scriptPath = info.outputPath('script-162.json');
+  const scriptPath = info.outputPath('script-169-diff.json');
   await writeFile(
     scriptPath,
     JSON.stringify({
@@ -642,32 +745,7 @@ test('V22 #162: Home wsMenu keyboard nav, Diff copy path & hideTests reset, and 
       BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 840);
     });
 
-    // (1) Home wsMenu keyboard navigation and Escape focus restore.
-    const wsTrigger = page.getByRole('button', {
-      name: '选择发起任务的工作区',
-      exact: true,
-    });
-    await wsTrigger.click();
-    const wsMenu = page.getByRole('menu', { name: '选择工作区', exact: true });
-    await expect(wsMenu).toBeVisible();
-    const menuItems = wsMenu.getByRole('menuitemradio');
-    const itemCount = await menuItems.count();
-    expect(itemCount).toBeGreaterThan(1);
-    const firstFocused = await menuItems
-      .first()
-      .evaluate((el) => el === document.activeElement);
-    expect(firstFocused).toBe(true);
-    await page.keyboard.press('ArrowDown');
-    const secondFocused = await menuItems
-      .nth(1)
-      .evaluate((el) => el === document.activeElement);
-    expect(secondFocused).toBe(true);
-    await page.keyboard.press('Escape');
-    await expect(wsMenu).toHaveCount(0);
-    await expect(wsTrigger).toBeFocused();
-
-    // (2) Run edit on a test file, verify role="log" and agent reply aria-labels.
-    await newSessionForProject(page, 'alpha-app', 'v22-162-diff');
+    await newSessionForProject(page, 'alpha-app', 'v22-169-diff');
     await page.locator('details.run-log summary').click();
     await page.getByRole('textbox', { name: '运行任务' }).fill('更新测试文件');
     await page
@@ -677,21 +755,10 @@ test('V22 #162: Home wsMenu keyboard nav, Diff copy path & hideTests reset, and 
     await page.getByRole('button', { name: '启动运行', exact: true }).click();
     await expect(page.locator('.run-status')).toContainText('已完成');
 
-    const runStreamLog = page.locator('[role="log"][aria-label="运行流"]');
-    await expect(runStreamLog).toHaveAttribute('aria-live', 'polite');
-    const runStream = runStreamLog.locator('ol.v22-run-stream');
-    await expect(runStream).toBeVisible();
-    await expect(runStream).not.toHaveAttribute('role', 'log');
-    await expect(
-      page.getByRole('button', { name: '复制回复', exact: true }),
-    ).toBeVisible();
-
-    // (3) RunLog event list has role="log" and aria-live="polite".
     await page.keyboard.press('Control+i');
     const diffPanel = page.locator('.dock-panel[data-panel-id="diff"]');
     await expect(diffPanel).toBeVisible();
 
-    // Copy path button in Diff header.
     const copyPathBtn = diffPanel.getByRole('button', {
       name: '复制路径',
       exact: true,
@@ -702,7 +769,19 @@ test('V22 #162: Home wsMenu keyboard nav, Diff copy path & hideTests reset, and 
       diffPanel.getByRole('button', { name: '已复制路径', exact: true }),
     ).toBeVisible();
 
-    // hideTests shows 0/1 count, +0/-0 visible stats, and inline reset button.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: () => Promise.reject(new Error('clipboard denied')),
+        },
+      });
+    });
+    await diffPanel.locator('.v22-diff-copy-btn').click();
+    await expect(
+      diffPanel.getByRole('button', { name: '复制路径失败', exact: true }),
+    ).toBeVisible();
+
     const hideTestsBox = diffPanel.getByRole('checkbox', { name: '隐藏测试' });
     await hideTestsBox.check();
     await expect(diffPanel.locator('.v22-diff-sticky__files')).toHaveText(
@@ -716,11 +795,55 @@ test('V22 #162: Home wsMenu keyboard nav, Diff copy path & hideTests reset, and 
     await expect(resetBtn).toBeVisible();
     await resetBtn.click();
     await expect(hideTestsBox).not.toBeChecked();
+    await expect(hideTestsBox).toBeFocused();
     await expect(diffPanel.locator('.v22-diff-sticky__files')).toHaveText(
       '1 个文件',
     );
+  } finally {
+    await app.close();
+    expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
+  }
+});
 
-    // Verify RunLog panel wraps <ol> in a role="log" live region without breaking list semantics.
+test('V22 run stream and RunLog wrap ordered lists inside polite log regions', async ({}, info) => {
+  const beforeHash = await captureFixtureHash(fixtureRoot);
+  const userDataDir = info.outputPath('user-data');
+  await mkdir(userDataDir, { recursive: true });
+  const scriptPath = info.outputPath('script-169-log.json');
+  await writeFile(
+    scriptPath,
+    JSON.stringify({
+      steps: [
+        { action: 'text', text: '日志语义检查完成。' },
+        { action: 'complete' },
+      ],
+    }),
+    'utf8',
+  );
+
+  const app = await launchApp(fixtureRoot, userDataDir, scriptPath);
+  try {
+    const page = await app.firstWindow();
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 840);
+    });
+
+    await newSessionForProject(page, 'alpha-app', 'v22-169-log');
+    await page.locator('details.run-log summary').click();
+    await page.getByRole('textbox', { name: '运行任务' }).fill('检查日志区域');
+    await page.getByRole('button', { name: '启动运行', exact: true }).click();
+    await expect(page.locator('.run-status')).toContainText('已完成');
+
+    const runStreamLog = page.locator('[role="log"][aria-label="运行流"]');
+    await expect(runStreamLog).toHaveAttribute('aria-live', 'polite');
+    const runStream = runStreamLog.locator('ol.v22-run-stream');
+    await expect(runStream).toBeVisible();
+    await expect(runStream).not.toHaveAttribute('role', 'log');
+    await expect(
+      page.getByRole('button', { name: '复制回复', exact: true }),
+    ).toBeVisible();
+
+    await page.keyboard.press('Control+i');
     await page
       .getByRole('button', { name: '添加检查器面板', exact: true })
       .click();

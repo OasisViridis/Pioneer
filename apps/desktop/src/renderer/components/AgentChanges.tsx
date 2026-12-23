@@ -107,11 +107,19 @@ export function AgentChanges({
     inspectorUiStore.get(session.id),
   );
   const [fileOpen, setFileOpen] = useState(true);
-  const [copiedPathKey, setCopiedPathKey] = useState<string | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState<{
+    key: string;
+    status: 'copied' | 'failed';
+  } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const copyRequestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+  const hideTestsInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
@@ -120,15 +128,33 @@ export function AgentChanges({
 
   const copyEditPath = (pathText: string): void => {
     const key = `${session.id}:${pathText}`;
-    void navigator.clipboard.writeText(pathText).catch(() => undefined);
-    setCopiedPathKey(key);
-    if (copyTimerRef.current !== null) {
-      window.clearTimeout(copyTimerRef.current);
-    }
-    copyTimerRef.current = window.setTimeout(() => {
-      copyTimerRef.current = null;
-      setCopiedPathKey(null);
-    }, 1200);
+    const requestId = copyRequestIdRef.current + 1;
+    copyRequestIdRef.current = requestId;
+    const scheduleClear = (): void => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopyFeedback((current) => (current?.key === key ? null : current));
+      }, 1800);
+    };
+    void Promise.resolve()
+      .then(() => navigator.clipboard.writeText(pathText))
+      .then(
+        () => {
+          if (!mountedRef.current || copyRequestIdRef.current !== requestId)
+            return;
+          setCopyFeedback({ key, status: 'copied' });
+          scheduleClear();
+        },
+        () => {
+          if (!mountedRef.current || copyRequestIdRef.current !== requestId)
+            return;
+          setCopyFeedback({ key, status: 'failed' });
+          scheduleClear();
+        },
+      );
   };
 
   const snapshot = session.lastRunView;
@@ -203,6 +229,22 @@ export function AgentChanges({
   const visibleFileCount = hiddenByFilter ? 0 : totalFileCount;
   const visibleAdded = hiddenByFilter ? 0 : added;
   const visibleRemoved = hiddenByFilter ? 0 : removed;
+  const currentCopyStatus =
+    copyFeedback?.key === `${session.id}:${edit.path}`
+      ? copyFeedback.status
+      : null;
+  const copyButtonAriaLabel =
+    currentCopyStatus === 'copied'
+      ? '已复制路径'
+      : currentCopyStatus === 'failed'
+        ? '复制路径失败'
+        : '复制路径';
+  const copyButtonLabel =
+    currentCopyStatus === 'copied'
+      ? '已复制'
+      : currentCopyStatus === 'failed'
+        ? '复制失败'
+        : '复制路径';
 
   return (
     <div className="module-content agent-changes v22-diff-root">
@@ -219,6 +261,7 @@ export function AgentChanges({
         <span className="v22-spacer" />
         <label className="v22-diff-hide-tests">
           <input
+            ref={hideTestsInputRef}
             type="checkbox"
             checked={hideTests}
             onChange={(event) => {
@@ -281,6 +324,7 @@ export function AgentChanges({
             className="v22-diff-reset-btn"
             onClick={() => {
               inspectorUiStore.setHideTests(session.id, false);
+              hideTestsInputRef.current?.focus();
             }}
           >
             显示测试文件
@@ -315,34 +359,25 @@ export function AgentChanges({
             <button
               type="button"
               className="v22-diff-copy-btn"
-              aria-label={
-                copiedPathKey === `${session.id}:${edit.path}`
-                  ? '已复制路径'
-                  : '复制路径'
-              }
-              title={
-                copiedPathKey === `${session.id}:${edit.path}`
-                  ? '已复制路径'
-                  : '复制路径'
-              }
+              aria-label={copyButtonAriaLabel}
+              title={copyButtonAriaLabel}
               onClick={() => {
                 copyEditPath(edit.path);
               }}
             >
               <V22Icon
-                name={
-                  copiedPathKey === `${session.id}:${edit.path}`
-                    ? 'check'
-                    : 'copy'
-                }
+                name={currentCopyStatus === 'copied' ? 'check' : 'copy'}
                 size={11}
               />
-              <span>
-                {copiedPathKey === `${session.id}:${edit.path}`
-                  ? '已复制'
-                  : '复制路径'}
-              </span>
+              <span>{copyButtonLabel}</span>
             </button>
+            <span className="sr-only" role="status" aria-live="polite">
+              {currentCopyStatus === 'copied'
+                ? '已复制路径'
+                : currentCopyStatus === 'failed'
+                  ? '复制路径失败'
+                  : ''}
+            </span>
             <span className="v22-spacer" />
             <span className="v22-diff-stat">
               <span className="v22-diff-stat__add">+{String(added)}</span>
