@@ -848,5 +848,25 @@ describe('experiment capture de-identification gaps (Issue #160)', () => {
     expect(scanExperimentSensitiveValue(redactedSecret)).toBeNull();
     const elapsedMs = performance.now() - startedAt;
     expect(elapsedMs).toBeLessThan(500);
+
+    // Unicode whitespace matches JS \s semantics for URL authority boundaries.
+    const nbspFollowedBySecret = 'http://user\u00a0https://secret@host/path';
+    const fullwidthFollowedBySecret =
+      'http://user\u3000https://secret@host/path';
+    const nbspBeforeAt = 'http://\u00a0user@host/path';
+    expect(scanExperimentSensitiveValue(nbspFollowedBySecret)).toBe(
+      'credential-url-userinfo',
+    );
+    expect(redactExperimentString(nbspFollowedBySecret)).toBe(
+      'http://user\u00a0https://[REDACTED:credential-url-userinfo]@host/path',
+    );
+    expect(scanExperimentSensitiveValue(fullwidthFollowedBySecret)).toBe(
+      'credential-url-userinfo',
+    );
+    expect(redactExperimentString(fullwidthFollowedBySecret)).toBe(
+      'http://user\u3000https://[REDACTED:credential-url-userinfo]@host/path',
+    );
+    expect(scanExperimentSensitiveValue(nbspBeforeAt)).toBeNull();
+    expect(redactExperimentString(nbspBeforeAt)).toBe(nbspBeforeAt);
   });
 });

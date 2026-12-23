@@ -763,11 +763,16 @@ test('V22 Diff copy path reports clipboard success and failure, and hideTests re
       name: '复制路径',
       exact: true,
     });
+    const copyStatus = diffPanel.locator('.v22-diff-file__bar [role="status"]');
     await expect(copyPathBtn).toBeVisible();
     await copyPathBtn.click();
     await expect(
       diffPanel.getByRole('button', { name: '已复制路径', exact: true }),
     ).toBeVisible();
+    await expect(copyStatus).toHaveText('已复制路径');
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(
+      'sample.test.ts',
+    );
 
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'clipboard', {
@@ -781,6 +786,7 @@ test('V22 Diff copy path reports clipboard success and failure, and hideTests re
     await expect(
       diffPanel.getByRole('button', { name: '复制路径失败', exact: true }),
     ).toBeVisible();
+    await expect(copyStatus).toHaveText('复制路径失败');
 
     const hideTestsBox = diffPanel.getByRole('checkbox', { name: '隐藏测试' });
     await hideTestsBox.check();

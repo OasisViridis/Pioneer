@@ -1685,6 +1685,10 @@ export class RunManager {
       });
     }
     for (const run of this.runs.values()) {
+      // Do not block bounded shutdown on a hung accept journal write; start()
+      // already observes stopRequestedAt once admission settles, and no adapter
+      // has been constructed yet.
+      if (run.admissionPending) continue;
       await this.forceEnd(run);
     }
   }

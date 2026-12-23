@@ -186,19 +186,10 @@ function isSchemeTailChar(code: number): boolean {
   );
 }
 
+const URL_AUTHORITY_DELIMITER = /[/?#@\s]/;
+
 function isUrlAuthorityDelimiter(ch: string): boolean {
-  return (
-    ch === '/' ||
-    ch === '?' ||
-    ch === '#' ||
-    ch === '@' ||
-    ch === ' ' ||
-    ch === '\t' ||
-    ch === '\n' ||
-    ch === '\r' ||
-    ch === '\f' ||
-    ch === '\v'
-  );
+  return URL_AUTHORITY_DELIMITER.test(ch);
 }
 
 function hasValidUrlSchemeBefore(

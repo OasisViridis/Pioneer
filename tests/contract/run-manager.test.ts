@@ -2407,7 +2407,7 @@ describe('P2 runtime grant expiry and host output hardening (Issue #160)', () =>
         await acceptGate;
       }
     });
-    const { manager, journalStore } = await createManager(
+    const { manager, journal, journalStore } = await createManager(
       { steps: [{ action: 'complete' }] },
       {
         adapterFactory: factory,
@@ -2436,9 +2436,13 @@ describe('P2 runtime grant expiry and host output hardening (Issue #160)', () =>
       await acceptStarted;
 
       // Advance past both grant expiry and stopGraceMs while accept is still
-      // in flight; forceEnd must not race ahead of the accept journal write.
+      // in flight; forceEnd must not push a terminal record into the journal
+      // before accept completes.
       await vi.advanceTimersByTimeAsync(1_000 + 500);
       expect(journalStore.content()).toBeNull();
+      expect(journal.snapshot().map((record) => record.kind)).toEqual([
+        'accept',
+      ]);
       expect(factoryCalls).toBe(0);
       expect(startCalls).toBe(0);
 
@@ -2484,7 +2488,7 @@ describe('P2 runtime grant expiry and host output hardening (Issue #160)', () =>
         await acceptGate;
       }
     });
-    const { manager, journalStore } = await createManager(
+    const { manager, journal, journalStore } = await createManager(
       { steps: [{ action: 'complete' }] },
       {
         limits: {
@@ -2513,14 +2517,74 @@ describe('P2 runtime grant expiry and host output hardening (Issue #160)', () =>
 
       await vi.advanceTimersByTimeAsync(1_000 + 500);
       expect(journalStore.content()).toBeNull();
+      expect(journal.snapshot().map((record) => record.kind)).toEqual([
+        'accept',
+      ]);
 
       rejectAccept(new Error('disk full'));
       const started = await startPromise;
       expect(started).toEqual({ ok: false, code: 'JOURNAL_UNAVAILABLE' });
       expect(journalStore.content()).toBeNull();
+      expect(
+        journal.snapshot().some((record) => record.kind === 'terminal'),
+      ).toBe(false);
     } finally {
       vi.useRealTimers();
       await manager.shutdown();
+    }
+  });
+
+  it('keeps shutdown bounded without writing a terminal record when accept stays hung', async () => {
+    let notifyAcceptStarted: () => void = () => undefined;
+    const acceptStarted = new Promise<void>((resolve) => {
+      notifyAcceptStarted = resolve;
+    });
+    let releaseAccept: () => void = () => undefined;
+    const acceptGate = new Promise<void>((resolve) => {
+      releaseAccept = resolve;
+    });
+    const store = hookedStore(async (value) => {
+      if (
+        value.includes('"kind":"accept"') &&
+        !value.includes('"kind":"terminal"')
+      ) {
+        notifyAcceptStarted();
+        await acceptGate;
+      }
+    });
+    const { manager, journal } = await createManager(
+      { steps: [{ action: 'complete' }] },
+      {
+        limits: {
+          ...RUN_LIMITS,
+          grantMs: 5_000,
+          runMs: 5_000,
+          stopGraceMs: 80,
+        },
+      },
+      store,
+    );
+    const grantId = await authorizeGrant(manager);
+    const startPromise = manager.start(
+      {
+        sessionId: 'session:test',
+        projectId: 'project:test',
+        expectedRevision: 1,
+        requestId: 'request:hung-accept-shutdown',
+        grantId,
+      },
+      binding,
+    );
+    await acceptStarted;
+
+    try {
+      await manager.shutdown();
+      expect(journal.snapshot().map((record) => record.kind)).toEqual([
+        'accept',
+      ]);
+    } finally {
+      releaseAccept();
+      await startPromise;
     }
   });
 
