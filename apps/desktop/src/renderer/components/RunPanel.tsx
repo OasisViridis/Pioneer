@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import type { EditMode } from '../../shared/contracts/agent-edit';
 import type { ProjectSummary } from '../../shared/contracts/catalog';
@@ -11,6 +11,18 @@ import type { RunSnapshot } from '../../shared/contracts/run-context';
 import type { Session } from '../../shared/contracts/session-workspace';
 import { runViews } from '../state/run-view-instance';
 import { failureText, rejectionText, visibleStatus } from '../state/run-view';
+
+function defaultMaterialPaths(
+  candidates: readonly EgressCandidate[],
+  single: boolean,
+): string[] {
+  return single
+    ? candidates
+        .filter((material) => material.bytes <= EGRESS_FILE_BYTES)
+        .map((material) => material.path)
+        .slice(0, 1)
+    : candidates.map((material) => material.path);
+}
 
 /**
  * Run controls + live event log. The task typed here is what the model
@@ -63,13 +75,60 @@ export function RunPanel({
   const [task, setTask] = useState(
     () => session.messages.at(-1) ?? session.draft,
   );
+  const [loadedMaterials, setLoadedMaterials] = useState<{
+    projectId: string;
+    candidates: EgressCandidate[];
+    loadFailed: boolean;
+  } | null>(null);
   const [selection, setSelection] = useState<{
     projectId: string;
     paths: string[];
   } | null>(null);
+  const editModeRef = useRef<EditMode>(effectiveEditMode);
+  useEffect(() => {
+    editModeRef.current = effectiveEditMode;
+  }, [effectiveEditMode]);
+
+  useEffect(() => {
+    let current = true;
+    void runViews
+      .materials(project.id)
+      .then((next) => {
+        if (!current) return;
+        const paths = defaultMaterialPaths(
+          next,
+          editModeRef.current === 'workspace_write',
+        );
+        setLoadedMaterials({
+          projectId: project.id,
+          candidates: next,
+          loadFailed: false,
+        });
+        setSelection({ projectId: project.id, paths });
+      })
+      .catch(() => {
+        if (!current) return;
+        setLoadedMaterials({
+          projectId: project.id,
+          candidates: [],
+          loadFailed: true,
+        });
+        setSelection({ projectId: project.id, paths: [] });
+      });
+    return () => {
+      current = false;
+    };
+  }, [project.id]);
+
   const active = state.phase === 'active' || state.phase === 'stopping';
   const authorizing = state.phase === 'authorizing';
   const stopping = state.phase === 'stopping' || state.status === 'stopping';
+  const currentCandidates =
+    loadedMaterials?.projectId === project.id ? loadedMaterials.candidates : [];
+  const currentLoadFailed =
+    loadedMaterials?.projectId === project.id
+      ? loadedMaterials.loadFailed
+      : false;
   const materials =
     selection !== null && selection.projectId === project.id
       ? selection.paths
@@ -80,12 +139,19 @@ export function RunPanel({
     task.trim().length > 0 &&
     materials !== null &&
     (effectiveEditMode === 'read_only' || materials.length === 1);
-  const selectMaterials = useCallback(
-    (paths: string[]): void => {
-      setSelection({ projectId: project.id, paths });
-    },
-    [project.id],
-  );
+
+  const toggleMaterial = (path: string, checked: boolean): void => {
+    const single = effectiveEditMode === 'workspace_write';
+    setSelection((current) => {
+      if (current?.projectId !== project.id) return current;
+      const next = checked
+        ? single
+          ? [path]
+          : [...current.paths, path]
+        : current.paths.filter((item) => item !== path);
+      return { projectId: project.id, paths: next };
+    });
+  };
 
   const start = (): void => {
     const instruction = task.trim();
@@ -156,11 +222,21 @@ export function RunPanel({
           value={effectiveEditMode}
           disabled={active || authorizing || workspaceReadOnly === true}
           onChange={(event) => {
+            const nextMode = event.currentTarget.value as EditMode;
             setPermission({
               sessionId: session.id,
               projectId: project.id,
-              mode: event.currentTarget.value as EditMode,
+              mode: nextMode,
             });
+            if (loadedMaterials?.projectId === project.id) {
+              setSelection({
+                projectId: project.id,
+                paths: defaultMaterialPaths(
+                  loadedMaterials.candidates,
+                  nextMode === 'workspace_write',
+                ),
+              });
+            }
           }}
         >
           <option value="read_only">只读</option>
@@ -176,11 +252,12 @@ export function RunPanel({
         <p className="metadata">选择一个目标文件（≤64 KiB）。</p>
       ) : null}
       <MaterialPicker
-        key={project.id}
         single={effectiveEditMode === 'workspace_write'}
-        projectId={project.id}
+        candidates={currentCandidates}
+        selected={materials}
+        loadFailed={currentLoadFailed}
         disabled={active || authorizing}
-        onChange={selectMaterials}
+        onToggle={toggleMaterial}
       />
       {active ? (
         <button
@@ -262,67 +339,25 @@ export function RunPanel({
 }
 
 /**
- * Bounded file picker for the egress manifest. The selected list is reported
- * to the parent after the async list arrives and on every toggle; the parent
- * only allows a launch when the list belongs to the current project.
+ * Bounded file picker for the egress manifest. Candidates are loaded once per
+ * project in RunPanel so switching between read-only and single-file write
+ * mode updates the default selection synchronously without a racing re-fetch.
  */
 function MaterialPicker({
   single,
-  projectId,
+  candidates,
+  selected,
+  loadFailed,
   disabled,
-  onChange,
+  onToggle,
 }: {
   single: boolean;
-  projectId: string;
+  candidates: readonly EgressCandidate[];
+  selected: readonly string[] | null;
+  loadFailed: boolean;
   disabled: boolean;
-  onChange: (paths: string[]) => void;
+  onToggle: (path: string, checked: boolean) => void;
 }): React.JSX.Element {
-  const [candidates, setCandidates] = useState<EgressCandidate[]>([]);
-  const [selected, setSelected] = useState<string[] | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-
-  useEffect(() => {
-    let current = true;
-    void runViews
-      .materials(projectId)
-      .then((next) => {
-        if (!current) return;
-        const paths = single
-          ? next
-              .filter((material) => material.bytes <= EGRESS_FILE_BYTES)
-              .map((material) => material.path)
-              .slice(0, 1)
-          : next.map((material) => material.path);
-        setLoadFailed(false);
-        setCandidates(next);
-        setSelected(paths);
-        onChange(paths);
-      })
-      .catch(() => {
-        if (!current) return;
-        setLoadFailed(true);
-        setCandidates([]);
-        setSelected([]);
-        onChange([]);
-      });
-    return () => {
-      current = false;
-    };
-  }, [projectId, onChange, single]);
-
-  const toggle = (path: string, checked: boolean): void => {
-    setSelected((current) => {
-      if (current === null) return current;
-      const next = checked
-        ? single
-          ? [path]
-          : [...current, path]
-        : current.filter((item) => item !== path);
-      onChange(next);
-      return next;
-    });
-  };
-
   return (
     <fieldset
       className="run-materials"
@@ -352,7 +387,7 @@ function MaterialPicker({
                       (selected?.includes(candidate.path) ?? false)
                     }
                     onChange={(event) => {
-                      toggle(candidate.path, event.currentTarget.checked);
+                      onToggle(candidate.path, event.currentTarget.checked);
                     }}
                   />
                   <span>{candidate.path}</span>
