@@ -5,25 +5,64 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+// Living documentation checked by the identity/format gate.
+// Explicitly excluded: historical snapshots under docs/archive/**, dated
+// historical notes such as docs/research/2026-12-06-*.md and
+// docs/testing/*-2026-*.md, and superseded baselines under docs/design/pioneer-v5/.
+// Dated historical sections inside an otherwise living doc (for example the
+// ledger's earlier entries) stay in the file; the E2E check below only rejects
+// a 210 claim explicitly labelled E2E and still requires local Prototype wording.
 const currentDocs = [
   'README.md',
   'AGENTS.md',
+  'PLAN.md',
   'PROJECT.md',
+  'GLOSSARY.md',
   'TEST_INFRA.md',
   'TEST_READY.md',
   'themasterplan/THEMASTERPLAN.md',
   'themasterplan/ROADMAP.md',
   'figma-bridge/README.md',
   '开题PPT逐页文案.md',
+  'docs/design/README.md',
+  'docs/design/pioneer-v22/README.md',
+  'docs/design/pioneer-v22/DESIGN-SYSTEM.md',
+  'docs/design/pioneer-v22/PRODUCT-SPEC.md',
+  'docs/design/pioneer-v22/SCREEN-MAP.md',
+  'docs/design/pioneer-v22/DARK-MODE.md',
+  'docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md',
+  'docs/testing/pioneer-evidence-ledger.md',
+  'docs/testing/issue172-windows-manual-qa.md',
+  'docs/experiments/m5a/real-pilot-status.md',
+  'docs/agents/delivery.md',
+  'docs/agents/domain.md',
+  'docs/agents/issue-tracker.md',
+  'docs/agents/triage-labels.md',
 ];
 
 const testTruthDocs = [
   'README.md',
   'AGENTS.md',
+  'PLAN.md',
   'PROJECT.md',
+  'GLOSSARY.md',
   'TEST_INFRA.md',
   'TEST_READY.md',
   'themasterplan/ROADMAP.md',
+  'docs/design/README.md',
+  'docs/design/pioneer-v22/README.md',
+  'docs/design/pioneer-v22/DESIGN-SYSTEM.md',
+  'docs/design/pioneer-v22/PRODUCT-SPEC.md',
+  'docs/design/pioneer-v22/SCREEN-MAP.md',
+  'docs/design/pioneer-v22/DARK-MODE.md',
+  'docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md',
+  'docs/testing/pioneer-evidence-ledger.md',
+  'docs/testing/issue172-windows-manual-qa.md',
+  'docs/experiments/m5a/real-pilot-status.md',
+  'docs/agents/delivery.md',
+  'docs/agents/domain.md',
+  'docs/agents/issue-tracker.md',
+  'docs/agents/triage-labels.md',
 ];
 
 function assert210ClaimsArePrototypeQualified(content, relativePath) {
@@ -33,11 +72,17 @@ function assert210ClaimsArePrototypeQualified(content, relativePath) {
     if (!/\b210\b/i.test(line)) continue;
 
     const lineNumber = lineIndex + 1;
-    assert.doesNotMatch(
-      line,
-      /\be2e\b/i,
-      `${relativePath}:${lineNumber} labels a 210 claim as E2E`,
-    );
+    // Every clause carrying a 210 claim must stand on its own: a separate
+    // Electron E2E count in another clause is fine, but the 210 claim itself
+    // may never be labelled E2E.
+    for (const clause of line.split(/[,，、;；|]/)) {
+      if (!/\b210\b/i.test(clause)) continue;
+      assert.doesNotMatch(
+        clause,
+        /\be2e\b/i,
+        `${relativePath}:${lineNumber} labels a 210 claim as E2E`,
+      );
+    }
     assert.ok(
       /\bprototype\b/i.test(line),
       `${relativePath}:${lineNumber} must qualify its 210 claim as Prototype Tests`,
@@ -109,6 +154,18 @@ test('210 claim qualification rejects E2E and unqualified claims', () => {
     () => assert210ClaimsArePrototypeQualified('210/210 E2E passed', 'README.md'),
     /labels a 210 claim as E2E/,
   );
+  for (const line of [
+    '210/210 Prototype E2E passed',
+    '210 项 Electron E2E (Prototype)',
+    '210-case E2E Prototype Tests',
+    'E2E Prototype Tests: 210/210',
+  ]) {
+    assert.throws(
+      () => assert210ClaimsArePrototypeQualified(line, 'README.md'),
+      /labels a 210 claim as E2E/,
+      line,
+    );
+  }
   assert.throws(
     () => assert210ClaimsArePrototypeQualified('210/210 passed', 'README.md'),
     /must qualify its 210 claim as Prototype Tests/,
@@ -127,6 +184,12 @@ test('210 claim qualification rejects E2E and unqualified claims', () => {
     () => assert210ClaimsArePrototypeQualified(
       '[Prototype Tests] Progress: 210/210 (100%)',
       'TEST_READY.md',
+    ),
+  );
+  assert.doesNotThrow(
+    () => assert210ClaimsArePrototypeQualified(
+      '124 Contract, 210 Prototype, 18 real Electron E2E, exit 0',
+      'docs/testing/pioneer-evidence-ledger.md',
     ),
   );
 });

@@ -1,14 +1,16 @@
 ﻿# M5-A 真实模型先导：NOT_RUN
 
-- 记录时间：2026-11-03（Asia/Shanghai）
+- 记录时间：2026-11-03（Asia/Shanghai）；最近同步：2026-12-25
 - 证据级别：`real-provider`（本记录本身不是运行证据，是未运行记录）
 - 状态：**NOT_RUN**
-- 对应票据：[#29](https://github.com/OasisViridis/Pioneer/issues/29)
+- 当前活跃票据：[#132](https://github.com/OasisViridis/Pioneer/issues/132)（历史先导票 [#29](https://github.com/OasisViridis/Pioneer/issues/29) 已关闭并迁移，仅作历史记录）
 - 冻结方案：[2026-11-03-m5a-comparison-protocol.md](../2026-11-03-m5a-comparison-protocol.md)
 
 ## 1. 为什么没有运行
 
-本轮只有「完成 #29 的任务」这一指令，没有点名 Provider、模型、endpoint origin 与外发材料清单。按 #29 正文与 P2 运行合同：
+截至 2026-12-25，仍未取得具体 Provider、模型、endpoint origin 与外发材料授权；[#167](https://github.com/OasisViridis/Pioneer/issues/167)（已审阅深色视觉基线）与 [#172](https://github.com/OasisViridis/Pioneer/issues/172)（Windows 真机人工验收）仍开放，#168 与 #171 已关闭（PR #175 / #181），[#132](https://github.com/OasisViridis/Pioneer/issues/132) 与 [#133](https://github.com/OasisViridis/Pioneer/issues/133) 仍未完成。#132 标记或授权范围不会自动调用真实服务，本记录保持 `NOT_RUN`。
+
+历史记录（2026-11-03）：本轮只有「完成 #29 的任务」这一指令，没有点名 Provider、模型、endpoint origin 与外发材料清单。按 #29 正文与 P2 运行合同：
 
 1. 任何真实模型先导都必须取得具体 Provider、模型与外发材料授权；
 2. 票据标记 ready-for-agent 不自动调用真实服务；
@@ -36,7 +38,7 @@
 可复制的授权模板：
 
 ```
-授权 Pioneer #29 真实模型先导：
+授权 Pioneer #132 真实模型先导（历史编号 #29）：
 Provider = <名称>；endpoint origin = https://<host>；model = <目录里的确切 id>；
 凭证通过环境变量 <变量名> 在运行时注入，不落盘；
 允许外发：demos/ 六个文件内容 + docs/experiments/m5a/v1/tasks.json 的 12 条题面 + 工具返回结果；
@@ -46,14 +48,14 @@ Provider = <名称>；endpoint origin = https://<host>；model = <目录里的�
 
 ## 3. 授权到位后的执行步骤
 
-0. 先补采集导出入口。产品当前只把 journal 写到 userData，事件流只在内存环形缓冲里，没有把一次运行导出成 `capture.json` + `journal.ndjson` + `events.ndjson` 的入口。开跑前必须先决定：在 main 增加受控导出命令，或用独立驱动脚本按同一 wire 格式写采集包。这一步没做完，下面的步骤无法产生符合冻结格式的采集包。
+0. 采集导出入口已由 PR #148 落地：主进程与 CLI（`pnpm experiment:export`）可把真实运行的 journal 与事件流脱敏导出为 `capture.json` + `journal.ndjson` + `events.ndjson` 采集包。#171 已由 PR #181 关闭：落地覆盖四类主要 Provider 失败模式（缺少凭据 / 模型不可达 / 请求超时 / 请求限流）与安全回退的中文运行时诊断、零泄漏查询/环境脱敏、线性栈帧解析、受控 M5-A 导出演练与回归测试；这些仅验证工具与受控链路，不替代真实 Provider 授权。真实 Provider 开跑前仍需取得本文件 §2 的全部授权字段并完成真实运行前自检；授权未到位前，下面的步骤仍不能产生真实 Provider 采集数据。
 1. 在冻结基线上检出独立分支，记录实际 commit 与 dirty 状态。
 2. `node tools/experiments/freeze.mjs --protocol-dir docs/experiments/m5a/v1 --verify`，输出归档。
 3. 按 `orderIndex` 顺序，对 72 个登记尝试逐个启动产品只读运行；V0 用同一 Provider 的单次请求，V1 用产品现有只读 Harness。每次运行前把采集包写入 `docs/experiments/m5a/captures/real-provider/<attemptId>/`。
 4. 预算停机规则生效时，剩余尝试记 `not_run` 与原因码 `BUDGET_EXHAUSTED`。
 5. `node tools/experiments/build-dataset.mjs --captures docs/experiments/m5a/captures/real-provider --tasks docs/experiments/m5a/v1/tasks.json --out docs/experiments/m5a/real-provider-v1`。
 6. `node tools/experiments/analyze.mjs ...` 输出汇总，再按 `analysis-plan.json` 第 11 步做探索性配对检验。
-7. 再跑一次 `freeze --verify`，与本记录一起更新 `docs/experiments/m5a/real-provider-v1/report.md`，并在 #29 写 resolution。
+7. 再跑一次 `freeze --verify`，与本记录一起更新 `docs/experiments/m5a/real-provider-v1/report.md`，并在 [#132](https://github.com/OasisViridis/Pioneer/issues/132)（历史票 #29）写 resolution。
 
 ## 4. 产出会包含什么
 

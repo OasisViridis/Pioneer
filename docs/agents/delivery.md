@@ -15,7 +15,7 @@
 
 Issue 认领与远程回读按 issue-tracker 执行。同一执行单元只有一个写入者；不同单元可用独立工作树并行。主代理负责最终 Diff、提交与远程写入，子代理按明确文件边界协助。另一套交付系统已拥有该任务时退让，不建立竞争流程。
 
-涉及前端、视觉、交互或功能设计的任务，开工前先读 [Pioneer V22 基线](../../docs/design/pioneer-v22/README.md)、[V22 DESIGN-SYSTEM](../../docs/design/pioneer-v22/DESIGN-SYSTEM.md)、[V22 PRODUCT-SPEC](../../docs/design/pioneer-v22/PRODUCT-SPEC.md)、[V22 SCREEN-MAP](../../docs/design/pioneer-v22/SCREEN-MAP.md) 与 [V22 迁移矩阵](../../docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md)。v5 功能规格与设计系统只作历史参考，不得再作为当前基线。V22 的参照实现位于展览构建；工程构建按 M4 迁移矩阵逐步落地。设计基线与截图是目标，不是工程运行证据；模拟 Git/终端/验收/交付/托盘不能写成已实现。
+涉及前端、视觉、交互或功能设计的任务，开工前先读 [Pioneer V22 基线](../../docs/design/pioneer-v22/README.md)、[V22 DESIGN-SYSTEM](../../docs/design/pioneer-v22/DESIGN-SYSTEM.md)、[V22 PRODUCT-SPEC](../../docs/design/pioneer-v22/PRODUCT-SPEC.md)、[V22 SCREEN-MAP](../../docs/design/pioneer-v22/SCREEN-MAP.md) 与 [V22 迁移矩阵](../../docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md)。v5 功能规格与设计系统只作历史参考，不得再作为当前基线。V22 的参照实现位于展览构建；工程构建已在 M4 完成外壳迁移，M5 继续收口残余。设计基线与截图是目标，不是工程运行证据；模拟 Git/终端/验收/交付/托盘不能写成已实现。
 
 ## 开工依赖与最终验收
 

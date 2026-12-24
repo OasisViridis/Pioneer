@@ -49,6 +49,8 @@ pnpm exhibition:verify
 - `pnpm exhibition:verify`：产品 bundle 与产品 `app.asar` 展览 marker 为 0；展览 bundle 与展览 `app.asar` 全部 marker 存在；`"passed": true`。
 - 启动打包后的 `PioneerExhibition.exe` 后，`%APPDATA%\Pioneer Exhibition` 被创建，`seed-workspace` 三个工作区、`pioneer-settings.json` 与 v8 `pioneer-session-state.json` 均生成；应用保持运行，手动结束进程后数据目录由重置脚本清理。
 
+> **2026-12-24 注（不改写上方历史记录）**：上文第 2 节是 2026-12-02 的历史验证记录，当时会话状态文件为 v8。当前工程与展览共用的会话状态已升级为 **v9**（`SESSION_STATE_VERSION = 9`，PR #147），并新增 triage 三态与单窗口导航历史。
+
 ## 3. 数据目录与每次启动重置
 
 - 用户数据目录：`%APPDATA%\Pioneer Exhibition`（macOS 为 `~/Library/Application Support/Pioneer Exhibition`，Linux 为 `$XDG_CONFIG_HOME/Pioneer Exhibition` 或 `~/.config/Pioneer Exhibition`）。

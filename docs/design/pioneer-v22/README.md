@@ -15,7 +15,7 @@
 本基线描述的是**设计目标与视觉权威**，不是工程构建的运行证明：
 
 - **展览构建**（`apps/desktop/src/renderer/exhibition/`）完整呈现了 V22 视觉与交互形态，但其执行器、模型列表、文件系统、Git、终端与验收交付均为离线模拟。
-- **工程构建**（`apps/desktop/src/renderer/`）目前仍保留 M2/v5 时期外壳与真实 Pi Harness 安全底座，将在 **M4 撤展转实装** 中按 [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md) 逐步迁移至 V22。
+- **工程构建**（`apps/desktop/src/renderer/`）已在 M4 按 [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md) 完成 V22 外壳迁移（284px 左侧栏、书封首页、线程工作台与右侧 5 面板检查器）；M5 已落地冷启动首帧防浅色闪屏与中性曜石黑 Palette C（PR #174）、`forced-colors.css` 高对比度层与 200% DPI CSS 修正（PR #179）；仍开放已审阅深色视觉回归基线（#167）与 Windows 真机 200% DPI / 高对比度 / 真实中文输入法 / 深色模式人工验收（#172）。验收交付、终端抽屉、独立多窗口与托盘仍未实现。
 - 真实能力、安全边界与验证层级始终以 `apps/desktop`、[README.md](../../../README.md) 与 [TEST_INFRA.md](../../../TEST_INFRA.md) 为准。
 
 ## 2. 规范文档索引
@@ -23,10 +23,10 @@
 | 想知道 | 读什么 |
 | --- | --- |
 | 色彩（含丁香灰紫 `#B4A6BF` 对比度审计）、字体、圆角、阴影、Z-Index、60 图标、组件与动效 | [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) |
-| 深色模式权威色板（`#151A23`）、4 暗色书封、25 组 WCAG 2.2 对比度与默认浅色保障 | [DARK-MODE.md](DARK-MODE.md) |
+| 深色模式中性曜石黑权威色板（Neutral Obsidian Palette C：`#111113` / `#18181B` / `#0B0B0C` / `#202024`）、4 暗色书封、25 组 WCAG 2.2 对比度与默认浅色保障 | [DARK-MODE.md](DARK-MODE.md) |
 | 信息架构、导航历史、Triage 分拣、10 态运行机、就地授权、`/*` / `@`、6 检查器面板与快捷键 | [PRODUCT-SPEC.md](PRODUCT-SPEC.md) |
 | 全量屏幕对象树与 11 张 1440×900 真实 Electron 权威截图 | [SCREEN-MAP.md](SCREEN-MAP.md) · [screenshots/](screenshots/) |
-| V22 各模块 → 工程构建 `apps/desktop` 迁移现状与 M4 工单映射 | [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md) |
+| V22 各模块 → 工程构建 `apps/desktop` 迁移现状（2026-12-25 核对）与 M5 残余 | [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md) |
 | 机读设计 Token 与参考 CSS 变量（含终端暗色板、书封四色、布局边界） | [design-tokens.json](design-tokens.json) · [design-tokens.css](design-tokens.css) |
 | 基线版本、变更历史与 11 张截图 SHA-256 完整性清单 | [manifest.json](manifest.json) |
 | 局部未合入概念参考：评审编排 / 子代理调度 | [reference/v22-review-orchestration.png](reference/v22-review-orchestration.png) |

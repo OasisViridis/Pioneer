@@ -5,7 +5,7 @@
 > **视觉与组件规范：** [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)
 > **屏幕地图与截图：** [SCREEN-MAP.md](SCREEN-MAP.md) · [screenshots/](screenshots/)
 > **工程迁移矩阵：** [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md)
-> **源码参照：** [apps/desktop/src/renderer/exhibition](../../../apps/desktop/src/renderer/exhibition)（展览构建实现；工程构建待 M4 迁移）
+> **源码参照：** [apps/desktop/src/renderer/exhibition](../../../apps/desktop/src/renderer/exhibition)（展览构建实现；工程构建已在 M4 完成外壳迁移，残余见 [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md)）
 
 ---
 
@@ -192,7 +192,7 @@ Application Window（主窗口 / 独立窗口，上限 8 窗）
   4. `有效期`（`仅本轮运行或本会话`）
 - **三种决策与键盘路径**：
   - `允许本次 [Y]`（主按钮 `primary`）：签发单次 Grant，仅放行本次写入。
-  - `本会话允许 [S]`（描边按钮 `outline`）：签发会话级 Grant（工程构建中须遵守真实权限合同与单次/会话决策边界，不提供未经批准的「始终允许」）。
+  - `本会话允许 [S]`（描边按钮 `outline`）：签发会话级 Grant（本规格描述的设计目标；工程构建当前**仅实现单次 Grant**，会话级 `S` 未实现，不得写成可用）。
   - `拒绝 [N]`（静默按钮 `quiet`）：终止本次写入，线程转入 `denied` 并保留上下文，允许后续「重新核查」。
   - `Esc`：不作决定，焦点退回输入框以便先向智能体提问或修改要求。
 - **焦点礼仪**：卡片出现时仅当用户当前**不在** `INPUT/TEXTAREA` 输入态且无弹窗打开时，才将键盘焦点轻落到主按钮并滚动至可见，绝不打断打字；决策完成后将焦点交还输入框。
@@ -260,13 +260,13 @@ Application Window（主窗口 / 独立窗口，上限 8 窗）
 
 ## 6. 展览专属项与工程构建边界
 
-以下特性仅属于 2026-12 展览离线 Demo，**不作为工程构建默认承诺**，M4 迁移时按对应规则处理：
+以下特性仅属于 2026-12 展览离线 Demo，**不作为工程构建默认承诺**，M4 迁移已完成的部分与 M5 残余按 [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md) 核对：
 
 | 展览 Demo 特性 | 工程构建处理规则 |
 | --- | --- |
 | 左下角「展台工作区」控制气泡与「输出节奏（慢/标准/快）」 | **剥离**：仅保留于 Exhibition Build，不进入 Engineering Build |
 | 首页 3 枚预置剧本胶囊与 `PLAY_SCENARIO` 模拟回放 | **剥离**：工程构建使用真实本地扫描目录与真实对话发送 |
-| 模拟模型列表（4 个静态项）、模拟 Diff/Preview/Deliver 数据 | **替换**：对接主进程真实 Pi Harness 配置、真实 `edit_file` journal Diff 与 M5-A 真实导出 |
+| 模拟模型列表（4 个静态项）、模拟 Diff/Preview/Deliver 数据 | **替换**：对接主进程真实 Pi Harness 配置、真实 `edit_file` journal Diff、真实文件结果读回预览与 M5-A 采集导出。M5-A 导出是 **CLI / 主进程入口**（`pnpm experiment:export`，PR #148），检查器「预览」面板仍只审阅真实文件结果，**没有对比实验表/柱状图预览 UI**；验收交付面板不迁入 |
 | 模拟受限终端白名单输出 | **默认关闭**：工程构建按 `PLAN.md` 红线默认不开放命令执行，待单独安全决策后才可启用 |
-| 「自动」权限档位 | **受限**：工程构建起步仅保留真实只读 / 写入前询问与单次 Grant；会话级或自动写入需独立安全审批 |
+| 「自动」权限档位 | **受限**：工程构建起步仅保留真实只读 / 写入前询问与**单次 Grant**；会话级 `S` 或自动写入未实现，需独立安全审批 |
 | 局部单组件概念图 `reference/v22-review-orchestration.png` | **概念保留**：未合入 V22 主外壳，不构成当前版本必须交付范围 |

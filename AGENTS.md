@@ -24,7 +24,7 @@
   - **Real E2E**：`pnpm test:e2e`，由 Playwright 启动真实 Electron，跨越 main → preload → renderer，并校验 fixture 不变性。
   - **Visual Regression**：`pnpm test:visual`，在独立 Windows job 用真实 Electron 截图与经审阅的 1440/900/640 基线比较；失败上传 expected/actual/diff 和 trace。它不在 `pnpm check` 内，不替代行为、授权、停止或隔离验证。
   - **Packaged Acceptance**：`pnpm acceptance:packaged`，重新打包后启动 `@pioneer-desktop.exe`，经 `PIONEER_ACCEPTANCE=1` 双重开关跑通一次只读运行并留下启动报告、journal、截图与日志。它不并入 `pnpm check`（打包耗时），证据层级与 Real E2E 分开记录。
-  - `pnpm check` 依次执行 design:check、格式、lint、类型检查、Contract / Prototype / Real E2E 三层测试与最终 package smoke；Visual Regression 在 `quality.yml` 的独立 Windows job 运行；Packaged Acceptance 单独运行。M3 已完成，M4 继续以该门禁作为主线质量基线。
+  - `pnpm check` 依次执行 design:check、格式、lint、类型检查、Contract / Prototype / Real E2E 三层测试与最终 package smoke；Visual Regression 在 `quality.yml` 的独立 Windows job 运行；Packaged Acceptance 单独运行。M4 已完成，M5 继续以该门禁作为主线质量基线。
 - **工作流规范**：
   - 采用 TheMasterplan 单一交付责任人机制，子代理可协助编码与调研，但主交付责任人统管最终 Diff 审阅、VCS 提交与人类交接；
   - 已有 `.jj` 的工作副本优先使用 `jj`；当前 Git-only 副本使用 Git，保留继承的未跟踪候选，不切分支覆盖或整包提交；

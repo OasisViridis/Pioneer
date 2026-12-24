@@ -5,7 +5,7 @@
 ## 现场与备份
 
 - 当前 Git-only `main`：`10bd3b0c93836288237488c13af71103b87e21df`；未联网刷新远端。
-- [复工输入清单](../../tmp/development-resumption-20261003/baseline-inputs.json)记录 1467 项哈希；[可恢复 ZIP](../../tmp/development-resumption-20261003/pre-resumption-inputs.zip)已验证 CRC 和全部文件字节。
+- 复工输入清单 `tmp/development-resumption-20261003/baseline-inputs.json` 记录 1467 项哈希；可恢复 ZIP `tmp/development-resumption-20261003/pre-resumption-inputs.zip` 已验证 CRC 和全部文件字节（两者为当时的本地临时路径，未纳入仓库）。
 - 保留原有未提交及未跟踪内容，没有切分支、重置、删除、提交或推送。
 
 ## 复工初始失败基线（历史）
@@ -15,7 +15,7 @@
 | `pnpm check`     | exit 1；format 通过，lint 失败 | lint 后面的类型、Contract、Prototype、Electron E2E、package 没有执行 |
 | `pnpm typecheck` | exit 2                         | 单独核对当前应用全部源码，确认候选合同缺失与动作不兼容               |
 
-[完整门日志](../../tmp/development-resumption-20261003/pnpm-check.log)、[类型日志](../../tmp/development-resumption-20261003/typecheck.log)保留原始结果。484 条 lint 错误主要是类型无法解析的级联，不是 484 个独立功能缺陷。已核对安装的 TypeScript 6.0.3 / Vitest 5.0.0 与声明、锁文件一致，不以重装或放宽规则代替合同修复。
+完整门日志 `tmp/development-resumption-20261003/pnpm-check.log`、类型日志 `tmp/development-resumption-20261003/typecheck.log` 保留原始结果（当时本地临时路径，未纳入仓库）。484 条 lint 错误主要是类型无法解析的级联，不是 484 个独立功能缺陷。已核对安装的 TypeScript 6.0.3 / Vitest 5.0.0 与声明、锁文件一致，不以重装或放宽规则代替合同修复。
 
 ## 复工时接线（历史）
 
