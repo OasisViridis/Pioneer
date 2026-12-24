@@ -189,7 +189,7 @@ test('closing without retry preserves the obstructing target after a save failur
     ).toBeVisible();
     // Empty-session decoration must not accompany a real persistence error.
     await expect(page.locator('.hazel-companion')).toHaveCount(0);
-    await page.getByRole('button', { name: '上下文', exact: true }).click();
+    await page.locator('.v22-context-ring').click();
     await expect(
       page.getByRole('button', { name: '重试保存', exact: true }),
     ).toBeVisible();

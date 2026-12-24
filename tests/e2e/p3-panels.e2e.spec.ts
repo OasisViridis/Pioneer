@@ -120,23 +120,26 @@ const closePanel = async (page: Page, label: PanelLabel): Promise<void> => {
   await expect(dockPanel(page, label)).toHaveCount(0);
 };
 
-/** The task box stays in the conversation; the event list moved to RunLog. */
+/** The task box stays in the conversation composer; the event list moved to RunLog. */
 const prepareTask = async (page: Page): Promise<void> => {
-  await page.locator('details.run-log summary').click();
   await page
-    .getByRole('textbox', { name: '运行任务' })
+    .getByRole('textbox', { name: '给 Agent 的消息', exact: true })
     .fill('读取 alpha-app 的 README 并总结内容。');
-  await expect(page.locator('.run-materials label')).toHaveCount(3);
+  await expect(
+    page.getByRole('button', { name: '选择参考文件', exact: true }),
+  ).toContainText('材料 3/3');
 };
 
 const startRun = async (page: Page): Promise<void> => {
-  await page.getByRole('button', { name: '启动运行' }).click();
+  await page.getByRole('button', { name: '发起运行', exact: true }).click();
 };
 
 const waitForCompleted = (page: Page): Promise<void> =>
-  expect(page.locator('.run-status', { hasText: '已完成' })).toBeVisible({
-    timeout: 10_000,
-  });
+  expect(page.locator('.v22-thread-status', { hasText: '已完成' })).toBeVisible(
+    {
+      timeout: 10_000,
+    },
+  );
 
 const activeElementPlacement = async (
   page: Page,
@@ -184,7 +187,9 @@ test('context panel shows only approved materials and marks the actually-read fi
     await prepareTask(page);
 
     // The default manifest is every bounded candidate in the fixture project.
-    await expect(page.locator('.run-materials input:checked')).toHaveCount(3);
+    await expect(
+      page.getByRole('button', { name: '选择参考文件', exact: true }),
+    ).toContainText('材料 3/3');
 
     await openPanel(page, '上下文');
     await openPanel(page, '能力');
@@ -270,12 +275,18 @@ test('rejection is not shown as an empty success', async ({}, testInfo) => {
 
     // package.json leaves the egress manifest, so the tool request must be
     // refused instead of returning file content.
+    await page
+      .getByRole('button', { name: '选择参考文件', exact: true })
+      .click();
     const packageToggle = page
-      .locator('.run-materials label', { hasText: 'package.json' })
-      .locator('input');
-    await packageToggle.uncheck();
-    await expect(packageToggle).not.toBeChecked();
-    await expect(page.locator('.run-materials input:checked')).toHaveCount(2);
+      .getByRole('menu', { name: '外发材料选择', exact: true })
+      .getByRole('menuitemcheckbox', { name: /package\.json/ });
+    await packageToggle.click();
+    await expect(packageToggle).toHaveAttribute('aria-checked', 'false');
+    await page.keyboard.press('Escape');
+    await expect(
+      page.getByRole('button', { name: '选择参考文件', exact: true }),
+    ).toContainText('材料 2/3');
 
     await openPanel(page, '上下文');
     await openPanel(page, '能力');
@@ -449,28 +460,29 @@ test('opening panels keeps the draft and does not steal focus', async ({}, testI
       `activeElement is <${placement.tag}> inside a dock panel`,
     ).toBe(false);
 
-    await prepareTask(page);
     await startRun(page);
     await expect(
-      page.locator('.run-status', { hasText: '运行中' }),
+      page.locator('.v22-thread-status', { hasText: '运行中' }),
     ).toBeVisible();
-    await expect(composer).toHaveValue(draft);
+    const runningDraft = '运行过程中继续保留的草稿。';
+    await composer.fill(runningDraft);
+    await expect(composer).toHaveValue(runningDraft);
 
     // Closing and reopening the new panels must not stop the active run.
     await closePanel(page, '改动');
     await closePanel(page, '产物');
-    await expect(composer).toHaveValue(draft);
+    await expect(composer).toHaveValue(runningDraft);
     await expect(
-      page.locator('.run-status', { hasText: '运行中' }),
+      page.locator('.v22-thread-status', { hasText: '运行中' }),
     ).toBeVisible();
     await openPanel(page, '改动');
     await openPanel(page, '产物');
     await expect(
-      page.locator('.run-status', { hasText: '运行中' }),
+      page.locator('.v22-thread-status', { hasText: '运行中' }),
     ).toBeVisible();
 
     await waitForCompleted(page);
-    await expect(composer).toHaveValue(draft);
+    await expect(composer).toHaveValue(runningDraft);
     const afterRun = await activeElementPlacement(page);
     expect(
       afterRun.inOptionalPanel,

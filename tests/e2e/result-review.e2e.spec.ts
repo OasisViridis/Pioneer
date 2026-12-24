@@ -10,7 +10,7 @@ import {
   type Page,
 } from '@playwright/test';
 
-import { newSessionForProject } from './session-ui';
+import { newSessionForProject, startWorkspaceWriteRun } from './session-ui';
 import {
   captureFixtureHash,
   captureFixtureHashAfterClose,
@@ -121,20 +121,16 @@ async function prepareWorkspace(testInfo: {
 }
 
 async function startWriteRun(page: Page): Promise<void> {
-  await page.locator('details.run-log summary').click();
-  await page
-    .getByRole('textbox', { name: '运行任务' })
-    .fill('把 README 的介绍改成结果审阅后的说明。');
-  await page
-    .getByRole('combobox', { name: '文件权限' })
-    .selectOption('workspace_write');
-  await page.getByRole('radio', { name: /README.md/ }).check();
-  await page.getByRole('button', { name: '启动运行', exact: true }).click();
-  await expect(page.locator('.run-status')).toContainText('已完成', {
+  await startWorkspaceWriteRun(
+    page,
+    '把 README 的介绍改成结果审阅后的说明。',
+    /README\.md/,
+  );
+  await expect(page.locator('.v22-thread-status')).toContainText('已完成', {
     timeout: 15_000,
   });
   await expect(
-    page.getByText('已修改文件：README.md', { exact: true }),
+    page.getByRole('button', { name: '已修改文件：README.md', exact: true }),
   ).toBeVisible();
 }
 
@@ -429,18 +425,13 @@ test('a failed run shows a real failure, not an empty success', async ({}, info)
     const page = await app.firstWindow();
     await resizeWorkbench(app, 1600, 1400);
     await newSessionForProject(page, 'alpha-app', 'failed-result');
-    await page.locator('details.run-log summary').click();
-    await page
-      .getByRole('textbox', { name: '运行任务' })
-      .fill('这次运行会失败。');
-    await page
-      .getByRole('combobox', { name: '文件权限' })
-      .selectOption('workspace_write');
-    await page.getByRole('radio', { name: /README.md/ }).check();
-    await page.getByRole('button', { name: '启动运行', exact: true }).click();
-    await expect(page.locator('.run-status')).toContainText('模型调用失败', {
-      timeout: 15_000,
-    });
+    await startWorkspaceWriteRun(page, '这次运行会失败。', /README\.md/);
+    await expect(page.locator('.v22-thread-status')).toContainText(
+      '模型调用失败',
+      {
+        timeout: 15_000,
+      },
+    );
 
     await openPanel(page, '产物');
     const outputs = dockPanel(page, '产物');

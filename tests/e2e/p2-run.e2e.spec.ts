@@ -57,10 +57,12 @@ const writeRunScript = async (dir: string, script: object): Promise<string> => {
 };
 
 const prepareTask = async (page: Page): Promise<void> => {
-  await page.locator('details.run-log summary').click();
   await page
-    .getByRole('textbox', { name: '运行任务' })
+    .getByRole('textbox', { name: '给 Agent 的消息', exact: true })
     .fill('读取 alpha-app 的 README 并总结内容。');
+  await expect(
+    page.getByRole('button', { name: '发起运行', exact: true }),
+  ).toBeEnabled();
 };
 
 test('completes a controlled read-only run with a real tool result and unchanged fixtures', async ({}, testInfo) => {
@@ -88,7 +90,7 @@ test('completes a controlled read-only run with a real tool result and unchanged
     await prepareTask(page);
 
     await expect(page.locator('.hazel-companion')).toHaveCount(1);
-    await page.getByRole('button', { name: '启动运行' }).click();
+    await page.getByRole('button', { name: '发起运行', exact: true }).click();
     await expect(page.locator('.hazel-companion')).toHaveCount(0);
 
     // P3-A (#17) moved the live event list out of the run controls into the
@@ -107,7 +109,7 @@ test('completes a controlled read-only run with a real tool result and unchanged
       page.getByText(/An alpha application fixture\./),
     ).toBeVisible();
     await expect(
-      page.locator('.run-status', { hasText: '已完成' }),
+      page.locator('.v22-thread-status', { hasText: '已完成' }),
     ).toBeVisible({
       timeout: 10_000,
     });
@@ -143,22 +145,25 @@ test('persists each session task and result across an app restart', async ({}, t
     let page = await application.firstWindow();
     await newSessionForProject(page, 'alpha-app');
     await prepareTask(page);
-    await page.getByRole('button', { name: '启动运行' }).click();
+    await page.getByRole('button', { name: '发起运行', exact: true }).click();
     await expect(
-      page.locator('.run-status', { hasText: '已完成' }),
+      page.locator('.v22-thread-status', { hasText: '已完成' }),
     ).toBeVisible({
       timeout: 10_000,
     });
-    await expect(page.locator('.run-history')).toContainText(taskText);
-    await expect(page.locator('.run-history')).toContainText(resultText);
+    await expect(page.locator('.message-list')).toContainText(taskText);
+    await expect(page.locator('.v22-agent-msg__body')).toContainText(
+      resultText,
+    );
     await application.close();
 
     application = await launchApplication(userDataDir, scriptPath);
     page = await application.firstWindow();
     await page.getByRole('tab', { name: 'alpha-app', exact: true }).click();
-    await page.locator('details.run-log summary').click();
-    await expect(page.locator('.run-history')).toContainText(taskText);
-    await expect(page.locator('.run-history')).toContainText(resultText);
+    await expect(page.locator('.message-list')).toContainText(taskText);
+    await expect(page.locator('.v22-agent-msg__body')).toContainText(
+      resultText,
+    );
   } finally {
     try {
       await application.close();
@@ -191,10 +196,15 @@ test('rejects file content the user did not add to the egress manifest', async (
     await newSessionForProject(page, 'alpha-app');
     await prepareTask(page);
     await page
-      .locator('.run-materials label', { hasText: 'package.json' })
-      .locator('input')
-      .uncheck();
-    await page.getByRole('button', { name: '启动运行' }).click();
+      .getByRole('button', { name: '选择参考文件', exact: true })
+      .click();
+    const packageItem = page
+      .getByRole('menu', { name: '外发材料选择', exact: true })
+      .getByRole('menuitemcheckbox', { name: /package\.json/ });
+    await packageItem.click();
+    await expect(packageItem).toHaveAttribute('aria-checked', 'false');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: '发起运行', exact: true }).click();
     // The refusal is rendered by the RunLog panel, not the run controls.
     await page.getByLabel('模块', { exact: true }).click();
     await page.getByRole('button', { name: '+ 运行日志', exact: true }).click();
@@ -203,7 +213,7 @@ test('rejects file content the user did not add to the egress manifest', async (
       page.locator('.dock-panel[data-panel-id="runlog"]'),
     ).toBeVisible();
     await expect(
-      page.locator('.run-status', { hasText: '已完成' }),
+      page.locator('.v22-thread-status', { hasText: '已完成' }),
     ).toBeVisible({
       timeout: 10_000,
     });
@@ -243,10 +253,10 @@ test('stops mid-run and shows 已停止 only after background convergence', asyn
     await prepareTask(page);
 
     await expect(page.locator('.hazel-companion')).toHaveCount(1);
-    await page.getByRole('button', { name: '启动运行' }).click();
+    await page.getByRole('button', { name: '发起运行', exact: true }).click();
     await expect(page.locator('.hazel-companion')).toHaveCount(0);
     await expect(
-      page.locator('.run-status', { hasText: '运行中' }),
+      page.locator('.v22-thread-status', { hasText: '运行中' }),
     ).toBeVisible();
 
     // Closing a mapped SessionTab must not stop the background Run.
@@ -257,9 +267,8 @@ test('stops mid-run and shows 已停止 only after background convergence', asyn
       .getByRole('complementary', { name: '最近' })
       .getByRole('button', { name: '打开会话 alpha-app', exact: true })
       .click();
-    await page.locator('details.run-log summary').click();
     await expect(
-      page.locator('.run-status', { hasText: '运行中' }),
+      page.locator('.v22-thread-status', { hasText: '运行中' }),
     ).toBeVisible();
     await expect(page.locator('.hazel-companion')).toHaveCount(0);
     const stopButton = page.getByRole('button', { name: '停止', exact: true });
@@ -271,11 +280,11 @@ test('stops mid-run and shows 已停止 only after background convergence', asyn
     await expect(
       page
         .getByRole('button', { name: '停止中…', exact: true })
-        .or(page.locator('.run-status', { hasText: '已停止' })),
+        .or(page.locator('.v22-thread-status', { hasText: '已停止' })),
     ).toBeVisible();
 
     await expect(
-      page.locator('.run-status', { hasText: '已停止' }),
+      page.locator('.v22-thread-status', { hasText: '已停止' }),
     ).toBeVisible({
       timeout: 10_000,
     });
@@ -310,28 +319,28 @@ test('allows a fresh authorized run after a stopped one converges', async ({}, t
     await prepareTask(page);
 
     await expect(page.locator('.hazel-companion')).toHaveCount(1);
-    await page.getByRole('button', { name: '启动运行' }).click();
+    await page.getByRole('button', { name: '发起运行', exact: true }).click();
     await expect(page.locator('.hazel-companion')).toHaveCount(0);
     await expect(
-      page.locator('.run-status', { hasText: '运行中' }),
+      page.locator('.v22-thread-status', { hasText: '运行中' }),
     ).toBeVisible();
     await page.getByRole('button', { name: '停止', exact: true }).click();
     await expect(
-      page.locator('.run-status', { hasText: '已停止' }),
+      page.locator('.v22-thread-status', { hasText: '已停止' }),
     ).toBeVisible({
       timeout: 10_000,
     });
 
     // A terminal run releases the session slot: the launch action returns.
     await expect(page.locator('.hazel-companion')).toHaveCount(0);
-    await page.getByRole('button', { name: '启动运行' }).click();
+    await page.getByRole('button', { name: '发起运行', exact: true }).click();
     await expect(page.locator('.hazel-companion')).toHaveCount(0);
     await expect(
-      page.locator('.run-status', { hasText: '运行中' }),
+      page.locator('.v22-thread-status', { hasText: '运行中' }),
     ).toBeVisible();
     await page.getByRole('button', { name: '停止', exact: true }).click();
     await expect(
-      page.locator('.run-status', { hasText: '已停止' }),
+      page.locator('.v22-thread-status', { hasText: '已停止' }),
     ).toBeVisible({
       timeout: 10_000,
     });

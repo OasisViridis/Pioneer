@@ -269,8 +269,8 @@ test('V22 dark-theme.css keeps WCAG 2.2 AA contrast across all 25 pairs and cont
     'utf8',
   );
   const dark = parseDarkThemeColors(darkCss);
-  assert.equal(dark.get('hazel-canvas')?.hex, '#151a23');
-  assert.equal(dark.get('pioneer-seal-ink')?.hex, '#151a23');
+  assert.equal(dark.get('hazel-canvas')?.hex, '#111113');
+  assert.equal(dark.get('pioneer-seal-ink')?.hex, '#111113');
   assertContrastPairs(dark, [
     ['hazel-ink', 'hazel-surface', 4.5, 'dark ink/surface'],
     ['hazel-ink', 'hazel-canvas', 4.5, 'dark ink/canvas'],

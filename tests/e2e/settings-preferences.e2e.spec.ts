@@ -261,7 +261,7 @@ test('switches V22 dark mode via Settings and Command Palette, persists across r
           () => getComputedStyle(document.documentElement).backgroundColor,
         ),
       )
-      .toBe('rgb(21, 26, 35)');
+      .toBe('rgb(17, 17, 19)');
     await expect(page.locator('.settings-save-status')).toHaveText('已保存');
 
     const savedDark = JSON.parse(
@@ -282,7 +282,7 @@ test('switches V22 dark mode via Settings and Command Palette, persists across r
           () => getComputedStyle(document.documentElement).backgroundColor,
         ),
       )
-      .toBe('rgb(21, 26, 35)');
+      .toBe('rgb(17, 17, 19)');
 
     await restarted.keyboard.press('Control+k');
     const palette = restarted.getByRole('dialog', {

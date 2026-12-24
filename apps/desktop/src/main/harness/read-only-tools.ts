@@ -1,5 +1,5 @@
 import type { Stats } from 'node:fs';
-import { lstat, open, opendir, readdir, realpath } from 'node:fs/promises';
+import { lstat, open, opendir, realpath } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import type { RunEventBody } from '../../shared/contracts/pioneer-run';
@@ -24,6 +24,8 @@ export const TOOL_BUDGETS = Object.freeze({
   readFileBytes: 65_536,
   listEntries: 200,
   searchDepth: 16,
+  searchDirectories: 256,
+  searchEntries: 4_096,
   searchFiles: 1_000,
   searchFileBytes: 65_536,
   searchTotalBytes: 4_194_304,
@@ -305,6 +307,8 @@ async function listDirectory(
 
 interface SearchBudget {
   files: number;
+  directories: number;
+  entries: number;
   totalBytes: number;
   hits: number;
 }
@@ -317,7 +321,13 @@ async function searchInFiles(
   allow: ReadonlyMap<string, EgressMaterial> | null,
   observer?: ToolMaterialObserver,
 ): Promise<ToolOutcome> {
-  const budget: SearchBudget = { files: 0, totalBytes: 0, hits: 0 };
+  const budget: SearchBudget = {
+    files: 0,
+    directories: 0,
+    entries: 0,
+    totalBytes: 0,
+    hits: 0,
+  };
   const lines: string[] = [];
   const changedMaterials: string[] = [];
   let truncated = false;
@@ -394,36 +404,55 @@ async function searchInFiles(
     }
   };
 
+  const isAborted = (): boolean => signal.aborted;
+  const budgetExhausted = (): boolean =>
+    budget.hits >= TOOL_BUDGETS.searchHits ||
+    budget.files >= TOOL_BUDGETS.searchFiles ||
+    budget.totalBytes >= TOOL_BUDGETS.searchTotalBytes;
+
   const walk = async (directory: string, depth: number): Promise<void> => {
+    if (isAborted()) throw new Error('ABORTED');
     if (depth > TOOL_BUDGETS.searchDepth) {
       truncated = true;
       return;
     }
+    if (budget.directories >= TOOL_BUDGETS.searchDirectories) {
+      truncated = true;
+      return;
+    }
     if ((await recheckEntry(root, directory)) !== 'directory') return;
-    const entries = await readdir(directory);
-    if (signal.aborted) return;
-    for (const name of entries) {
-      if (
-        budget.hits >= TOOL_BUDGETS.searchHits ||
-        budget.files >= TOOL_BUDGETS.searchFiles ||
-        budget.totalBytes >= TOOL_BUDGETS.searchTotalBytes
-      ) {
-        truncated = true;
-        return;
+    budget.directories += 1;
+    // Stream directory entries so a huge folder stops at the traversal budget
+    // instead of materializing every name in memory first.
+    const handle = await opendir(directory);
+    try {
+      for await (const entry of handle) {
+        if (isAborted()) throw new Error('ABORTED');
+        if (budget.entries >= TOOL_BUDGETS.searchEntries) {
+          truncated = true;
+          return;
+        }
+        if (budgetExhausted()) {
+          truncated = true;
+          return;
+        }
+        budget.entries += 1;
+        if (isSensitiveEntryName(entry.name)) continue;
+        const child = join(directory, entry.name);
+        const relativeChild = rootRelative(child);
+        if (
+          allow !== null &&
+          !allow.has(relativeChild) &&
+          !allowHasUnder(allow, `${relativeChild}/`)
+        )
+          continue;
+        const checked = await recheckEntry(root, child);
+        if (checked === null) continue;
+        if (checked === 'directory') await walk(child, depth + 1);
+        else await searchFile(child);
       }
-      if (isSensitiveEntryName(name)) continue;
-      const child = join(directory, name);
-      const relativeChild = rootRelative(child);
-      if (
-        allow !== null &&
-        !allow.has(relativeChild) &&
-        !allowHasUnder(allow, `${relativeChild}/`)
-      )
-        continue;
-      const checked = await recheckEntry(root, child);
-      if (checked === null) continue;
-      if (checked === 'directory') await walk(child, depth + 1);
-      else await searchFile(child);
+    } finally {
+      await handle.close().catch(() => undefined);
     }
   };
 
