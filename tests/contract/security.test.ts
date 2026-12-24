@@ -1,11 +1,70 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import type { BrowserWindow } from 'electron';
+import { describe, expect, it, vi } from 'vitest';
 import {
   PACKAGED_CONTENT_SECURITY_POLICY,
   contentSecurityPolicy,
   isPackagedRendererUrl,
+  secureMainWindow,
 } from '../../apps/desktop/src/main/security';
+
+type WillNavigateHandler = (
+  event: { preventDefault: () => void },
+  targetUrl: string,
+) => void;
+
+type WindowOpenHandler = (details: { url: string }) => { action: string };
+
+type HeadersReceivedHandler = (
+  details: { responseHeaders?: Record<string, string[]> },
+  callback: (response: { responseHeaders?: Record<string, string[]> }) => void,
+) => void;
+
+function createFakeWindow() {
+  const navigateHandlers: WillNavigateHandler[] = [];
+  let openHandler: WindowOpenHandler | null = null;
+  let headersHandler: HeadersReceivedHandler | null = null;
+  const webContents = {
+    on: (event: string, handler: WillNavigateHandler) => {
+      if (event === 'will-navigate') navigateHandlers.push(handler);
+    },
+    setWindowOpenHandler: (handler: WindowOpenHandler) => {
+      openHandler = handler;
+    },
+    session: {
+      webRequest: {
+        onHeadersReceived: (handler: HeadersReceivedHandler) => {
+          headersHandler = handler;
+        },
+      },
+    },
+  };
+  return {
+    window: { webContents } as unknown as BrowserWindow,
+    navigate(targetUrl: string): boolean {
+      let prevented = false;
+      for (const handler of navigateHandlers) {
+        handler(
+          {
+            preventDefault: () => {
+              prevented = true;
+            },
+          },
+          targetUrl,
+        );
+      }
+      return prevented;
+    },
+    open(details: { url: string }): { action: string } {
+      if (openHandler === null) throw new Error('Missing open handler');
+      return openHandler(details);
+    },
+    headersReceivedHandler(): HeadersReceivedHandler | null {
+      return headersHandler;
+    },
+  };
+}
 
 const rendererHtmlPath = fileURLToPath(
   new URL('../../apps/desktop/src/renderer/index.html', import.meta.url),
@@ -53,5 +112,51 @@ describe('desktop security delivery', () => {
     expect(source).toContain('getCatalog:');
     expect(source).toContain('rescan:');
     expect(source).toContain('selectRoot:');
+  });
+});
+
+describe('main window hardening', () => {
+  it('blocks foreign origins and lookalike paths while allowing the exact entry URL', () => {
+    const entryUrl = 'http://localhost:3017/main_window';
+    const fake = createFakeWindow();
+    secureMainWindow(fake.window, entryUrl);
+
+    expect(fake.navigate(entryUrl)).toBe(false);
+    expect(fake.navigate('http://evil.example/main_window')).toBe(true);
+    expect(fake.navigate('http://localhost:3018/main_window')).toBe(true);
+    expect(fake.navigate('http://localhost:30170/main_window')).toBe(true);
+    expect(fake.navigate('http://localhost:3017/main_window/extra')).toBe(true);
+    expect(fake.navigate(`${entryUrl}?query=1`)).toBe(true);
+  });
+
+  it('denies every window open request', () => {
+    const entryUrl = 'http://localhost:3017/main_window';
+    const fake = createFakeWindow();
+    secureMainWindow(fake.window, entryUrl);
+
+    expect(fake.open({ url: 'https://example.com' })).toEqual({
+      action: 'deny',
+    });
+    expect(fake.open({ url: entryUrl })).toEqual({ action: 'deny' });
+  });
+
+  it('registers the dev CSP header hook and skips it for packaged file URLs', () => {
+    const devEntry = 'http://localhost:3017/main_window';
+    const devWindow = createFakeWindow();
+    secureMainWindow(devWindow.window, devEntry);
+    const headersHandler = devWindow.headersReceivedHandler();
+    if (headersHandler === null) throw new Error('Missing CSP hook');
+    const callback = vi.fn();
+    headersHandler({ responseHeaders: { 'X-Test': ['kept'] } }, callback);
+    expect(callback).toHaveBeenCalledWith({
+      responseHeaders: {
+        'X-Test': ['kept'],
+        'Content-Security-Policy': [contentSecurityPolicy(devEntry)],
+      },
+    });
+
+    const packagedWindow = createFakeWindow();
+    secureMainWindow(packagedWindow.window, 'file:///C:/Pioneer/index.html');
+    expect(packagedWindow.headersReceivedHandler()).toBeNull();
   });
 });

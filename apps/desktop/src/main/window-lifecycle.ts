@@ -33,11 +33,17 @@ export function createWindowCloseBarrier(actions: {
       if (waiting) return;
       waiting = true;
       const current = generation;
-      void actions.settle().then(() => {
-        if (generation !== current) return;
-        waiting = false;
-        actions.close();
-      });
+      void actions.settle().then(
+        () => {
+          if (generation !== current) return;
+          waiting = false;
+          actions.close();
+        },
+        () => {
+          if (generation !== current) return;
+          waiting = false;
+        },
+      );
     },
     invalidate(): void {
       generation += 1;

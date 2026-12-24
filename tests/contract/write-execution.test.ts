@@ -29,6 +29,7 @@ import {
   type WriteReviewPrepare,
 } from '../../apps/desktop/src/shared/contracts/write-execution';
 import {
+  WRITE_LIMITS,
   WriteChangeJournalRecordSchema,
   type WriteChangeJournalRecord,
   type WriteTarget,
@@ -184,6 +185,14 @@ async function exists(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
 }
 
 function targetFor(path: string, before: string) {
@@ -906,6 +915,154 @@ describe('controlled write contract (#19)', () => {
     const result = await executeReview(service, review.request);
     expect(() => WriteExecutionResultSchema.parse(result)).not.toThrow();
     expect(WriteExecutionResultSchema.parse(result)).toEqual(result);
+  });
+
+  it('refuses a target whose decorated content exceeds the byte budget without touching files', async () => {
+    const root = await makeProject();
+    const markerBytes = Buffer.byteLength(
+      WRITE_EXECUTION_PREVIEW_MARKER,
+      'utf8',
+    );
+    const original = 'a'.repeat(WRITE_LIMITS.targetBytes - markerBytes + 1);
+    const targetPath = join(root, 'boundary.txt');
+    await writeFile(targetPath, original, 'utf8');
+    const beforeBytes = await readFile(targetPath);
+    const rootEntriesBefore = await readdir(root);
+    const parentEntriesBefore = await readdir(dirname(root));
+    const service = serviceFor(root);
+
+    const reply = await service.prepare(
+      prepareInput('boundary.txt'),
+      EXPECTATION,
+    );
+
+    expect(reply).toEqual({ ok: false, code: 'TARGET_TOO_LARGE' });
+    expect((await readFile(targetPath)).equals(beforeBytes)).toBe(true);
+    expect(await readdir(root)).toEqual(rootEntriesBefore);
+    expect(await readdir(dirname(root))).toEqual(parentEntriesBefore);
+    expect(await exists(journalFor(root))).toBe(false);
+  });
+
+  it('accepts a target whose decorated content equals the byte budget', async () => {
+    const root = await makeProject();
+    const markerBytes = Buffer.byteLength(
+      WRITE_EXECUTION_PREVIEW_MARKER,
+      'utf8',
+    );
+    const original = 'a'.repeat(WRITE_LIMITS.targetBytes - markerBytes);
+    const targetPath = join(root, 'exact.txt');
+    await writeFile(targetPath, original, 'utf8');
+    const service = serviceFor(root);
+
+    const review = await preparedReview(service, 'exact.txt');
+
+    expect(review.request.targets[0]?.after.bytes).toBe(
+      WRITE_LIMITS.targetBytes,
+    );
+    const result = await executeReview(service, review.request);
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe('applied');
+    const after = await readFile(targetPath);
+    expect(after.byteLength).toBe(WRITE_LIMITS.targetBytes);
+    expect(after.toString('utf8')).toBe(
+      `${original}${WRITE_EXECUTION_PREVIEW_MARKER}`,
+    );
+  });
+
+  it('serializes overlapping controlled writes strictly', async () => {
+    const firstRoot = await makeProject();
+    const secondRoot = await makeProject();
+    const firstEntered = deferred();
+    const releaseFirst = deferred();
+    const events: string[] = [];
+    const firstHooks: WriteExecutionHooks = {
+      beforeWrite: async () => {
+        events.push('first:before');
+        firstEntered.resolve();
+        await releaseFirst.promise;
+        events.push('first:release');
+      },
+      afterWrite: () => {
+        events.push('first:after');
+        return Promise.resolve();
+      },
+    };
+    const secondHooks: WriteExecutionHooks = {
+      beforeWrite: () => {
+        events.push('second:before');
+        return Promise.resolve();
+      },
+      afterWrite: () => {
+        events.push('second:after');
+        return Promise.resolve();
+      },
+    };
+    const firstReview = await preparedReview(serviceFor(firstRoot, firstHooks));
+    const secondReview = await preparedReview(
+      serviceFor(secondRoot, secondHooks),
+    );
+    let secondResolveCalls = 0;
+    const secondDependencies: WriteExecutionDependencies = {
+      ...dependenciesFor(secondRoot, secondHooks),
+      resolveProjectRoot: (projectId) => {
+        secondResolveCalls += 1;
+        return Promise.resolve(projectId === PROJECT_ID ? secondRoot : null);
+      },
+    };
+
+    const firstPromise = executeControlledWrite(
+      dependenciesFor(firstRoot, firstHooks),
+      firstReview.request,
+      EXPECTATION,
+    );
+    await firstEntered.promise;
+    const secondPromise = executeControlledWrite(
+      secondDependencies,
+      secondReview.request,
+      EXPECTATION,
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(secondResolveCalls).toBe(0);
+    expect(events).toEqual(['first:before']);
+
+    releaseFirst.resolve();
+    const [firstResult, secondResult] = await Promise.all([
+      firstPromise,
+      secondPromise,
+    ]);
+    expect(firstResult.ok).toBe(true);
+    expect(secondResult.ok).toBe(true);
+    expect(events).toEqual([
+      'first:before',
+      'first:release',
+      'first:after',
+      'second:before',
+      'second:after',
+    ]);
+  });
+
+  it('releases the write queue when a queued execution throws', async () => {
+    const root = await makeProject();
+    const review = await preparedReview(serviceFor(root));
+    const failingDependencies: WriteExecutionDependencies = {
+      ...dependenciesFor(root),
+      now: () => {
+        throw new Error('clock failed');
+      },
+    };
+
+    await expect(
+      executeControlledWrite(failingDependencies, review.request, EXPECTATION),
+    ).rejects.toThrow('clock failed');
+
+    const result = await executeControlledWrite(
+      dependenciesFor(root),
+      review.request,
+      EXPECTATION,
+    );
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe('applied');
   });
 
   it('keeps the prepared request schema strict about binding fields', () => {
