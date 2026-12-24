@@ -1,6 +1,13 @@
 # Pioneer · 工程证据账本
 
-## 当前核对 · 2026-10-26
+## 当前核对 · 2026-12-24
+
+- **M4 COMPLETE（2026-12-15）；M5 IN PROGRESS；M6 PENDING。** 核对基线 `main` HEAD `1ee4509`（PR #173 合并后）。M4 的 9 个工单（#129、#130、#131、#141–#145、#152）经 PR #146–#151、#153–#155 全部合并；M5 工程打磨 #156–#158、#160–#162、#164–#165、#169、#170 经 PR #159 / #163 / #166 / #173 合并。
+- **仍开放 / 未运行**：[#167](https://github.com/OasisViridis/Pioneer/issues/167) 深色首帧防闪屏、暗色视觉基线与色板精修；[#168](https://github.com/OasisViridis/Pioneer/issues/168) 空线程清理、首页双入口精简与视觉刷新；[#171](https://github.com/OasisViridis/Pioneer/issues/171) 诊断与导出端到端演练；[#172](https://github.com/OasisViridis/Pioneer/issues/172) Windows 真机 200% DPI、高对比度、真实中文输入法与深色模式人工验收（承接 #145）；[#132](https://github.com/OasisViridis/Pioneer/issues/132) 真实 Provider 对比实验（`NOT_RUN`，等待授权）；[#133](https://github.com/OasisViridis/Pioneer/issues/133) 论文、封版与答辩归档。
+- **工程事实（不复制易过期的测试计数）**：会话状态 `SESSION_STATE_VERSION = 9`（PR #147）；生产 token 为 72 个 V22 DTCG token（PR #146）；M5-A 采集导出为 CLI / 主进程入口（`pnpm experiment:export`，PR #148），检查器没有对比实验预览 UI；工程构建检查器为 5 个真实面板（改动 Diff / 预览 / 上下文 / 运行日志 / 能力与授权），不包含验收交付、终端、托盘、Git 客户端、独立多窗口或会话级 `S` 授权。各次验证结果以对应 PR / CI 日志为准，本账本不抄录当前测试数字。
+- **未决人工门**：#172 的物理 200% DPI、高对比度与真实中文输入法人工点验尚无真机记录，不得以 Playwright 自动测试替代。[real-pilot-status](../experiments/m5a/real-pilot-status.md) 仍为 `NOT_RUN`。
+
+## 历史核对 · 2026-10-26
 
 - **P0、P1、P2 COMPLETE；M3 IN PROGRESS。** P2 只读 Harness 经 PR #16 合并进 `main`（merge `3f262fe`），随后合入七轮复审修复与 PR #40，HEAD 为 `fd26d06`。最后一次完整门禁在 `0bfd5de`：Contract 375/375（39 文件）、Prototype 210/210、Real Electron 24/24、package smoke，退出码 0；合并后 CI 的一次 200/201 目录边界用例超时已在 `474fb16` 修复。
 - 模型接入与三只只读工具（`read_file`／`list_directory`／`search_in_files`）在显式一次性授权下可用；写入、命令、通用文件系统 IPC 与 Runtime 子进程仍关闭。真实 Provider 证据见 [A09 记录](issue13-real-provider.md)。

@@ -23,7 +23,7 @@
 | Real Electron E2E                     | 9 / 9，5 文件            | 原四文件 8 测试全部保留；新增离线字体加载／许可证校验                 |
 | final package smoke                   | PASS                     | Windows x64 Forge 打包与 source-launch 输出准备，不等于安装包人工验收 |
 
-[完整日志](../../tmp/development-resumption-20261003/p0-check-final.log)、[退出码](../../tmp/development-resumption-20261003/p0-check-final-exit.txt)、[门禁输入哈希](../../tmp/development-resumption-20261003/p0-gate-inputs.json)、[收口证据](p0-integration-closeout-2026-10-03.json)。
+完整日志 `tmp/development-resumption-20261003/p0-check-final.log`、退出码 `tmp/development-resumption-20261003/p0-check-final-exit.txt`、门禁输入哈希 `tmp/development-resumption-20261003/p0-gate-inputs.json`（当时本地临时路径，未纳入仓库）、[收口证据](p0-integration-closeout-2026-10-03.json)。
 
 复工初始 lint / typecheck 失败和后续 IPC 通道红测试原样保留。沙箱内 Electron 的 GPU 子进程异常与 Playwright 调试连接断言已由隔离探针复现；相同应用与独立 user-data 在沙箱外打开真实页面并点击成功，完整门禁随后按获准沙箱外入口通过。没有修改 timeout、跳过 E2E 或禁用 GPU 来掩盖问题。
 

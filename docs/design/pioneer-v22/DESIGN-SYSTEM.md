@@ -286,7 +286,7 @@ V22 以 `0 0 0 1px` 细边描摹纸面轮廓，配合深藏蓝低透明扩散影
 - **双层焦点环（`.pi-focus:focus-visible`）**：`box-shadow: 0 0 0 2px var(--color-paper), 0 0 0 3.5px color-mix(in oklab, var(--color-navy) 70%, transparent)`（回退 `#333C50B3`），确保在纸面、画布与彩色底上均清晰可见。
 - **WAI-ARIA 语义**：对话框用 `role="dialog" aria-modal`；检查器用 `role="tablist" / role="tab" aria-selected`；命令面板与 `/` `@` 用 `role="listbox" / role="option" aria-selected`；分隔条用 `role="separator" aria-orientation tabIndex={0}` 并支持键盘方向键；对话与终端日志用 `role="log"`；撤回条与 Toast 用 `role="status"`；严重报错用 `role="alert"`。
 - **焦点礼仪与输入法保护**：关闭覆盖层归还焦点至触发元素；所有快捷键与 Enter 提交均检查 `isComposing`，防止中文输入法选词误发。
-- **M4 工程化命中区加固项**：展览 Demo 中部分紧凑浮钮为 `22–26px`（如侧栏悬停三钮、标签关闭钮）；M4 迁入工程构建时，建议保持视觉轻巧同时通过透明外扩命中区或 `≥28–32px` 间距满足 Windows 高 DPI 触控/指针容错，并在 200% DPI 与高对比度模式下做人工验收。
+- **M5 待办（人工验收 #172）**：展览 Demo 中部分紧凑浮钮为 `22–26px`（如侧栏悬停三钮、标签关闭钮）；M4 迁入工程构建时已保持视觉轻巧，但物理 200% DPI、高对比度模式与真实中文输入法的人工验收仍由开放中的 [#172](https://github.com/OasisViridis/Pioneer/issues/172) 承接；未完成前不得写成已通过。
 
 ---
 
@@ -299,20 +299,23 @@ V22 以 `0 0 0 1px` 细边描摹纸面轮廓，配合深藏蓝低透明扩散影
 
 ---
 
-## 11. 与生产 Token 管线的差异与 M4 迁移清单
+## 11. 与生产 Token 管线的差异与迁移状态（2026-12-24，M5）
 
-当前生产管线 [`design/tokens/pioneer.tokens.json`](../../../design/tokens/pioneer.tokens.json)（44 个 DTCG token）已具备 v5 时期的基础暖纸墨色板、离线 Noto 字体栈与 `4/6/8/9/12/16` 圆角。采纳 V22 作为全新视觉基线后，M4 迁移需通过独立 PR 按下表补齐差异：
+生产管线 [`design/tokens/pioneer.tokens.json`](../../../design/tokens/pioneer.tokens.json) 已在 M4 按独立 PR 迁入 **72 个 V22 DTCG token**（#129 / PR #146），并补齐对比度断言与暗色覆盖层（#164/#165，PR #166）。下表记录当前状态与仍开放的残余：
 
-| 类别 | V22 基线新增 / 变更值 | 当前生产 `pioneer.tokens.json` 状态 | M4 迁移动作 |
+| 类别 | V22 基线值 | 当前生产 `pioneer.tokens.json` 状态 | 残余 / 后续 |
 | --- | --- | --- | --- |
-| 侧栏底色 `rail` | `#F1F0EB` | 未定义 | 新增 `--hazel-rail` 与语义别名 |
-| 印章点缀 `seal` | `#B4A6BF` + 高光 `#CAC0D3`（配 `#2C3547` 文字） | 未定义 | 新增 `--hazel-seal`、`--hazel-seal-highlight`，补 `ink/seal >= 4.5:1` 断言 |
-| 用户气泡底 | `#EFE9DF` | 未定义 | 新增表面语义 token |
-| 暖棕警示字阶 | `#5F4A2F` / `#6D5436` / `#7A5F3E` / `#8A6A42` / `#A07F55` / `#B08A5C` | 仅 `--hazel-gold-ink: #76614b` | 收敛为 2–3 个可复用语义 token 并做对比度校验 |
-| 工作区书封四色 | `#DFE6EC/#2C3547`、`#E6E1D4/#5B4A2F`、`#E3E5E1/#3F4A45`、`#ECDFE0/#6E3B46` | 未定义（工程构建仍用 seed 渐变） | 新增 4 组书封 token 并替代旧渐变海报 |
-| 暗色终端色板 | `#151A23` 及高对比前景系 | 未定义 | 若启用终端或暗底代码预览，按组引入 |
-| 圆角扩展 | 新增 `5px / 10px / 14px / 18px / 20px` | 仅 `4 / 6 / 8 / 9 / 12 / 16` | 审阅是否保留精细尺度或收敛为 `6/8/10/12/14/16/20` |
-| 焦点环外圈 | `3.5px` + `70% navy` | `4px` 实色 `navy` | 在 `tokens.css` 消费层对齐 |
-| 品牌 `Mark` 与图标 | 16px 装订页 `P` + 丁香灰紫点；60 枚线性图标 | 工程构建仍用旧 `HazelMark` | M4 组件迁移时替换，并同步更新 `design/sync/asset-policy.json` 评审 |
+| 侧栏底色 `rail` | `#F1F0EB` | 已迁入 `--hazel-rail` | — |
+| 印章点缀 `seal` | `#B4A6BF` + 高光 `#CAC0D3`（配 `#2C3547` 文字） | 已迁入 `--hazel-seal` / `--hazel-seal-highlight`，补 `ink/seal` 对比度断言 | — |
+| 用户气泡底 | `#EFE9DF` | 已迁入 `user-bubble` 语义 token | — |
+| 暖棕警示字阶 | `#5F4A2F` / `#6D5436` / `#7A5F3E` / `#8A6A42` / `#A07F55` / `#B08A5C` | 已迁入 `gold-ink` / `gold-ink-strong` / `gold-ink-chip` / `gold-ink-ui` 等语义 token 并校验对比度 | — |
+| 工作区书封四色 | `#DFE6EC/#2C3547`、`#E6E1D4/#5B4A2F`、`#E3E5E1/#3F4A45`、`#ECDFE0/#6E3B46` | 已迁入 `cover-blue/gold/mint/rose` 与对应 `*-ink` | 海报墙已使用真实书封 |
+| 暗色终端色板 | `#151A23` 及高对比前景系 | 已迁入 `term` / `term-text` / `term-muted` | 终端抽屉本身未实现（默认不启用） |
+| 圆角扩展 | `5px / 10px / 14px / 18px / 20px` | 已迁入完整圆角尺度（含 `4/6/8/9/12/16`） | 视觉对齐仍见 #168 |
+| 焦点环外圈 | 双层 `2px paper + 3.5px navy 70%` | 工程构建仍使用 `outline: 2px solid var(--pioneer-focus)` | 未对齐，后续按视觉跟进 |
+| 深色模式 | `DARK-MODE.md` 暗色色板 | `dark-theme.css` 覆盖层、主题偏好持久化与原生窗口底色同步已落地 | 冷启动首帧防闪屏、暗色视觉基线与色板精修见开放 #167 |
+| 品牌 `Mark` 与图标 | 16px 装订页 `P` + 丁香灰紫点；线性图标库 | `V22Primitives.tsx` 已提供 V22 图标 / Mark / 书封版画 | `design/sync/component-mappings.json` 仍是 S0 轻量索引，12 主题资产池与 6 个 SVG 哈希未迁移 |
 
-**生产管线红线**：所有变更必须改 `design/tokens/pioneer.tokens.json` → 运行 `pnpm tokens:build` → 补齐 `tests/design-sync/tokens.test.mjs` 对比度断言 → 同批刷新 `pnpm test:visual` Windows 视觉基线；禁止手改 `apps/desktop/src/renderer/styles/tokens.css`。
+物理 200% DPI、高对比度与真实中文输入法的人工点验由开放中的 [#172](https://github.com/OasisViridis/Pioneer/issues/172) 承接（[#145](https://github.com/OasisViridis/Pioneer/issues/145) 已显式转交）；#172 未完成前不得写成已通过。
+
+**生产管线红线**：后续所有变更必须改 `design/tokens/pioneer.tokens.json` → 运行 `pnpm tokens:build` → 补齐 `tests/design-sync/tokens.test.mjs` 对比度断言 → 同批刷新 `pnpm test:visual` Windows 视觉基线（深色基线随 #167 补齐）；禁止手改 `apps/desktop/src/renderer/styles/tokens.css`。

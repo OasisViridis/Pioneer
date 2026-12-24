@@ -1,8 +1,8 @@
 # Pioneer V22 · 深色模式设计规范
 
-> **状态：正式补齐的深色主题参考规范（Issue #164）**
+> **状态：正式补齐的深色主题设计规范（Issue #164；2026-12-24 同步实际落地边界）**
 > **基准来源：** 延续 [DESIGN-SYSTEM.md §3.4](DESIGN-SYSTEM.md) 的受限终端暗色层 `#151A23`，配套运行时覆盖层 [dark-theme.css](../../../apps/desktop/src/renderer/styles/dark-theme.css)
-> **默认值保证：** 默认主题保持浅色（`theme: 'light'` → `data-theme="light"`），浅色模式下所有 Token 与既有 4 份 Windows 视觉回归基线保持零改动。
+> **默认值保证：** 默认主题保持浅色（`theme: 'light'` → `data-theme="light"`），浅色模式下所有 Token 与既有 4 份浅色 Windows 视觉回归基线保持零改动；**深色视觉基线仍待 #167 补齐**。
 
 ---
 
@@ -10,7 +10,7 @@
 
 1. **继承终端暗色层，不另造一套世界观。** 以既有受限终端底色 `#151A23` 作为主画布，向更暗的 `#11161E` 收敛左侧轨道，向略亮的 `#1C222E` / `#232A38` 抬起卡片纸面与次级工具表面，维持与浅色暖纸墨相同的三层空间秩序。
 2. **默认浅色，按需覆盖。** 深色色板仅在 `:root[data-theme='dark']` 下生效，集中放在独立样式表 `apps/desktop/src/renderer/styles/dark-theme.css`（紧随生成的 `tokens.css` 之后导入）。**严禁手改 `tokens.css` 或 `apps/desktop/src/renderer/exhibition/`。**
-3. **单向跟随系统偏好。** 当偏好为 `'system'` 时跟随 `prefers-color-scheme: dark`；应用启动时由主进程（`#165`）同步原生窗口底色 `#151A23`，避免深色启动闪白。
+3. **单向跟随系统偏好。** 当偏好为 `'system'` 时跟随 `prefers-color-scheme: dark`；应用启动时由主进程（`#165`）同步原生窗口底色 `#151A23`，运行期主题切换与偏好持久化已落地（#164/#165，PR #166）。**冷启动首帧防浅色闪屏与深色视觉回归基线仍开放于 [#167](https://github.com/OasisViridis/Pioneer/issues/167)，未完成前不得写成已解决或已通过。**
 
 ---
 

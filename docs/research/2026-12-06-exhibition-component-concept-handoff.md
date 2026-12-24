@@ -22,7 +22,7 @@
 | 层 | 当前值 | 证据 | 对本次交接意味着什么 |
 | --- | --- | --- | --- |
 | **产品设计基线** | **Pioneer V22**（2026-12-06 起） | [V22 基线](../design/pioneer-v22/README.md)、[V22 SCREEN-MAP](../design/pioneer-v22/SCREEN-MAP.md) | 行为、状态、信息架构以 V22 为准；v5 产品规格只作历史参考 |
-| **视觉主参考** | **V22 评审编排 / 子代理调度**（2026-12-06） | [reference/v22-review-orchestration.png](../exhibition/agent-handoff/reference/v22-review-orchestration.png)、[design-context](../exhibition/agent-handoff/design-context.md)；另见 V22 素材包 `tmp/Pioneer-展板-FigmaMake-素材包/`（未提交） | 概念 Demo 的视觉参照用 V22 截图与 V22 色板/字体/书封语言 |
+| **视觉主参考** | **V22 评审编排 / 子代理调度**（2026-12-06） | [reference/v22-review-orchestration.png](../design/pioneer-v22/reference/v22-review-orchestration.png)；另见历史交接包 `docs/exhibition/agent-handoff/design-context.md`（未纳入当前仓库）；V22 素材包 `tmp/Pioneer-展板-FigmaMake-素材包/`（未提交） | 概念 Demo 的视觉参照用 V22 截图与 V22 色板/字体/书封语言 |
 | **当前代码基线** | `main` HEAD `4f6c1a8`；展览 UI 来自 PR #139（`189582d`） | `git log`、[apps/desktop/src/renderer/exhibition](../../apps/desktop/src/renderer/exhibition/)、[展览构建说明](../testing/exhibition-build.md) | 代码里的展览外壳是 **较早的 V22 T3-Code 集成**，不是 Figma Make 原型的逐像素复制 |
 
 **关键事实：你发来的“评审编排 / 子代理调度 / 密钥获取 / Diff”截图，是 V22 Figma Make 设计主参考，不是当前 `apps/desktop` 已实现的同一屏。**
@@ -58,7 +58,7 @@
 | 设计 token 实现 | Tailwind v4 编译 CSS + `@theme` 变量 | [exhibition-make.css](../../apps/desktop/src/renderer/exhibition/styles/exhibition-make.css) |
 | 基础组件 | `Button / IconBtn / Kbd / Mark / StatusDot / ProjectBadge / DiffStat / Menu` | [ui.tsx](../../apps/desktop/src/renderer/exhibition/ui.tsx) |
 | 当前截图 | V22 离线展览构建审计截图，已脱敏，含“离线演示模式”标识 | [展板 screens](../exhibition/boards/pioneer-2027-board/public/screens/) |
-| V22 评审编排截图 | 你提供的 V22 Figma Make“评审编排 / 子代理调度 / 密钥获取 / Diff”界面；**当前代码没有同一屏** | [reference/v22-review-orchestration.png](../exhibition/agent-handoff/reference/v22-review-orchestration.png) |
+| V22 评审编排截图 | 你提供的 V22 Figma Make“评审编排 / 子代理调度 / 密钥获取 / Diff”界面；**当前代码没有同一屏** | [reference/v22-review-orchestration.png](../design/pioneer-v22/reference/v22-review-orchestration.png) |
 | 设计基线 | V22 是当前设计目标；当前展览界面即 V22 的 T3 Code 语义实现 | [V22 基线](../design/pioneer-v22/README.md)、[V22 SCREEN-MAP](../design/pioneer-v22/SCREEN-MAP.md) |
 | 实现状态 | 设计已含 ≠ 已实现；v5 实现矩阵只作历史审计 | [V22 基线](../design/pioneer-v22/README.md)、[v5 历史矩阵](../design/pioneer-v5/IMPLEMENTATION-MATRIX.md) |
 
@@ -169,7 +169,7 @@ pioneer-v22-concept-<component>/
 
 ## 5. 可直接粘贴的 Prompt
 
-完整模板见 [03-prompt.md](../exhibition/agent-handoff/prompts.md)。下面是核心结构：
+完整模板见历史交接包中的 `03-prompt.md`（`docs/exhibition/agent-handoff/prompts.md`，未纳入当前仓库）。下面是核心结构：
 
 ```text
 你是 Pioneer 的高级产品设计师 + 前端工程师。
@@ -238,7 +238,7 @@ Pioneer 是一个安静、可恢复的模块化智能体工作台。
 
 ## 6. 设计约束（必须随包发送）
 
-完整版见 [01-design-context.md](../exhibition/agent-handoff/design-context.md)。最少要包含：
+完整版见历史交接包中的 `01-design-context.md`（`docs/exhibition/agent-handoff/design-context.md`，未纳入当前仓库）。最少要包含：
 
 | 类别 | 必须给出 |
 | --- | --- |
@@ -300,7 +300,7 @@ Pioneer 是一个安静、可恢复的模块化智能体工作台。
 ## 9. 立即可执行的最小流程
 
 1. 从第 2.2 节选一个组件，写一句概念问题。
-2. 复制 [agent-handoff](../exhibition/agent-handoff/) 目录，重命名为 `pioneer-v22-concept-<component>`。
+2. 复制历史交接目录 `docs/exhibition/agent-handoff/`（未纳入当前仓库，仅作历史路径记录），重命名为 `pioneer-v22-concept-<component>`。
 3. 填 `00-brief.md`；主参考固定用 `reference/v22-review-orchestration.png`，再配 V22 home / permission / acceptance。
 4. 打开 `02-concept-kit.html` 确认 token 与基础组件正常；把它一起上传。
 5. Claude：开启 Code execution，新聊天上传 ZIP/文件，粘贴 `03-prompt.md` 的 Claude 版；Gemini：Canvas，上传文件或 Import code，粘贴 Gemini 版。
@@ -310,12 +310,14 @@ Pioneer 是一个安静、可恢复的模块化智能体工作台。
 
 ## 10. 配套文件
 
-- [交接包 README](../exhibition/agent-handoff/README.md)
-- [Brief 模板](../exhibition/agent-handoff/brief-template.md)
-- [设计约束一页版](../exhibition/agent-handoff/design-context.md)
-- [V22 零构建起稿](../exhibition/agent-handoff/concept-kit.html)
-- [V22 评审编排主参考截图](../exhibition/agent-handoff/reference/v22-review-orchestration.png)
-- [Claude / Gemini 提示词与上传步骤](../exhibition/agent-handoff/prompts.md)
+以下为 2026-12-06 历史交接包中的未提交文件路径（当前仓库不存在，保留为历史记录）：
+
+- `docs/exhibition/agent-handoff/README.md`
+- `docs/exhibition/agent-handoff/brief-template.md`
+- `docs/exhibition/agent-handoff/design-context.md`
+- `docs/exhibition/agent-handoff/concept-kit.html`
+- `docs/exhibition/agent-handoff/reference/v22-review-orchestration.png`（当前有效参考见 [V22 reference](../design/pioneer-v22/reference/v22-review-orchestration.png)）
+- `docs/exhibition/agent-handoff/prompts.md`
 
 ## 11. 来源与本地证据
 
@@ -323,10 +325,10 @@ Pioneer 是一个安静、可恢复的模块化智能体工作台。
 | --- | --- |
 | 展览构建与当前 UI | [apps/desktop/src/renderer/exhibition](../../apps/desktop/src/renderer/exhibition/)、[exhibition-build.md](../testing/exhibition-build.md) |
 | 当前设计基线 | [V22 基线](../design/pioneer-v22/README.md)、[V22 SCREEN-MAP](../design/pioneer-v22/SCREEN-MAP.md)、[V22 tokens](../design/pioneer-v22/design-tokens.json) |
-| 设计 token 与组件 | [V22 设计约束](../exhibition/agent-handoff/design-context.md)、[exhibition-make.css](../../apps/desktop/src/renderer/exhibition/styles/exhibition-make.css)、[ui.tsx](../../apps/desktop/src/renderer/exhibition/ui.tsx) |
+| 设计 token 与组件 | 历史交接包 `docs/exhibition/agent-handoff/design-context.md`（未纳入仓库）、[exhibition-make.css](../../apps/desktop/src/renderer/exhibition/styles/exhibition-make.css)、[ui.tsx](../../apps/desktop/src/renderer/exhibition/ui.tsx) |
 | v5 历史屏幕与实现状态 | [SCREEN-MAP](../design/pioneer-v5/SCREEN-MAP.md)、[IMPLEMENTATION-MATRIX](../design/pioneer-v5/IMPLEMENTATION-MATRIX.md) |
 | 当前截图 | [展板 screens](../exhibition/boards/pioneer-2027-board/public/screens/) |
-| V22 主参考截图 | [reference/v22-review-orchestration.png](../exhibition/agent-handoff/reference/v22-review-orchestration.png)（用户提供） |
+| V22 主参考截图 | [reference/v22-review-orchestration.png](../design/pioneer-v22/reference/v22-review-orchestration.png)（用户提供） |
 | V22 视觉系统 | 本地 `tmp/Pioneer-展板-FigmaMake-素材包/02-VISUAL-SYSTEM.md`、`04-v22-tokens.json`（未提交） |
 | 展板→Figma 研究 | [2026-12-06-exhibition-board-to-figma.md](2026-12-06-exhibition-board-to-figma.md) |
 | HTML vs Figma MCP 研究 | [2026-12-06-html-direct-vs-figma-mcp-editing.md](2026-12-06-html-direct-vs-figma-mcp-editing.md) |

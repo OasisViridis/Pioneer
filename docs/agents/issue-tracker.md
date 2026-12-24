@@ -4,7 +4,7 @@
 
 ## 标题与正文模板
 
-- **标题格式**：`[M4] 一句话说清做什么`（只使用 `M3` / `M4` / `M5` / `M6` 阶段前缀）。
+- **标题格式**：`[M5] 一句话说清做什么`（只使用 `M3` / `M4` / `M5` / `M6` 阶段前缀）。
 - **正文限制**：控制在 **25 行以内**，说具体动作，禁用“收口、收敛、闭环、对齐事实源”等八股措辞。固定 4 小节：
 
 ```markdown
@@ -27,9 +27,9 @@
 
 - **4 个 Milestone**：
   - `M3 · 展览冲刺 (12.7)`（已完成归档）
-  - `M4 · 实装与实验准备`（当前活跃）
-  - `M5 · 对比实验与论文`
-  - `M6 · 封版与答辩`
+  - `M4 · 实装与实验准备`（已完成归档，2026-12-15）
+  - `M5 · 对比实验与论文`（当前活跃）
+  - `M6 · 封版与答辩`（待开始）
 - **标签**：见 [triage-labels.md](triage-labels.md)（领域标签 + 状态标签各选 1–2 个即可）。
 
 ## 常用 `gh` 命令
@@ -39,7 +39,7 @@
 gh issue list --state open
 
 # 创建工单（多行正文先写 UTF-8 文件再用 --body-file）
-gh issue create --title "[M4] 示例标题" --body-file tmp/issue.md --milestone "M4 · 实装与实验准备" --label "ui,ready-for-agent"
+gh issue create --title "[M5] 示例标题" --body-file tmp/issue.md --milestone "M5 · 对比实验与论文" --label "ui,ready-for-agent"
 
 # 关闭工单（关闭时去掉 ready-for-agent / ready-for-human）
 gh issue close <number> --comment "已完成：<PR 或验证摘要>"
