@@ -85,11 +85,19 @@ export async function buildEgressManifest(
     throw new EgressMaterialError('INVALID_REQUEST');
   const root = normalizeRootPath(projectRoot);
   const rootStat = await lstat(root);
-  if (
-    rootStat.isSymbolicLink() ||
-    !rootStat.isDirectory() ||
-    relative(root, await realpath(root)) !== ''
-  )
+  if (rootStat.isSymbolicLink() || !rootStat.isDirectory())
+    throw new EgressMaterialError('INVALID_REQUEST');
+  // An ancestor of the OS temp root may itself be a Windows 8.3 short name;
+  // canonicalize only the project root once, then require every selected
+  // component below it to be named exactly as it resolves on disk.
+  let canonicalRoot: string;
+  try {
+    canonicalRoot = await realpath(root);
+  } catch {
+    throw new EgressMaterialError('INVALID_REQUEST');
+  }
+  const canonicalRootStat = await lstat(canonicalRoot);
+  if (canonicalRootStat.isSymbolicLink() || !canonicalRootStat.isDirectory())
     throw new EgressMaterialError('INVALID_REQUEST');
   const seen = new Set<string>();
   const materials: EgressMaterial[] = [];
@@ -102,7 +110,7 @@ export async function buildEgressManifest(
       throw new EgressMaterialError('MATERIAL_NOT_ALLOWED');
     // Reject a link anywhere on the selected path, including ancestor
     // directories: a manifest entry must name a real file inside the project.
-    let cursor = root;
+    let cursor = canonicalRoot;
     for (const segment of relativePath.split('/')) {
       cursor = join(cursor, segment);
       let part;
@@ -114,14 +122,14 @@ export async function buildEgressManifest(
       if (part.isSymbolicLink())
         throw new EgressMaterialError('MATERIAL_NOT_ALLOWED');
     }
-    const requestedPath = resolve(root, relativePath);
+    const requestedPath = resolve(canonicalRoot, relativePath);
     let absolutePath: string;
     try {
       absolutePath = await realpath(requestedPath);
     } catch {
       throw new EgressMaterialError('INVALID_REQUEST');
     }
-    if (!isPathInsideRoot(root, absolutePath))
+    if (!isPathInsideRoot(canonicalRoot, absolutePath))
       throw new EgressMaterialError('MATERIAL_NOT_ALLOWED');
     // Windows 8.3 short names, trailing dots/spaces and reparse aliases can
     // reach a sensitive file without naming it; the canonical path must be
@@ -129,7 +137,7 @@ export async function buildEgressManifest(
     // the sensitive-name rule.
     if (relative(requestedPath, absolutePath) !== '')
       throw new EgressMaterialError('MATERIAL_NOT_ALLOWED');
-    const canonicalRelative = relative(root, absolutePath)
+    const canonicalRelative = relative(canonicalRoot, absolutePath)
       .split('\\')
       .join('/');
     if (

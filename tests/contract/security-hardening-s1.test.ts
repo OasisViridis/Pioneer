@@ -342,6 +342,28 @@ describe('P0 #2 canonical leaf and 8.3 alias bypass', () => {
     }
   });
 
+  it('accepts a raw temp root under a short-name ancestor while rejecting alias leaves', async () => {
+    const rawRoot = await mkdtemp(join(tmpdir(), 'pioneer-s1-egress-raw-'));
+    temporaryDirectories.push(rawRoot);
+    const canonicalRoot = await realpath(rawRoot);
+    await writeFile(join(rawRoot, 'ok.txt'), 'approved', 'utf8');
+    await writeFile(join(rawRoot, 'credentials.json'), 'secret', 'utf8');
+    await writeFile(join(rawRoot, 'CREDEN~1.JSO'), 'secret', 'utf8');
+    registerFsAlias(canonicalRoot, 'CREDEN~1.JSO', 'credentials.json');
+    if (rawRoot !== canonicalRoot)
+      registerFsAlias(rawRoot, 'CREDEN~1.JSO', 'credentials.json');
+
+    const manifest = await buildEgressManifest(rawRoot, ['ok.txt']);
+    expect(manifest).toHaveLength(1);
+    expect(manifest[0]?.path).toBe('ok.txt');
+    await expect(
+      buildEgressManifest(rawRoot, ['CREDEN~1.JSO']),
+    ).rejects.toMatchObject({ code: 'MATERIAL_NOT_ALLOWED' });
+    await expect(
+      buildEgressManifest(rawRoot, ['credentials.json']),
+    ).rejects.toMatchObject({ code: 'MATERIAL_NOT_ALLOWED' });
+  });
+
   it('rejects alias or trailing-dot leaves in controlled write preparation', async () => {
     const root = await makeTempRoot('pioneer-s1-write-');
     await writeFile(join(root, 'credentials.json'), 'secret', 'utf8');
