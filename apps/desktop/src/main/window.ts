@@ -1,6 +1,15 @@
-import { app, BrowserWindow, nativeTheme, screen } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  nativeTheme,
+  screen,
+  type BrowserWindowConstructorOptions,
+} from 'electron';
 import {
   DEFAULT_SETTINGS_PREFERENCES,
+  formatInitialThemeArg,
+  resolveTheme,
+  type ResolvedTheme,
   type ThemePreference,
 } from '../shared/contracts/settings';
 import type { LaunchWindowOptions } from './launch-profile';
@@ -9,18 +18,41 @@ import { secureMainWindow } from './security';
 export const LIGHT_WINDOW_BACKGROUND = '#F6F5F1';
 export const DARK_WINDOW_BACKGROUND = '#151A23';
 
+export function resolveInitialTheme(
+  theme: ThemePreference,
+  systemDark: boolean,
+): ResolvedTheme {
+  return resolveTheme(theme, systemDark);
+}
+
 export function resolveWindowBackgroundColor(
   theme: ThemePreference,
   systemDark: boolean,
 ): string {
-  switch (theme) {
-    case 'light':
-      return LIGHT_WINDOW_BACKGROUND;
-    case 'dark':
-      return DARK_WINDOW_BACKGROUND;
-    case 'system':
-      return systemDark ? DARK_WINDOW_BACKGROUND : LIGHT_WINDOW_BACKGROUND;
-  }
+  return resolveInitialTheme(theme, systemDark) === 'dark'
+    ? DARK_WINDOW_BACKGROUND
+    : LIGHT_WINDOW_BACKGROUND;
+}
+
+export function buildMainWindowAdditionalArguments(
+  theme: ThemePreference,
+  systemDark: boolean,
+): string[] {
+  return [formatInitialThemeArg(resolveInitialTheme(theme, systemDark))];
+}
+
+export function buildMainWindowWebPreferences(
+  preloadPath: string,
+  theme: ThemePreference,
+  systemDark: boolean,
+): NonNullable<BrowserWindowConstructorOptions['webPreferences']> {
+  return {
+    additionalArguments: buildMainWindowAdditionalArguments(theme, systemDark),
+    contextIsolation: true,
+    nodeIntegration: false,
+    preload: preloadPath,
+    sandbox: true,
+  };
 }
 
 export interface MainWindowOptions {
@@ -62,23 +94,20 @@ export const createMainWindow = ({
     window === undefined
       ? 800
       : Math.min(window.height, workArea?.height ?? window.height);
+  const systemDark = nativeTheme.shouldUseDarkColors;
   const mainWindow = new BrowserWindow({
-    backgroundColor: resolveWindowBackgroundColor(
-      theme,
-      nativeTheme.shouldUseDarkColors,
-    ),
+    backgroundColor: resolveWindowBackgroundColor(theme, systemDark),
     height,
     width,
     ...(window === undefined ? {} : { title: window.title }),
     ...(window?.icon === undefined ? {} : { icon: window.icon }),
     ...(background ? { focusable: false, opacity: 0, skipTaskbar: true } : {}),
     show: false,
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      preload: preloadPath,
-      sandbox: true,
-    },
+    webPreferences: buildMainWindowWebPreferences(
+      preloadPath,
+      theme,
+      systemDark,
+    ),
   });
 
   if (window !== undefined) {
