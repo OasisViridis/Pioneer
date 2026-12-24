@@ -47,7 +47,10 @@ import { RunManager } from '../../apps/desktop/src/main/harness/run-manager';
 import { createControlledAdapterFactory } from '../../apps/desktop/src/main/harness/controlled-adapter';
 import { executeReadOnlyTool } from '../../apps/desktop/src/main/harness/read-only-tools';
 import { ResultReviewService } from '../../apps/desktop/src/main/result-review';
-import { secureMainWindow } from '../../apps/desktop/src/main/security';
+import {
+  isAllowedRedirectUrl,
+  secureMainWindow,
+} from '../../apps/desktop/src/main/security';
 import {
   registerSessionStateIpc,
   snapshotMatchesRunContext,
@@ -364,6 +367,13 @@ describe('P0 #2 canonical leaf and 8.3 alias bypass', () => {
     ).rejects.toMatchObject({ code: 'MATERIAL_NOT_ALLOWED' });
   });
 
+  it('reports missing project roots as INVALID_REQUEST', async () => {
+    const root = await makeTempRoot('pioneer-s1-egress-missing-');
+    await expect(
+      buildEgressManifest(join(root, 'does-not-exist'), ['ok.txt']),
+    ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+  });
+
   it('rejects alias or trailing-dot leaves in controlled write preparation', async () => {
     const root = await makeTempRoot('pioneer-s1-write-');
     await writeFile(join(root, 'credentials.json'), 'secret', 'utf8');
@@ -506,6 +516,43 @@ describe('P2 #6 bounded pending grants and session revisions', () => {
       await manager.authorize(authorizeInput('session:flood1031', 4)),
     ).toEqual({ ok: false, code: 'STALE_REVISION' });
   });
+
+  it('retains revision watermarks for sessions holding an unspent grant', async () => {
+    let now = 20_000;
+    const manager = await createAuthorizeManager({
+      now: () => now,
+      grantMs: 1,
+    });
+    const kept = await manager.authorize(authorizeInput('session:kept', 5));
+    expect(kept.ok).toBe(true);
+    if (!kept.ok) return;
+    const grants = (
+      manager as unknown as {
+        grants: Map<string, { expiresAt: number }>;
+      }
+    ).grants;
+    const pending = grants.get(kept.authorization.grantId);
+    if (pending === undefined) throw new Error('missing pending grant');
+    pending.expiresAt = now + 1_000_000;
+    for (let index = 0; index < 1_030; index += 1) {
+      now += 10;
+      const reply = await manager.authorize(
+        authorizeInput(`session:grantflood${String(index)}`, 5),
+      );
+      expect(reply.ok).toBe(true);
+    }
+    const revisions = (
+      manager as unknown as {
+        sessionLastRevision: Map<string, number>;
+      }
+    ).sessionLastRevision;
+    expect(revisions.size).toBeLessThanOrEqual(1_024);
+    expect(revisions.has('session:kept')).toBe(true);
+    expect(await manager.authorize(authorizeInput('session:kept', 4))).toEqual({
+      ok: false,
+      code: 'STALE_REVISION',
+    });
+  });
 });
 
 describe('P2 #8 redirect and webview guards', () => {
@@ -528,12 +575,39 @@ describe('P2 #8 redirect and webview guards', () => {
 
     const redirect = listeners.get('will-redirect')?.[0];
     expect(redirect).toBeDefined();
-    const blockedRedirect = { preventDefault: vi.fn() };
-    redirect?.(blockedRedirect, 'https://evil.invalid/phish');
-    expect(blockedRedirect.preventDefault).toHaveBeenCalledTimes(1);
-    const allowedRedirect = { preventDefault: vi.fn() };
-    redirect?.(allowedRedirect, entryUrl);
-    expect(allowedRedirect.preventDefault).not.toHaveBeenCalled();
+    for (const allowed of [
+      entryUrl,
+      `${entryUrl}/`,
+      `${entryUrl}/#home`,
+      `${entryUrl}/index.html`,
+    ]) {
+      const event = { preventDefault: vi.fn() };
+      redirect?.(event, allowed);
+      expect(event.preventDefault).not.toHaveBeenCalled();
+    }
+    for (const blocked of [
+      'http://localhost:3017/other',
+      'http://localhost:3017/main_window2',
+      'https://evil.invalid/main_window/',
+      `${entryUrl}?next=https://evil.invalid`,
+      'not a url',
+    ]) {
+      const event = { preventDefault: vi.fn() };
+      redirect?.(event, blocked);
+      expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    }
+    expect(
+      isAllowedRedirectUrl(
+        'file:///C:/Pioneer/index.html#session=1',
+        'file:///C:/Pioneer/index.html',
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedRedirectUrl(
+        'file:///C:/Pioneer/other.html',
+        'file:///C:/Pioneer/index.html',
+      ),
+    ).toBe(false);
 
     const webview = listeners.get('will-attach-webview')?.[0];
     expect(webview).toBeDefined();

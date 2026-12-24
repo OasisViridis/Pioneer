@@ -84,7 +84,12 @@ export async function buildEgressManifest(
   if (requestedPaths.length > EGRESS_MATERIAL_LIMIT)
     throw new EgressMaterialError('INVALID_REQUEST');
   const root = normalizeRootPath(projectRoot);
-  const rootStat = await lstat(root);
+  let rootStat;
+  try {
+    rootStat = await lstat(root);
+  } catch {
+    throw new EgressMaterialError('INVALID_REQUEST');
+  }
   if (rootStat.isSymbolicLink() || !rootStat.isDirectory())
     throw new EgressMaterialError('INVALID_REQUEST');
   // An ancestor of the OS temp root may itself be a Windows 8.3 short name;
@@ -96,7 +101,12 @@ export async function buildEgressManifest(
   } catch {
     throw new EgressMaterialError('INVALID_REQUEST');
   }
-  const canonicalRootStat = await lstat(canonicalRoot);
+  let canonicalRootStat;
+  try {
+    canonicalRootStat = await lstat(canonicalRoot);
+  } catch {
+    throw new EgressMaterialError('INVALID_REQUEST');
+  }
   if (canonicalRootStat.isSymbolicLink() || !canonicalRootStat.isDirectory())
     throw new EgressMaterialError('INVALID_REQUEST');
   const seen = new Set<string>();

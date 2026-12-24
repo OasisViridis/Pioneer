@@ -386,7 +386,11 @@ export class RunManager {
       revoked: false,
     };
     this.grants.set(grantId, grant);
-    this.rememberSessionRevision(request.sessionId, request.revision);
+    this.rememberSessionRevision(
+      request.sessionId,
+      request.revision,
+      createdAt,
+    );
     return {
       ok: true,
       authorization: {
@@ -1666,16 +1670,34 @@ export class RunManager {
     return revision;
   }
 
-  private rememberSessionRevision(sessionId: string, revision: number): void {
+  private hasPendingGrantForSession(sessionId: string, now: number): boolean {
+    for (const record of this.grants.values()) {
+      if (
+        record.sessionId === sessionId &&
+        !record.consumed &&
+        !record.revoked &&
+        record.expiresAt > now
+      )
+        return true;
+    }
+    return false;
+  }
+
+  private rememberSessionRevision(
+    sessionId: string,
+    revision: number,
+    now: number,
+  ): void {
     this.sessionLastRevision.delete(sessionId);
     this.sessionLastRevision.set(sessionId, revision);
     if (this.sessionLastRevision.size <= MAX_SESSION_REVISIONS) return;
     for (const candidate of [...this.sessionLastRevision.keys()]) {
       if (this.sessionLastRevision.size <= MAX_SESSION_REVISIONS) break;
       if (candidate === sessionId) continue;
-      // Never drop the watermark of a session with a live run, so a late
-      // stale start cannot slip past revision monotonicity.
+      // Never drop the watermark of a session with a live run or an unspent
+      // grant, so a late stale authorize/start cannot slip past monotonicity.
       if (this.activeRunCountForSession(candidate) > 0) continue;
+      if (this.hasPendingGrantForSession(candidate, now)) continue;
       this.sessionLastRevision.delete(candidate);
     }
   }
