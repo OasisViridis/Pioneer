@@ -5,12 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   assembleRunHost,
+  createFileJournalStore,
   planRunHostAdapter,
   selectRunHostAdapter,
   type RunHostAdapterOverride,
   type RunHostEnvironment,
   type RunHostJournalIssue,
 } from '../../apps/desktop/src/main/run-host';
+import { RunJournal } from '../../apps/desktop/src/main/harness/run-journal';
 
 const developmentGate = {
   isPackaged: false,
@@ -234,6 +236,49 @@ describe('run host adapter selection', () => {
         expect(warnSpy.mock.calls[0]?.[0]).toContain(journalPath);
       } finally {
         warnSpy.mockRestore();
+      }
+    } finally {
+      await rm(userDataPath, { recursive: true, force: true });
+    }
+  });
+
+  it('treats ENOENT as an empty journal but fails closed on EACCES/EBUSY read errors without overwriting history', async () => {
+    const userDataPath = await mkdtemp(
+      join(tmpdir(), 'pioneer-run-host-enoent-'),
+    );
+    try {
+      // Missing journal file (ENOENT) opens cleanly as empty
+      const missingStore = createFileJournalStore(userDataPath);
+      await expect(missingStore.load()).resolves.toBeNull();
+      const emptyOpen = await RunJournal.open(missingStore);
+      expect(emptyOpen.outcome).toEqual({ ok: true });
+      expect(emptyOpen.journal.isAvailable()).toBe(true);
+
+      // Non-ENOENT errors (EACCES / EBUSY) must propagate so RunJournal marks LOAD_FAILED
+      for (const code of ['EACCES', 'EBUSY'] as const) {
+        const error = Object.assign(new Error(`simulated ${code}`), { code });
+        const lockedStore = createFileJournalStore(userDataPath, {
+          readFile: () => Promise.reject(error),
+        });
+        await expect(lockedStore.load()).rejects.toMatchObject({ code });
+        const opened = await RunJournal.open(lockedStore);
+        expect(opened.outcome).toEqual({ ok: false, reason: 'LOAD_FAILED' });
+        expect(opened.journal.isAvailable()).toBe(false);
+        await expect(
+          opened.journal.appendAccept({
+            kind: 'accept',
+            runId: 'run:blocked',
+            sessionId: 'session:s',
+            projectId: 'project:p',
+            revision: 1,
+            taskDigest: 'deadbeef',
+            adapter: 'controlled',
+            windowEpoch: 1,
+            rootRevision: 0,
+            requestId: 'req:blocked',
+            at: new Date('2026-12-24T00:00:00.000Z').toISOString(),
+          }),
+        ).resolves.toBe(false);
       }
     } finally {
       await rm(userDataPath, { recursive: true, force: true });

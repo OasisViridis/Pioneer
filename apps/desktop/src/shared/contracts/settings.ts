@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+import {
+  ExecutorDiagnosticSchema,
+  type ExecutorDiagnostic,
+} from './runtime-diagnostics';
+
+export type { ExecutorDiagnostic };
+
 export const SETTINGS_IPC_CHANNELS = {
   load: 'settings:load',
   savePreferences: 'settings:save-preferences',
@@ -127,8 +134,10 @@ export const SettingsExecutorInfoSchema = z
     kind: z.enum(['pi', 'controlled']),
     available: z.boolean(),
     modelName: z.string().nullable(),
-    /** Explains an unavailable executor; null while it is configured. */
+    /** Explains an unavailable executor or latest runtime failure; null while healthy. */
     reason: z.string().nullable(),
+    /** Structured sanitized diagnostic (preflight or latest runtime failure). */
+    diagnostic: ExecutorDiagnosticSchema.nullable().optional(),
   })
   .strict();
 

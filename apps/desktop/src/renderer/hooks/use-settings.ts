@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import { sanitizeDiagnosticText } from '../../shared/contracts/runtime-diagnostics';
 import {
   resolveTheme,
   type ResolvedTheme,
@@ -57,9 +58,8 @@ export function resolveEffectiveTheme(
 }
 
 function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message.length > 0
-    ? error.message
-    : fallback;
+  if (!(error instanceof Error) || error.message.length === 0) return fallback;
+  return sanitizeDiagnosticText(error.message, [], fallback);
 }
 
 /**

@@ -22,27 +22,47 @@ import {
 } from './harness/controlled-adapter';
 import {
   createPiAdapterFactory,
-  piCredentialPresent,
-  resolvePiRuntimeConfig,
+  diagnosePiPreflight,
 } from './harness/pi-adapter';
+import {
+  formatExecutorDiagnosticReason,
+  type ExecutorDiagnostic,
+} from '../shared/contracts/runtime-diagnostics';
+import type { SettingsExecutorInfo } from '../shared/contracts/settings';
 
 export function runJournalFilePath(userDataPath: string): string {
   return join(userDataPath, 'runs', 'journal.jsonl');
 }
 
+export interface FileJournalStoreDependencies {
+  readFile?: (path: string, encoding: 'utf-8') => Promise<string>;
+}
+
 /**
  * Atomic whole-file journal storage on top of the shared writer, so two writers
  * can never share one temporary file and a failed write leaves no fragment.
+ * Only a missing file (ENOENT) opens as empty; transient locks or permission
+ * errors (EACCES, EBUSY, EPERM, I/O) propagate so RunJournal fails closed
+ * instead of overwriting prior run history.
  */
-export function createFileJournalStore(userDataPath: string): RunJournalStore {
+export function createFileJournalStore(
+  userDataPath: string,
+  dependencies: FileJournalStoreDependencies = {},
+): RunJournalStore {
   const directory = join(userDataPath, 'runs');
   const file = runJournalFilePath(userDataPath);
+  const read =
+    dependencies.readFile ??
+    ((target: string, encoding: 'utf-8') => readFile(target, encoding));
   return {
     load: async () => {
       try {
-        return await readFile(file, 'utf-8');
-      } catch {
-        return null;
+        return await read(file, 'utf-8');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
+          return null;
+        }
+        throw error;
       }
     },
     save: async (content: string) => {
@@ -75,6 +95,8 @@ export interface AssembledRunHost {
   adapterKind: 'controlled' | 'pi';
   adapterAvailable: boolean;
   modelName: string | null;
+  /** Returns the current sanitized preflight or latest runtime diagnostic. */
+  getDiagnostic: () => ExecutorDiagnostic | null;
 }
 
 type RunManagerResolveProject = RunManagerDependencies['resolveProject'];
@@ -181,6 +203,7 @@ export async function assembleRunHost(dependencies: {
   let adapterFactory: HarnessAdapterFactory;
   let adapterAvailable: boolean;
   let modelName: string | null = null;
+  let latestDiagnostic: ExecutorDiagnostic | null = null;
 
   if (dependencies.adapterOverride !== undefined) {
     adapterAvailable = true;
@@ -195,14 +218,19 @@ export async function assembleRunHost(dependencies: {
           )
         : createControlledAdapterFactory();
   } else {
-    const config = resolvePiRuntimeConfig(environment);
-    adapterAvailable =
-      config !== null && piCredentialPresent(config, environment);
+    const preflight = diagnosePiPreflight(environment);
+    const config = preflight.config;
+    adapterAvailable = preflight.available;
+    latestDiagnostic = preflight.diagnostic;
     adapterFactory =
       config !== null
-        ? createPiAdapterFactory(config, environment)
+        ? createPiAdapterFactory(config, environment, {
+            onDiagnostic: (diagnostic) => {
+              latestDiagnostic = diagnostic;
+            },
+          })
         : (): never => {
-            throw new Error('Pi run adapter is not configured.');
+            throw new Error('Pi 执行器尚未完成配置。');
           };
     modelName = config?.modelId ?? null;
   }
@@ -249,5 +277,66 @@ export async function assembleRunHost(dependencies: {
     adapterKind,
     adapterAvailable,
     modelName,
+    getDiagnostic: () => latestDiagnostic,
+  };
+}
+
+/**
+ * Projects the assembled run host into the narrow Settings executor status
+ * snapshot. All diagnostics are pre-sanitized and contain zero credentials,
+ * stack traces, or local absolute paths.
+ */
+export function resolveRunHostExecutorInfo(
+  host: AssembledRunHost | null,
+): SettingsExecutorInfo {
+  if (host === null) {
+    const diagnostic: ExecutorDiagnostic = {
+      category: 'runtime_error',
+      summary: '本机执行器尚未初始化。',
+      nextStep: '请稍候片刻或重启应用后重试。',
+    };
+    return {
+      kind: 'pi',
+      available: false,
+      modelName: null,
+      reason: formatExecutorDiagnosticReason(diagnostic),
+      diagnostic,
+    };
+  }
+  const diagnostic = host.getDiagnostic();
+  if (host.adapterKind === 'controlled') {
+    return {
+      kind: 'controlled',
+      available: host.adapterAvailable,
+      modelName: host.modelName,
+      reason: host.adapterAvailable
+        ? null
+        : '受控测试适配器尚未就绪。请检查开发或验收启动参数后重试。',
+      diagnostic: null,
+    };
+  }
+  if (!host.adapterAvailable) {
+    const fallback: ExecutorDiagnostic = {
+      category: 'missing_credentials',
+      summary: '缺少模型运行时配置或 API 凭据。',
+      nextStep:
+        '请设置 PIONEER_PI_PROVIDER_ID、PIONEER_PI_MODEL_ID、PIONEER_PI_API_KEY_ENV 及对应 API Key 后重启应用。',
+    };
+    const effective = diagnostic ?? fallback;
+    return {
+      kind: 'pi',
+      available: false,
+      modelName: host.modelName,
+      reason: formatExecutorDiagnosticReason(effective),
+      diagnostic: effective,
+    };
+  }
+  return {
+    kind: 'pi',
+    available: true,
+    modelName: host.modelName,
+    reason:
+      diagnostic === null ? null : formatExecutorDiagnosticReason(diagnostic),
+    diagnostic,
   };
 }
