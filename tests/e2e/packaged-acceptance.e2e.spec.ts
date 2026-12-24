@@ -709,13 +709,11 @@ test('the packaged build completes one read-only run through the acceptance seam
     const runLogPanel = page.locator('.dock-panel[data-panel-id="runlog"]');
     await expect(runLogPanel).toBeVisible();
 
-    await page.locator('details.run-log summary').click();
-    const runLogDetails = page.locator('details.run-log');
-    const runStatusChip = runLogDetails.locator('.run-status');
+    const runStatusChip = page.locator('.v22-thread-status');
     await page
-      .getByRole('textbox', { name: '运行任务' })
+      .getByRole('textbox', { name: '给 Agent 的消息', exact: true })
       .fill('读取 alpha-app 的 README.md 并总结内容。');
-    await page.getByRole('button', { name: '启动运行' }).click();
+    await page.getByRole('button', { name: '发起运行', exact: true }).click();
 
     await expect(
       runLogPanel.getByText('工具请求：read_file', { exact: true }),
