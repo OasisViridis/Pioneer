@@ -13,6 +13,7 @@ import {
   recordedEditOf,
   recordedResultText,
   recordedVersionLabel,
+  resultReviewKey,
   reviewVerdict,
   shortSha,
   verdictText,
@@ -214,7 +215,10 @@ function OutputPreview({
             </p>
           )}
         </section>
-        <RevealResult review={review} />
+        <RevealResult
+          key={resultReviewKey(review.identity, review.path)}
+          review={review}
+        />
       </>
     );
   }

@@ -235,7 +235,7 @@
         "exportName": "SessionTabStrip",
         "path": "apps/desktop/src/renderer/components/SessionTabStrip.tsx",
         "commit": null,
-        "blob": "90e1fc3c91a1ef193bef2834cdc70b2af68a05ed",
+        "blob": "3e2c254c0380ae8d9d9ec9cee5c10a712e916fb5",
         "inAcceptedMain": false,
         "mainBlob": "01ce7abe75914f3b6b5a7696b7c1de7428e1780d",
         "props": {
