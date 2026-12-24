@@ -186,6 +186,12 @@ describe('Windows High Contrast and 200% DPI pre-flight', () => {
       '.v22-sidebar-search input:focus-visible',
       /outline-offset:\s*(?:1px|2px)/,
     );
+    expectRule(
+      rules,
+      '.composer.v22-composer:has(textarea:focus-visible)',
+      /outline:\s*2px solid Highlight/,
+    );
+    expectRule(rules, '.composer textarea:focus-visible', /outline:\s*none/);
 
     for (const selector of [
       '.v22-nav-btn--active',

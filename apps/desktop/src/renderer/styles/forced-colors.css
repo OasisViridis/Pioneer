@@ -155,9 +155,13 @@
   .permission-card__action:focus-visible,
   .panel-menu summary:focus-visible,
   .run-log summary:focus-visible,
-  .composer textarea:focus-visible {
+  .composer.v22-composer:has(textarea:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: 2px;
+  }
+
+  .composer textarea:focus-visible {
+    outline: none;
   }
 
   .v22-sidebar-search input:focus,
