@@ -3,6 +3,9 @@ export const INBOX_ANCHOR_SELECTOR = '[data-inbox-anchor]';
 export const POPOVER_FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+export type InboxDismissReason =
+  'escape' | 'close-button' | 'navigate' | 'outside-click';
+
 interface Focusable {
   focus(): void;
 }
@@ -36,13 +39,35 @@ export function focusInboxAnchor(doc: FocusQueryable = document): boolean {
   return true;
 }
 
-export function shouldRestorePopoverFocus(
+export function shouldRestoreInboxFocus(reason: InboxDismissReason): boolean {
+  return reason === 'escape' || reason === 'close-button';
+}
+
+export function dismissInboxPopover(
+  reason: InboxDismissReason,
+  close: () => void,
+  focusAnchor: () => unknown,
+): boolean {
+  close();
+  if (!shouldRestoreInboxFocus(reason)) return false;
+  focusAnchor();
+  return true;
+}
+
+export function isPopoverFocusLost(
   container: { contains(node: Node | null): boolean } | null,
   activeElement: Node | null,
 ): boolean {
   return (
     container !== null &&
-    activeElement !== null &&
-    container.contains(activeElement)
+    (activeElement === null || !container.contains(activeElement))
   );
+}
+
+export function restorePopoverFocusIfLost(
+  container: (FocusQueryable & { contains(node: Node | null): boolean }) | null,
+  activeElement: Node | null,
+): boolean {
+  if (!isPopoverFocusLost(container, activeElement)) return false;
+  return focusFirstPopoverControl(container);
 }

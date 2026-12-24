@@ -62,6 +62,34 @@ function completedEvent(seq: number): RunEvent {
   };
 }
 
+function failedEvent(seq: number): RunEvent {
+  return {
+    ...IDENTITY,
+    version: 1,
+    seq,
+    at: '2026-10-25T00:00:02.000Z',
+    source: 'host',
+    adapter: 'controlled',
+    body: { type: 'run.failed', code: 'START_FAILED' },
+  };
+}
+
+interface Deferred<T> {
+  readonly promise: Promise<T>;
+  resolve(value: T): void;
+  reject(reason: unknown): void;
+}
+
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 function authorizationReply(): ReturnType<RunPort['authorizeRun']> {
   return Promise.resolve({
     ok: true,
@@ -489,6 +517,156 @@ describe('run view stop rejection', () => {
       '运行请求失败，请重试',
     );
   });
+
+  it('does not overwrite a terminal state when stopRun resolves late', async () => {
+    const stop = deferred<RunStopReply>();
+    const port = createFakeRunPort({
+      getRunPage: pageOf({
+        status: 'running',
+        events: sequence(1, 1),
+        lastSeq: 1,
+        nextAfterSeq: 1,
+        hasMore: false,
+      }),
+      stopReply: { ok: true, status: 'running' },
+      stopRun: () => stop.promise,
+    });
+    const store = new RunViewStore(port);
+    await launch(store);
+    const stopping = store.stop({
+      sessionId: SESSION_ID,
+      projectId: PROJECT_ID,
+      revision: REVISION,
+    });
+    expect(store.get(SESSION_ID).phase).toBe('stopping');
+
+    port.emit({
+      page: pageOf({
+        status: 'completed',
+        events: [completedEvent(2)],
+        lastSeq: 2,
+        nextAfterSeq: 2,
+        hasMore: false,
+      }),
+    });
+    await flushBatches();
+    expect(store.get(SESSION_ID).phase).toBe('terminal');
+
+    stop.resolve({ ok: true, status: 'running' });
+    await stopping;
+
+    const state = store.get(SESSION_ID);
+    expect(state.phase).toBe('terminal');
+    expect(state.status).toBe('completed');
+    expect(state.rejectionCode).toBeNull();
+  });
+
+  it('does not overwrite a terminal state when stopRun rejects late', async () => {
+    const stop = deferred<RunStopReply>();
+    const port = createFakeRunPort({
+      getRunPage: pageOf({
+        status: 'running',
+        events: sequence(1, 1),
+        lastSeq: 1,
+        nextAfterSeq: 1,
+        hasMore: false,
+      }),
+      stopReply: { ok: true, status: 'running' },
+      stopRun: () => stop.promise,
+    });
+    const store = new RunViewStore(port);
+    await launch(store);
+    const stopping = store.stop({
+      sessionId: SESSION_ID,
+      projectId: PROJECT_ID,
+      revision: REVISION,
+    });
+
+    port.emit({
+      page: pageOf({
+        status: 'completed',
+        events: [completedEvent(2)],
+        lastSeq: 2,
+        nextAfterSeq: 2,
+        hasMore: false,
+      }),
+    });
+    await flushBatches();
+    expect(store.get(SESSION_ID).phase).toBe('terminal');
+
+    stop.reject(new Error('stop ipc failed late'));
+    await expect(stopping).resolves.toBeUndefined();
+
+    const state = store.get(SESSION_ID);
+    expect(state.phase).toBe('terminal');
+    expect(state.status).toBe('completed');
+    expect(state.rejectionCode).toBeNull();
+  });
+
+  it('does not overwrite a newly started run when stopRun is rejected late', async () => {
+    const stop = deferred<RunStopReply>();
+    let startCalls = 0;
+    let getRunCalls = 0;
+    const port = createFakeRunPort({
+      getRunPage: null,
+      stopReply: { ok: true, status: 'running' },
+      getRun: () => {
+        getRunCalls += 1;
+        return Promise.resolve(
+          getRunCalls === 1
+            ? pageOf({
+                status: 'running',
+                events: sequence(1, 1),
+                lastSeq: 1,
+                nextAfterSeq: 1,
+                hasMore: false,
+              })
+            : null,
+        );
+      },
+      startRun: () => {
+        startCalls += 1;
+        return Promise.resolve(
+          startCalls === 1
+            ? { ok: true, runId: RUN_ID }
+            : { ok: true, runId: 'run:beta' },
+        );
+      },
+      stopRun: () => stop.promise,
+    });
+    const store = new RunViewStore(port);
+    await launch(store);
+    expect(store.get(SESSION_ID).runId).toBe(RUN_ID);
+
+    const stopping = store.stop({
+      sessionId: SESSION_ID,
+      projectId: PROJECT_ID,
+      revision: REVISION,
+    });
+    port.emit({
+      page: pageOf({
+        status: 'completed',
+        events: [completedEvent(2)],
+        lastSeq: 2,
+        nextAfterSeq: 2,
+        hasMore: false,
+      }),
+    });
+    await flushBatches();
+    expect(store.get(SESSION_ID).phase).toBe('terminal');
+
+    await launch(store);
+    expect(store.get(SESSION_ID).runId).toBe('run:beta');
+    expect(store.get(SESSION_ID).phase).toBe('active');
+
+    stop.resolve({ ok: false, code: 'BINDING_MISMATCH' });
+    await stopping;
+
+    const state = store.get(SESSION_ID);
+    expect(state.runId).toBe('run:beta');
+    expect(state.phase).toBe('active');
+    expect(state.rejectionCode).toBeNull();
+  });
 });
 
 describe('run view launch IPC rejection', () => {
@@ -591,6 +769,86 @@ describe('run view launch IPC rejection', () => {
         revision: REVISION,
       },
     ]);
+  });
+
+  it('does not overwrite a terminal state when getRun rejects after convergence', async () => {
+    const getRun = deferred<RunPage | null>();
+    const port = createFakeRunPort({
+      getRunPage: null,
+      stopReply: { ok: true, status: 'completed' },
+      subscribeRun: () => Promise.resolve(true),
+      getRun: () => getRun.promise,
+    });
+    const store = new RunViewStore(port);
+    const running = launch(store);
+    await flushBatches();
+
+    port.emit({
+      page: pageOf({
+        status: 'completed',
+        events: [completedEvent(1)],
+        lastSeq: 1,
+        nextAfterSeq: 1,
+        hasMore: false,
+      }),
+    });
+    await flushBatches();
+    expect(store.get(SESSION_ID).phase).toBe('terminal');
+    expect(store.get(SESSION_ID).status).toBe('completed');
+
+    getRun.reject(new Error('get run ipc failed late'));
+    await expect(running).resolves.toBeUndefined();
+
+    const state = store.get(SESSION_ID);
+    expect(state.phase).toBe('terminal');
+    expect(state.status).toBe('completed');
+    expect(state.runId).toBe(RUN_ID);
+    expect(state.rejectionCode).toBeNull();
+    expect(state.events.map((event) => event.seq)).toEqual([1]);
+  });
+
+  it('cleans streamed state when getRun rejects after a live batch', async () => {
+    const getRun = deferred<RunPage | null>();
+    const port = createFakeRunPort({
+      getRunPage: null,
+      stopReply: { ok: true, status: 'running' },
+      subscribeRun: () => Promise.resolve(true),
+      getRun: () => getRun.promise,
+    });
+    const store = new RunViewStore(port);
+    const running = launch(store);
+    await flushBatches();
+
+    port.emit({
+      page: pageOf({
+        status: 'running',
+        events: [textEvent(1), failedEvent(2)],
+        lastSeq: 2,
+        nextAfterSeq: 2,
+        hasMore: false,
+      }),
+    });
+    await flushBatches();
+    expect(store.get(SESSION_ID).events).toHaveLength(2);
+    expect(store.get(SESSION_ID).failureCode).toBe('START_FAILED');
+
+    getRun.reject(new Error('get run ipc failed late'));
+    await expect(running).resolves.toBeUndefined();
+
+    const state = store.get(SESSION_ID);
+    expect(state.phase).toBe('error');
+    expect(state.rejectionCode).toBe(IPC_FAILURE_CODE);
+    expect(state.runId).toBeNull();
+    expect(state.status).toBeNull();
+    expect(state.events).toEqual([]);
+    expect(state.failureCode).toBeNull();
+    expect(port.unsubscribedRuns).toHaveLength(1);
+    const internals = store as unknown as {
+      runMeta: Map<string, unknown>;
+      lastSeqByRun: Map<string, number>;
+    };
+    expect(internals.runMeta.has(RUN_ID)).toBe(false);
+    expect(internals.lastSeqByRun.has(RUN_ID)).toBe(false);
   });
 });
 

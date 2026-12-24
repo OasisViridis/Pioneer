@@ -828,25 +828,36 @@ export class RunViewStore {
       // A rejected IPC call must not leave the view latched on authorizing or
       // active, which would disable the composer and start button forever.
       if (startedRunId !== null) {
+        const current = this.get(input.sessionId);
         this.releaseSubscription(input.sessionId, startedRunId);
+        if (
+          current.runId === startedRunId &&
+          isTerminalStatus(current.status)
+        ) {
+          return;
+        }
+        this.runMeta.delete(startedRunId);
+        this.lastSeqByRun.delete(startedRunId);
+        this.update(input.sessionId, {
+          phase: 'error',
+          rejectionCode: IPC_FAILURE_CODE,
+          runId: null,
+          projectId: null,
+          revision: null,
+          status: null,
+          authorization: null,
+          context: null,
+          contextState: 'idle',
+          contextError: false,
+          events: [],
+          failureCode: null,
+        });
+        return;
       }
-      this.update(
-        input.sessionId,
-        startedRunId === null
-          ? { phase: 'error', rejectionCode: IPC_FAILURE_CODE }
-          : {
-              phase: 'error',
-              rejectionCode: IPC_FAILURE_CODE,
-              runId: null,
-              projectId: null,
-              revision: null,
-              status: null,
-              authorization: null,
-              context: null,
-              contextState: 'idle',
-              contextError: false,
-            },
-      );
+      this.update(input.sessionId, {
+        phase: 'error',
+        rejectionCode: IPC_FAILURE_CODE,
+      });
     } finally {
       this.boundSessions.delete(input.sessionId);
     }
@@ -860,16 +871,26 @@ export class RunViewStore {
     const state = this.get(input.sessionId);
     if (state.runId === null) return;
     if (state.phase !== 'active') return;
+    const targetRunId = state.runId;
     const priorPhase = state.phase;
+    const isStale = (): boolean => {
+      const current = this.get(input.sessionId);
+      return (
+        current.runId !== targetRunId ||
+        current.phase !== 'stopping' ||
+        isTerminalStatus(current.status)
+      );
+    };
     this.update(input.sessionId, { phase: 'stopping', rejectionCode: null });
     try {
       const reply = await this.port.stopRun({
         sessionId: input.sessionId,
         projectId: state.projectId ?? input.projectId,
-        runId: state.runId,
+        runId: targetRunId,
         revision: state.revision ?? input.revision,
-        requestId: `stop:${state.runId}`,
+        requestId: `stop:${targetRunId}`,
       });
+      if (isStale()) return;
       if (reply.ok) {
         // Terminal status arrives via the event stream; stopping is local
         // truth only until main confirms convergence.
@@ -890,6 +911,7 @@ export class RunViewStore {
         });
       }
     } catch {
+      if (isStale()) return;
       this.update(input.sessionId, {
         phase: priorPhase,
         rejectionCode: IPC_FAILURE_CODE,

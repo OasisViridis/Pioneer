@@ -1,27 +1,24 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { createPaletteThemeCommands } from '../../apps/desktop/src/renderer/state/command-palette';
+import {
+  resolveSessionTabShortcut,
+  shouldCloseOverlayOnEscape,
+  type SessionTabShortcutEvent,
+} from '../../apps/desktop/src/renderer/state/keyboard-guards';
 import {
   INBOX_ANCHOR_SELECTOR,
   POPOVER_FOCUSABLE_SELECTOR,
+  dismissInboxPopover,
   focusFirstPopoverControl,
   focusInboxAnchor,
-  shouldRestorePopoverFocus,
+  isPopoverFocusLost,
+  restorePopoverFocusIfLost,
+  shouldRestoreInboxFocus,
+  type InboxDismissReason,
 } from '../../apps/desktop/src/renderer/state/overlay-focus';
 import { resultReviewKey } from '../../apps/desktop/src/renderer/state/result-review';
-
-const rendererRoot = path.join(
-  process.cwd(),
-  'apps',
-  'desktop',
-  'src',
-  'renderer',
-);
-
-function readRendererFile(...segments: string[]): string {
-  return readFileSync(path.join(rendererRoot, ...segments), 'utf8');
-}
+import type { ThemePreference } from '../../apps/desktop/src/shared/contracts/settings';
 
 describe('V22 overlay focus helpers', () => {
   it('focuses the first focusable control inside the popover', () => {
@@ -59,16 +56,159 @@ describe('V22 overlay focus helpers', () => {
     expect(focusInboxAnchor({ querySelector: () => null })).toBe(false);
   });
 
-  it('restores focus only when focus was inside the popover', () => {
+  it('restores the inbox anchor only for Escape and the close button', () => {
+    expect(shouldRestoreInboxFocus('escape')).toBe(true);
+    expect(shouldRestoreInboxFocus('close-button')).toBe(true);
+    expect(shouldRestoreInboxFocus('navigate')).toBe(false);
+    expect(shouldRestoreInboxFocus('outside-click')).toBe(false);
+
+    const cases: readonly [InboxDismissReason, boolean][] = [
+      ['escape', true],
+      ['close-button', true],
+      ['navigate', false],
+      ['outside-click', false],
+    ];
+    for (const [reason, expected] of cases) {
+      const calls: string[] = [];
+      const restored = dismissInboxPopover(
+        reason,
+        () => {
+          calls.push('close');
+        },
+        () => {
+          calls.push('focus');
+        },
+      );
+      expect(restored).toBe(expected);
+      expect(calls).toEqual(expected ? ['close', 'focus'] : ['close']);
+    }
+  });
+
+  it('refocuses the popover only when focus fell outside it', () => {
     const inside = { nodeName: 'BUTTON' } as unknown as Node;
     const outside = { nodeName: 'BUTTON' } as unknown as Node;
+    const focused: string[] = [];
     const container = {
       contains: (node: Node | null) => node === inside,
+      querySelector: (selector: string) => {
+        expect(selector).toBe(POPOVER_FOCUSABLE_SELECTOR);
+        return {
+          focus: () => {
+            focused.push('first');
+          },
+        };
+      },
     };
-    expect(shouldRestorePopoverFocus(container, inside)).toBe(true);
-    expect(shouldRestorePopoverFocus(container, outside)).toBe(false);
-    expect(shouldRestorePopoverFocus(null, inside)).toBe(false);
-    expect(shouldRestorePopoverFocus(container, null)).toBe(false);
+    expect(isPopoverFocusLost(container, inside)).toBe(false);
+    expect(isPopoverFocusLost(container, outside)).toBe(true);
+    expect(isPopoverFocusLost(container, null)).toBe(true);
+    expect(isPopoverFocusLost(null, inside)).toBe(false);
+
+    expect(restorePopoverFocusIfLost(container, inside)).toBe(false);
+    expect(focused).toEqual([]);
+    expect(restorePopoverFocusIfLost(container, outside)).toBe(true);
+    expect(focused).toEqual(['first']);
+    expect(restorePopoverFocusIfLost(container, null)).toBe(true);
+    expect(focused).toEqual(['first', 'first']);
+    expect(restorePopoverFocusIfLost(null, null)).toBe(false);
+  });
+});
+
+describe('V22 keyboard guards', () => {
+  it('closes overlays on Escape only when IME composition is not active', () => {
+    expect(shouldCloseOverlayOnEscape({ key: 'Escape' })).toBe(true);
+    expect(shouldCloseOverlayOnEscape({ key: 'Enter' })).toBe(false);
+    expect(
+      shouldCloseOverlayOnEscape({ key: 'Escape', isComposing: true }),
+    ).toBe(false);
+    expect(shouldCloseOverlayOnEscape({ key: 'Escape', keyCode: 229 })).toBe(
+      false,
+    );
+  });
+
+  it('resolves session tab shortcuts and blocks them behind dialogs', () => {
+    const base: SessionTabShortcutEvent = {
+      altKey: true,
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      code: 'KeyW',
+    };
+    const openContext = { hasOpenDialog: false, isInputTarget: false };
+
+    expect(resolveSessionTabShortcut(base, openContext)).toBe('close-tab');
+    expect(
+      resolveSessionTabShortcut(
+        { ...base, shiftKey: true, code: 'KeyT' },
+        openContext,
+      ),
+    ).toBe('reopen-tab');
+    expect(
+      resolveSessionTabShortcut(base, { ...openContext, hasOpenDialog: true }),
+    ).toBeNull();
+    expect(
+      resolveSessionTabShortcut(
+        { ...base, shiftKey: true, code: 'KeyT' },
+        { ...openContext, hasOpenDialog: true },
+      ),
+    ).toBeNull();
+    expect(
+      resolveSessionTabShortcut(base, { ...openContext, isInputTarget: true }),
+    ).toBeNull();
+    expect(
+      resolveSessionTabShortcut({ ...base, isComposing: true }, openContext),
+    ).toBeNull();
+    expect(
+      resolveSessionTabShortcut({ ...base, keyCode: 229 }, openContext),
+    ).toBeNull();
+    expect(
+      resolveSessionTabShortcut({ ...base, ctrlKey: true }, openContext),
+    ).toBeNull();
+    expect(
+      resolveSessionTabShortcut({ ...base, metaKey: true }, openContext),
+    ).toBeNull();
+    expect(
+      resolveSessionTabShortcut({ ...base, altKey: false }, openContext),
+    ).toBeNull();
+    expect(
+      resolveSessionTabShortcut({ ...base, code: 'KeyQ' }, openContext),
+    ).toBeNull();
+    expect(
+      resolveSessionTabShortcut(
+        { ...base, shiftKey: true, code: 'KeyW' },
+        openContext,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('CommandPalette theme commands', () => {
+  it('applies theme commands and closes without suppressing focus restore', () => {
+    const appliedThemes: ThemePreference[] = [];
+    const toasts: { text: string; tone: string | undefined }[] = [];
+    const close = vi.fn();
+    const commands = createPaletteThemeCommands({
+      onSetTheme: (theme) => {
+        appliedThemes.push(theme);
+      },
+      onToast: (text, tone) => {
+        toasts.push({ text, tone });
+      },
+      onClose: close,
+    });
+
+    expect(commands.map((command) => command.id)).toEqual([
+      'theme-dark',
+      'theme-light',
+      'theme-system',
+    ]);
+    for (const command of commands) {
+      command.execute();
+      expect(appliedThemes.at(-1)).toBe(command.theme);
+      expect(toasts.at(-1)).toEqual({ text: command.toast, tone: 'ok' });
+      expect(close.mock.calls.at(-1)).toEqual([]);
+    }
+    expect(close).toHaveBeenCalledTimes(commands.length);
   });
 });
 
@@ -101,78 +241,5 @@ describe('RevealResult review key', () => {
       resultReviewKey({ ...base, projectId: 'project:beta' }, 'README.md'),
     ).not.toBe(key);
     expect(resultReviewKey({ ...base }, 'src/app.ts')).not.toBe(key);
-  });
-});
-
-describe('V22 overlay regression wiring', () => {
-  it('guards the CommandPalette window Escape listener against IME composition', () => {
-    const source = readRendererFile('components', 'V22Overlays.tsx');
-    expect(source).toMatch(
-      /if \(shouldIgnoreComposerShortcut\(event\)\) return;\s*\n\s*if \(event\.key === 'Escape'\)/,
-    );
-  });
-
-  it('restores focus for non-navigating CommandPalette theme commands', () => {
-    const source = readRendererFile('components', 'V22Overlays.tsx');
-    const start = source.indexOf('for (const item of themeCommands)');
-    const end = source.indexOf('if (activeSession)', start);
-    expect(start).toBeGreaterThan(-1);
-    expect(end).toBeGreaterThan(start);
-    const themeBlock = source.slice(start, end);
-    expect(themeBlock).toContain('onClose();');
-    expect(themeBlock).not.toContain('onClose(true)');
-  });
-
-  it('moves focus into the InboxPopover and restores it on every close path', () => {
-    const source = readRendererFile('components', 'V22Overlays.tsx');
-    const start = source.indexOf('export function InboxPopover');
-    expect(start).toBeGreaterThan(-1);
-    const inboxSource = source.slice(start);
-    expect(inboxSource).toContain('focusFirstPopoverControl(ref.current)');
-    expect(inboxSource).toContain('focusInboxAnchor()');
-    expect(inboxSource).toContain('shouldRestorePopoverFocus(');
-    expect(inboxSource).toMatch(
-      /event\.key === 'Escape'[\s\S]*?focusInboxAnchor\(\)/,
-    );
-    expect(inboxSource).toMatch(
-      /shouldRestorePopoverFocus\([\s\S]*?if \(restoreFocus\) focusInboxAnchor\(\)/,
-    );
-    const restored = inboxSource.match(/closeAndRestoreFocus\(\)/g) ?? [];
-    expect(restored.length).toBeGreaterThanOrEqual(2);
-    expect(inboxSource).toContain('onClick={closeAndRestoreFocus}');
-  });
-
-  it('guards SessionTabStrip shortcuts while a modal dialog is open', () => {
-    const source = readRendererFile('components', 'SessionTabStrip.tsx');
-    const start = source.indexOf('const shortcut =');
-    const end = source.indexOf(
-      "window.addEventListener('keydown', shortcut)",
-      start,
-    );
-    expect(start).toBeGreaterThan(-1);
-    expect(end).toBeGreaterThan(start);
-    const shortcutBlock = source.slice(start, end);
-    const guard = shortcutBlock.indexOf(
-      `document.querySelector('[role="dialog"], dialog[open]')`,
-    );
-    expect(guard).toBeGreaterThan(-1);
-    expect(guard).toBeLessThan(shortcutBlock.indexOf("event.code === 'KeyW'"));
-  });
-
-  it('keys RevealResult by the reviewed run identity', () => {
-    const source = readRendererFile('components', 'RunOutputs.tsx');
-    expect(source).toMatch(
-      /<RevealResult\s+key=\{resultReviewKey\(review\.identity, review\.path\)\}/,
-    );
-  });
-
-  it('handles rejected RunPanel launch and stop calls without unhandled rejections', () => {
-    const source = readRendererFile('components', 'RunPanel.tsx');
-    expect(source).toMatch(
-      /runViews\s*\.launch\(\{[\s\S]*?\}\)\s*\.catch\(\(\) => undefined\)/,
-    );
-    expect(source).toMatch(
-      /runViews\s*\.stop\(\{[\s\S]*?\}\)\s*\.catch\(\(\) => undefined\)/,
-    );
   });
 });

@@ -19,6 +19,7 @@ import type {
 } from '../../shared/contracts/session-workspace';
 import { matchesSearchTokens } from '../state/command-palette';
 import { shouldIgnoreComposerShortcut } from '../state/composer-commands';
+import { resolveSessionTabShortcut } from '../state/keyboard-guards';
 import {
   resolveBranchOrigin,
   type BranchOriginView,
@@ -251,11 +252,12 @@ export function SessionTabStrip({
 
   useEffect(() => {
     const shortcut = (event: globalThis.KeyboardEvent): void => {
-      if (shouldIgnoreComposerShortcut(event) || isInputTarget(event.target))
-        return;
-      if (document.querySelector('[role="dialog"], dialog[open]')) return;
-      if (!event.altKey || event.ctrlKey || event.metaKey) return;
-      if (!event.shiftKey && event.code === 'KeyW') {
+      const action = resolveSessionTabShortcut(event, {
+        hasOpenDialog:
+          document.querySelector('[role="dialog"], dialog[open]') !== null,
+        isInputTarget: isInputTarget(event.target),
+      });
+      if (action === 'close-tab') {
         const activeTabId = state.activeTabId;
         if (activeTabId === 'library' || activeTabId === 'settings') return;
         event.preventDefault();
@@ -263,7 +265,7 @@ export function SessionTabStrip({
         dispatch({ type: 'CLOSE_TAB', tabId: activeTabId });
         return;
       }
-      if (event.shiftKey && event.code === 'KeyT') {
+      if (action === 'reopen-tab') {
         const [mostRecent] = state.closedSessionIds ?? [];
         if (!mostRecent) return;
         event.preventDefault();
