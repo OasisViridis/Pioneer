@@ -34,19 +34,35 @@ export function runJournalFilePath(userDataPath: string): string {
   return join(userDataPath, 'runs', 'journal.jsonl');
 }
 
+export interface FileJournalStoreDependencies {
+  readFile?: (path: string, encoding: 'utf-8') => Promise<string>;
+}
+
 /**
  * Atomic whole-file journal storage on top of the shared writer, so two writers
  * can never share one temporary file and a failed write leaves no fragment.
+ * Only a missing file (ENOENT) opens as empty; transient locks or permission
+ * errors (EACCES, EBUSY, EPERM, I/O) propagate so RunJournal fails closed
+ * instead of overwriting prior run history.
  */
-export function createFileJournalStore(userDataPath: string): RunJournalStore {
+export function createFileJournalStore(
+  userDataPath: string,
+  dependencies: FileJournalStoreDependencies = {},
+): RunJournalStore {
   const directory = join(userDataPath, 'runs');
   const file = runJournalFilePath(userDataPath);
+  const read =
+    dependencies.readFile ??
+    ((target: string, encoding: 'utf-8') => readFile(target, encoding));
   return {
     load: async () => {
       try {
-        return await readFile(file, 'utf-8');
-      } catch {
-        return null;
+        return await read(file, 'utf-8');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
+          return null;
+        }
+        throw error;
       }
     },
     save: async (content: string) => {

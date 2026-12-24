@@ -39,8 +39,15 @@ const ENV_SECRET = 'pioneer_live_secret_9f8e7d6c5b4a';
 const HOSTILE_LEAK_FRAGMENTS = [
   'sk-proj-1234567890abcdef',
   'Bearer super_secret_bearer_token_42',
+  'Bearer abcdef',
+  'Basic YWJjZGVm',
+  'sk-abcdef',
   'x-api-key: raw_header_secret_99',
   'x_api_key=raw_underscore_secret_88',
+  'OPENAI_API_KEY=abcd1234secret',
+  'DEEPSEEK_API_KEY: efgh5678secret',
+  'MY_ACCESS_TOKEN=ijkl9012secret',
+  'https://api.example.com/v1?key=querysecret42&model=deepseek-chat',
   'Authorization: Token token_scheme_secret_77',
   ENV_SECRET,
   'C:\\Users\\Oasis\\AppData\\Local\\Pioneer\\secret.json',
@@ -61,8 +68,15 @@ function assertDiagnosticClean(
   for (const leak of [
     'sk-proj-1234567890abcdef',
     'super_secret_bearer_token_42',
+    'Bearer abcdef',
+    'Basic YWJjZGVm',
+    'sk-abcdef',
     'raw_header_secret_99',
     'raw_underscore_secret_88',
+    'abcd1234secret',
+    'efgh5678secret',
+    'ijkl9012secret',
+    'querysecret42',
     'token_scheme_secret_77',
     ENV_SECRET,
     'C:\\Users\\Oasis',
@@ -208,6 +222,93 @@ describe('runtime diagnostic classification and zero-leak sanitization (#171)', 
     });
     expect(diagnostic.category).toBe('model_unreachable');
     assertDiagnosticClean(diagnostic, [ENV_SECRET]);
+  });
+
+  it('gives structured HTTP statuses strict precedence over message keywords and classifies plain AbortError as timeout', () => {
+    const authWithTimeoutMessage = Object.assign(
+      new Error('401 Unauthorized: request timed out while validating token'),
+      { status: 401 },
+    );
+    const authDiag = classifyPiRuntimeError(authWithTimeoutMessage, {
+      apiKeyEnv: 'DEEPSEEK_API_KEY',
+    });
+    expect(authDiag.category).toBe('missing_credentials');
+    assertDiagnosticClean(authDiag);
+
+    const notFoundWithRateMessage = Object.assign(
+      new Error('404 Not Found: rate limit header absent'),
+      { statusCode: 404 },
+    );
+    expect(classifyPiRuntimeError(notFoundWithRateMessage).category).toBe(
+      'model_unreachable',
+    );
+
+    const domAbort = new DOMException(
+      'This operation was aborted',
+      'AbortError',
+    );
+    const domAbortDiag = classifyPiRuntimeError(domAbort);
+    expect(domAbortDiag.category).toBe('timeout');
+    assertDiagnosticClean(domAbortDiag);
+
+    const plainAbort = Object.assign(new Error('This operation was aborted'), {
+      name: 'AbortError',
+    });
+    const plainAbortDiag = classifyPiRuntimeError(plainAbort);
+    expect(plainAbortDiag.category).toBe('timeout');
+    assertDiagnosticClean(plainAbortDiag);
+  });
+
+  it('redacts query params, prefixed env vars, and 6-char Bearer/Basic/sk tokens without false positives or ReDoS', () => {
+    const queryUrl =
+      'https://api.example.com/v1?key=abcd1234secret&model=deepseek-chat&token=tok98765#done';
+    const redactedQuery = sanitizeDiagnosticText(queryUrl);
+    expect(redactedQuery).toContain('model=deepseek-chat');
+    expect(redactedQuery).not.toContain('abcd1234secret');
+    expect(redactedQuery).not.toContain('tok98765');
+    expect(findDiagnosticLeak(queryUrl)).toBe('credential-query');
+    expect(findDiagnosticLeak(redactedQuery)).toBeNull();
+
+    const envVars =
+      'OPENAI_API_KEY=abcd1234secret DEEPSEEK_API_KEY: efgh5678secret MY_ACCESS_TOKEN=ijkl9012secret Authorization: Bearer abcdef Basic YWJjZGVm sk-abcdef';
+    const redactedEnv = sanitizeDiagnosticText(envVars);
+    for (const secret of [
+      'abcd1234secret',
+      'efgh5678secret',
+      'ijkl9012secret',
+      'abcdef',
+      'YWJjZGVm',
+    ]) {
+      expect(redactedEnv).not.toContain(secret);
+    }
+    expect(findDiagnosticLeak(envVars)).not.toBeNull();
+    expect(findDiagnosticLeak(redactedEnv)).toBeNull();
+    expect(findDiagnosticLeak('Authorization: Bearer abcdef')).toBe(
+      'credential-bearer',
+    );
+    expect(findDiagnosticLeak('Basic YWJjZGVm')).toBe('credential-basic');
+    expect(findDiagnosticLeak('sk-abcdef')).toBe('credential-sk');
+
+    // Benign JSON/telemetry fields must not trigger false positives
+    const benign =
+      'inputTokens: 120, outputTokens: null, tokenCount: 5, apiKeyEnv: DEEPSEEK_API_KEY, model=deepseek-chat';
+    expect(findDiagnosticLeak(benign)).toBeNull();
+    expect(sanitizeDiagnosticText(benign)).toBe(benign);
+
+    // 80 KiB adversarial ReDoS payloads must finish in O(n) linear time (< 200ms)
+    const adversarialParens = `\n    at foo ${'('.repeat(80_000)}`;
+    const adversarialRepeatedAt = 'at a ('.repeat(13_500);
+    const adversarialUnderscores = `${'a_'.repeat(40_000)}=value`;
+
+    const startedAt = performance.now();
+    expect(findDiagnosticLeak(adversarialParens)).toBeNull();
+    sanitizeDiagnosticText(adversarialParens);
+    expect(findDiagnosticLeak(adversarialRepeatedAt)).toBeNull();
+    sanitizeDiagnosticText(adversarialRepeatedAt);
+    expect(findDiagnosticLeak(adversarialUnderscores)).toBeNull();
+    sanitizeDiagnosticText(adversarialUnderscores);
+    const elapsedMs = performance.now() - startedAt;
+    expect(elapsedMs).toBeLessThan(200);
   });
 
   it('redacts API keys, headers, raw stacks, and absolute paths in sanitizeDiagnosticText', () => {

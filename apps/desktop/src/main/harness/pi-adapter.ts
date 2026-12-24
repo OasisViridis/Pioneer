@@ -425,8 +425,8 @@ function isTransportError(error: unknown): boolean {
 }
 
 export interface PiAdapterOptions {
-  /** Receives sanitized preflight/runtime diagnostics for the Settings UI. */
-  readonly onDiagnostic?: (diagnostic: ExecutorDiagnostic) => void;
+  /** Receives sanitized preflight/runtime diagnostics, or null when a run completes cleanly. */
+  readonly onDiagnostic?: (diagnostic: ExecutorDiagnostic | null) => void;
 }
 
 /** Pi run loop with tools bridged to the main-owned harness executor. */
@@ -441,7 +441,7 @@ export function createPiAdapterFactory(
     const rawApiKey = environment[config.apiKeyEnv];
     const secretValues =
       typeof rawApiKey === 'string' && rawApiKey.length > 0 ? [rawApiKey] : [];
-    const reportDiagnostic = (diagnostic: ExecutorDiagnostic): void => {
+    const reportDiagnostic = (diagnostic: ExecutorDiagnostic | null): void => {
       options?.onDiagnostic?.(diagnostic);
     };
 
@@ -592,6 +592,7 @@ export function createPiAdapterFactory(
               }
             }
           }
+          reportDiagnostic(null);
           return {
             status: 'success',
             usage: { inputTokens: null, outputTokens: null },

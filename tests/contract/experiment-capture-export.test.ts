@@ -900,5 +900,48 @@ describe('experiment capture de-identification gaps (Issue #160)', () => {
         },
       ]);
     }).toThrow(/stack-trace/);
+
+    // Query params, prefixed env assignments, and 6-char Bearer/Basic/sk tokens
+    const extendedSecrets = [
+      'https://api.example.com/v1?key=abcd1234secret&model=deepseek',
+      'OPENAI_API_KEY=abcd1234secret',
+      'DEEPSEEK_API_KEY: efgh5678secret',
+      'MY_ACCESS_TOKEN=ijkl9012secret',
+      'Authorization: Bearer abcdef',
+      'Basic YWJjZGVm',
+      'sk-abcdef',
+    ].join(' | ');
+    const redactedExtended = redactExperimentString(extendedSecrets);
+    expect(redactedExtended).toContain('model=deepseek');
+    for (const secret of [
+      'abcd1234secret',
+      'efgh5678secret',
+      'ijkl9012secret',
+      'abcdef',
+      'YWJjZGVm',
+    ]) {
+      expect(redactedExtended).not.toContain(secret);
+    }
+    expect(scanExperimentSensitiveValue(redactedExtended)).toBeNull();
+    expect(
+      scanExperimentSensitiveValue('https://api.example.com/v1?key=abcd1234'),
+    ).toBe('credential-query');
+    expect(scanExperimentSensitiveValue('OPENAI_API_KEY=abcd1234secret')).toBe(
+      'credential-assignment',
+    );
+    expect(scanExperimentSensitiveValue('Authorization: Bearer abcdef')).toBe(
+      'credential-bearer',
+    );
+    expect(scanExperimentSensitiveValue('sk-abcdef')).toBe('credential-sk');
+    expect(
+      scanExperimentSensitiveValue('inputTokens: 120, outputTokens: null'),
+    ).toBeNull();
+
+    // Linear-time stack redaction on 80 KiB adversarial input
+    const adversarial = `\n    at foo ${'('.repeat(80_000)}`;
+    const startedAt = performance.now();
+    expect(scanExperimentSensitiveValue(adversarial)).toBeNull();
+    expect(redactExperimentString(adversarial)).toBe(adversarial);
+    expect(performance.now() - startedAt).toBeLessThan(200);
   });
 });

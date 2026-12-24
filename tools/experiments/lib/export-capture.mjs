@@ -138,6 +138,228 @@ function hasUnredactedUrlUserinfo(value) {
   return false;
 }
 
+function isAsciiDigit(code) {
+  return code >= 48 && code <= 57;
+}
+
+function isStackIdentChar(code) {
+  return (
+    isWordChar(code) || code === 36 || code === 46 || code === 60 || code === 62
+  );
+}
+
+function endsWithLocationLineCol(segment) {
+  let end = segment.length;
+  if (end === 0) return false;
+  const hasClosingParen = segment.charCodeAt(end - 1) === 41;
+  if (hasClosingParen) end -= 1;
+
+  let index = end - 1;
+  let colDigits = 0;
+  while (index >= 0 && isAsciiDigit(segment.charCodeAt(index))) {
+    index -= 1;
+    colDigits += 1;
+  }
+  if (colDigits === 0 || index < 0 || segment.charCodeAt(index) !== 58) {
+    return false;
+  }
+  index -= 1;
+
+  let lineDigits = 0;
+  while (index >= 0 && isAsciiDigit(segment.charCodeAt(index))) {
+    index -= 1;
+    lineDigits += 1;
+  }
+  if (lineDigits === 0 || index < 0 || segment.charCodeAt(index) !== 58) {
+    return false;
+  }
+
+  let fileStart = 0;
+  if (hasClosingParen) {
+    const openParen = segment.lastIndexOf('(', index - 1);
+    if (openParen === -1) return false;
+    fileStart = openParen + 1;
+  }
+  const filePart = segment.slice(fileStart, index).trim();
+  if (filePart.length === 0) return false;
+  for (let pos = 0; pos < filePart.length; pos += 1) {
+    const code = filePart.charCodeAt(pos);
+    if (isAsciiAlpha(code) || code === 46 || code === 47 || code === 92) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isStackFrameLine(line) {
+  let start = 0;
+  while (
+    start < line.length &&
+    (line.charCodeAt(start) === 32 || line.charCodeAt(start) === 9)
+  ) {
+    start += 1;
+  }
+  if (line.charCodeAt(start) !== 97 || line.charCodeAt(start + 1) !== 116) {
+    return false;
+  }
+  const sep = line.charCodeAt(start + 2);
+  if (sep !== 32 && sep !== 9) return false;
+  return endsWithLocationLineCol(
+    line
+      .trimEnd()
+      .slice(start + 3)
+      .trimStart(),
+  );
+}
+
+function findInlineStackFrameSpans(line) {
+  const spans = [];
+  let searchFrom = 0;
+  while (searchFrom < line.length) {
+    const atIndex = line.indexOf('at', searchFrom);
+    if (atIndex === -1) break;
+    const afterAt = atIndex + 2;
+    const prevOk = atIndex === 0 || !isWordChar(line.charCodeAt(atIndex - 1));
+    const sep = line.charCodeAt(afterAt);
+    if (!prevOk || (sep !== 32 && sep !== 9)) {
+      searchFrom = afterAt;
+      continue;
+    }
+
+    let cursor = afterAt;
+    while (
+      cursor < line.length &&
+      (line.charCodeAt(cursor) === 32 || line.charCodeAt(cursor) === 9)
+    ) {
+      cursor += 1;
+    }
+    if (
+      line.startsWith('async ', cursor) ||
+      line.startsWith('async\t', cursor)
+    ) {
+      cursor += 6;
+      while (
+        cursor < line.length &&
+        (line.charCodeAt(cursor) === 32 || line.charCodeAt(cursor) === 9)
+      ) {
+        cursor += 1;
+      }
+    }
+    if (line.startsWith('new ', cursor) || line.startsWith('new\t', cursor)) {
+      cursor += 4;
+      while (
+        cursor < line.length &&
+        (line.charCodeAt(cursor) === 32 || line.charCodeAt(cursor) === 9)
+      ) {
+        cursor += 1;
+      }
+    }
+
+    const looksLikeBarePath =
+      line.startsWith('file:///', cursor) ||
+      line.charCodeAt(cursor) === 47 ||
+      (cursor + 2 < line.length &&
+        isAsciiAlpha(line.charCodeAt(cursor)) &&
+        line.charCodeAt(cursor + 1) === 58 &&
+        (line.charCodeAt(cursor + 2) === 47 ||
+          line.charCodeAt(cursor + 2) === 92));
+    if (looksLikeBarePath) {
+      let end = cursor;
+      while (
+        end < line.length &&
+        line.charCodeAt(end) !== 32 &&
+        line.charCodeAt(end) !== 9 &&
+        line.charCodeAt(end) !== 41
+      ) {
+        end += 1;
+      }
+      if (endsWithLocationLineCol(line.slice(cursor, end))) {
+        spans.push([atIndex, end]);
+        searchFrom = end;
+        continue;
+      }
+      searchFrom = Math.max(afterAt, end);
+      continue;
+    }
+
+    const nameStart = cursor;
+    while (cursor < line.length && isStackIdentChar(line.charCodeAt(cursor))) {
+      cursor += 1;
+    }
+    if (cursor > nameStart) {
+      let spaceEnd = cursor;
+      while (
+        spaceEnd < line.length &&
+        (line.charCodeAt(spaceEnd) === 32 || line.charCodeAt(spaceEnd) === 9)
+      ) {
+        spaceEnd += 1;
+      }
+      if (spaceEnd > cursor && line.charCodeAt(spaceEnd) === 40) {
+        let parenCursor = spaceEnd + 1;
+        while (
+          parenCursor < line.length &&
+          line.charCodeAt(parenCursor) !== 41 &&
+          line.charCodeAt(parenCursor) !== 40
+        ) {
+          parenCursor += 1;
+        }
+        if (
+          parenCursor < line.length &&
+          line.charCodeAt(parenCursor) === 41 &&
+          endsWithLocationLineCol(line.slice(spaceEnd, parenCursor + 1))
+        ) {
+          spans.push([atIndex, parenCursor + 1]);
+          searchFrom = parenCursor + 1;
+          continue;
+        }
+        searchFrom = parenCursor;
+        continue;
+      }
+    }
+
+    searchFrom = Math.max(afterAt, cursor);
+  }
+  return spans;
+}
+
+function redactStackFrames(value) {
+  const lines = value.split('\n');
+  const outLines = [];
+  for (const rawLine of lines) {
+    const hasCr = rawLine.endsWith('\r');
+    const line = hasCr ? rawLine.slice(0, -1) : rawLine;
+    if (isStackFrameLine(line)) {
+      outLines.push('[REDACTED:stack-trace]');
+      continue;
+    }
+    const spans = findInlineStackFrameSpans(line);
+    if (spans.length === 0) {
+      outLines.push(rawLine);
+      continue;
+    }
+    let rebuilt = '';
+    let cursor = 0;
+    for (const [start, end] of spans) {
+      rebuilt += line.slice(cursor, start);
+      rebuilt += '[REDACTED:stack-trace]';
+      cursor = end;
+    }
+    rebuilt += line.slice(cursor);
+    outLines.push(hasCr ? `${rebuilt}\r` : rebuilt);
+  }
+  return outLines.join('\n');
+}
+
+function hasStackFrame(value) {
+  for (const rawLine of value.split('\n')) {
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+    if (isStackFrameLine(line) || findInlineStackFrameSpans(line).length > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const REDACTION_RULES = Object.freeze([
   [
     /-----BEGIN ([A-Z ]*)PRIVATE KEY-----[\s\S]*?-----END \1PRIVATE KEY-----/g,
@@ -146,16 +368,16 @@ const REDACTION_RULES = Object.freeze([
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/g, '[REDACTED:credential-pem]'],
   [/-----END [A-Z ]*PRIVATE KEY-----/g, '[REDACTED:credential-pem]'],
   [
-    /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
+    /\bBearer\s+[A-Za-z0-9._~+/=-]{6,}/gi,
     'Bearer [REDACTED:credential-bearer]',
   ],
-  [/\bBasic\s+[A-Za-z0-9+/=]{12,}/gi, 'Basic [REDACTED:credential-basic]'],
+  [/\bBasic\s+[A-Za-z0-9+/=]{6,}/gi, 'Basic [REDACTED:credential-basic]'],
   [
     /\bAuthorization\b\s*:\s*(?!Bearer\b|Basic\b)(?:(?:Token|ApiKey|Api-Key|Key)\s+)?[^\s"',;]{4,}/gi,
     'Authorization: [REDACTED:credential-authorization]',
   ],
   [
-    /(^|[^A-Za-z0-9])sk-[`*_~]*[A-Za-z0-9_-]{8,}/g,
+    /(^|[^A-Za-z0-9])sk-[`*_~]*[A-Za-z0-9_-]{6,}/gi,
     '$1[REDACTED:credential-sk]',
   ],
   [
@@ -163,16 +385,12 @@ const REDACTION_RULES = Object.freeze([
     '[REDACTED:credential-token]',
   ],
   [
-    /\b(x[_-]?api[_-]?key|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|id[_-]?token|session[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd)\b(["']?\s*[:=]\s*)(["']?)([^\s"'&,;]{4,})\3/gi,
-    '$1$2$3[REDACTED:credential-assignment]$3',
+    /([?&](?:key|api[_-]?key|token|access[_-]?token|secret|signature)=)([^\s"'&#,;]{4,})/gi,
+    '$1[REDACTED:credential-query]',
   ],
   [
-    /(?:^|\r?\n)[ \t]*at[ \t]+[^\r\n]+?(?:\([^\r\n)]*:\d+:\d+\)|:\d+:\d+)\)?/g,
-    ' [REDACTED:stack-trace]',
-  ],
-  [
-    /\bat[ \t]+(?:new[ \t]+)?(?:[A-Za-z_$][\w$.<>]*[ \t]+\([^)\r\n]+:\d+:\d+\)|(?:file:\/\/\/|[A-Za-z]:[\\/]|\/)[^\s)\r\n]+:\d+:\d+)/g,
-    '[REDACTED:stack-trace]',
+    /(^|[^A-Za-z0-9_-])((?:[A-Za-z0-9]+[_-]){0,6}(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|bearer[_-]?token|id[_-]?token|session[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd)|(?:[A-Za-z0-9]+[_-]){1,6}(?:token|secret))\b(["']?\s*[:=]\s*)(["']?)([^\s"'&,;]{4,})\4/gi,
+    '$1$2$3$4[REDACTED:credential-assignment]$4',
   ],
   [
     /(^|[^A-Za-z0-9])%(?:USERPROFILE|HOMEPATH|APPDATA|LOCALAPPDATA|TEMP|TMP)%[\\/][^\s"'<>|?*\r\n]*/gi,
@@ -217,6 +435,7 @@ export function redactSensitiveString(value, { sensitiveRoots = [] } = {}) {
     output = output.replace(pattern, REDACTED_PATH);
   }
   output = redactUrlUserinfo(output);
+  output = redactStackFrames(output);
   for (const [pattern, replacement] of REDACTION_RULES) {
     output = output.replace(pattern, replacement);
   }
@@ -260,19 +479,32 @@ const EXTRA_SENSITIVE_PATTERNS = Object.freeze([
     test: (value) => /\bAKIA[0-9A-Z]{16}\b/.test(value),
   },
   {
+    name: 'credential-bearer',
+    test: (value) =>
+      /\bBearer\s+(?!\[REDACTED:)[A-Za-z0-9._~+/=-]{6,}/i.test(value),
+  },
+  {
+    name: 'credential-sk',
+    test: (value) =>
+      /(?:^|[^A-Za-z0-9])sk-[`*_~]*[A-Za-z0-9_-]{6,}/i.test(value),
+  },
+  {
+    name: 'credential-query',
+    test: (value) =>
+      /[?&](?:key|api[_-]?key|token|access[_-]?token|secret|signature)=(?!\[REDACTED:)[^\s"'&#,;]{4,}/i.test(
+        value,
+      ),
+  },
+  {
     name: 'credential-assignment',
     test: (value) =>
-      /\b(?:x[_-]?api[_-]?key|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|id[_-]?token|session[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd)\b["']?\s*[:=]\s*["']?(?!\[REDACTED:)[^\s"'&,;]{4,}/i.test(
+      /(?:^|[^A-Za-z0-9_-])(?:(?:[A-Za-z0-9]+[_-]){0,6}(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|bearer[_-]?token|id[_-]?token|session[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd)|(?:[A-Za-z0-9]+[_-]){1,6}(?:token|secret))\b["']?\s*[:=]\s*["']?(?!\[REDACTED:)[^\s"'&,;]{4,}/i.test(
         value,
       ),
   },
   {
     name: 'stack-trace',
-    test: (value) =>
-      /(?:^|\r?\n)[ \t]*at[ \t]+[^\r\n]+:\d+:\d+\)?/.test(value) ||
-      /\bat[ \t]+(?:new[ \t]+)?[A-Za-z_$][\w$.<>]*[ \t]+\([^)\r\n]+:\d+:\d+\)/.test(
-        value,
-      ),
+    test: (value) => hasStackFrame(value),
   },
   {
     name: 'windows-extended-path',
@@ -287,7 +519,7 @@ const EXTRA_SENSITIVE_PATTERNS = Object.freeze([
   },
   {
     name: 'credential-basic',
-    test: (value) => /\bBasic\s+[A-Za-z0-9+/=]{12,}/i.test(value),
+    test: (value) => /\bBasic\s+(?!\[REDACTED:)[A-Za-z0-9+/=]{6,}/i.test(value),
   },
   {
     name: 'credential-url-userinfo',

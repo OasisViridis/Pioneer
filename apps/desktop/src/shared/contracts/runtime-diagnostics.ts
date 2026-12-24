@@ -49,10 +49,242 @@ export const DIAGNOSTIC_CATEGORY_LABELS: Readonly<
 const SAFE_ENV_VAR_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 const MAX_DIAGNOSTIC_TEXT_LENGTH = 240;
 
-const STACK_FRAME_LINE_PATTERN =
-  /(?:^|\r?\n)[ \t]*at[ \t]+[^\r\n]+?(?:\([^\r\n)]*:\d+:\d+\)|:\d+:\d+)\)?/g;
-const INLINE_STACK_FRAME_PATTERN =
-  /\bat[ \t]+(?:new[ \t]+)?(?:[A-Za-z_$][\w$.<>]*[ \t]+\([^)\r\n]+:\d+:\d+\)|(?:file:\/\/\/|[A-Za-z]:[\\/]|\/)[^\s)\r\n]+:\d+:\d+)/g;
+function isAsciiDigit(code: number): boolean {
+  return code >= 48 && code <= 57;
+}
+
+function endsWithLocationLineCol(segment: string): boolean {
+  let end = segment.length;
+  if (end === 0) return false;
+  const hasClosingParen = segment.charCodeAt(end - 1) === 41; /* ) */
+  if (hasClosingParen) end -= 1;
+
+  let index = end - 1;
+  let colDigits = 0;
+  while (index >= 0 && isAsciiDigit(segment.charCodeAt(index))) {
+    index -= 1;
+    colDigits += 1;
+  }
+  if (colDigits === 0 || index < 0 || segment.charCodeAt(index) !== 58) {
+    return false;
+  }
+  index -= 1;
+
+  let lineDigits = 0;
+  while (index >= 0 && isAsciiDigit(segment.charCodeAt(index))) {
+    index -= 1;
+    lineDigits += 1;
+  }
+  if (lineDigits === 0 || index < 0 || segment.charCodeAt(index) !== 58) {
+    return false;
+  }
+
+  let fileStart = 0;
+  if (hasClosingParen) {
+    const openParen = segment.lastIndexOf('(', index - 1);
+    if (openParen === -1) return false;
+    fileStart = openParen + 1;
+  }
+  const filePart = segment.slice(fileStart, index).trim();
+  if (filePart.length === 0) return false;
+  // Require at least one letter, dot, or path separator so pure timestamps like (10:20:30) do not match.
+  for (let pos = 0; pos < filePart.length; pos += 1) {
+    const code = filePart.charCodeAt(pos);
+    if (
+      isAsciiAlpha(code) ||
+      code === 46 /* . */ ||
+      code === 47 /* / */ ||
+      code === 92 /* \ */
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isStackFrameLine(line: string): boolean {
+  let start = 0;
+  while (
+    start < line.length &&
+    (line.charCodeAt(start) === 32 || line.charCodeAt(start) === 9)
+  ) {
+    start += 1;
+  }
+  if (
+    line.charCodeAt(start) !== 97 /* a */ ||
+    line.charCodeAt(start + 1) !== 116 /* t */
+  ) {
+    return false;
+  }
+  const sep = line.charCodeAt(start + 2);
+  if (sep !== 32 && sep !== 9) return false;
+  const trimmedEnd = line.trimEnd();
+  return endsWithLocationLineCol(trimmedEnd.slice(start + 3).trimStart());
+}
+
+function isStackIdentChar(code: number): boolean {
+  return (
+    isWordChar(code) ||
+    code === 36 /* $ */ ||
+    code === 46 /* . */ ||
+    code === 60 /* < */ ||
+    code === 62 /* > */
+  );
+}
+
+/**
+ * Single-pass O(n) finder for inline JS/Node stack frames (e.g.
+ * `at fnName (file.ts:10:5)` or `at C:\app\file.ts:10:5`). Never backtracks
+ * across repeated `(` characters.
+ */
+function findInlineStackFrameSpans(line: string): [number, number][] {
+  const spans: [number, number][] = [];
+  let searchFrom = 0;
+  while (searchFrom < line.length) {
+    const atIndex = line.indexOf('at', searchFrom);
+    if (atIndex === -1) break;
+    const afterAt = atIndex + 2;
+    const prevOk = atIndex === 0 || !isWordChar(line.charCodeAt(atIndex - 1));
+    const sep = line.charCodeAt(afterAt);
+    if (!prevOk || (sep !== 32 && sep !== 9)) {
+      searchFrom = afterAt;
+      continue;
+    }
+
+    let cursor = afterAt;
+    while (
+      cursor < line.length &&
+      (line.charCodeAt(cursor) === 32 || line.charCodeAt(cursor) === 9)
+    ) {
+      cursor += 1;
+    }
+    if (
+      line.startsWith('async ', cursor) ||
+      line.startsWith('async\t', cursor)
+    ) {
+      cursor += 6;
+      while (
+        cursor < line.length &&
+        (line.charCodeAt(cursor) === 32 || line.charCodeAt(cursor) === 9)
+      ) {
+        cursor += 1;
+      }
+    }
+    if (line.startsWith('new ', cursor) || line.startsWith('new\t', cursor)) {
+      cursor += 4;
+      while (
+        cursor < line.length &&
+        (line.charCodeAt(cursor) === 32 || line.charCodeAt(cursor) === 9)
+      ) {
+        cursor += 1;
+      }
+    }
+
+    // Case 1: bare path location `at /path/file.ts:10:5` or `at C:\file.ts:10:5` or `at file:///...`
+    const looksLikeBarePath =
+      line.startsWith('file:///', cursor) ||
+      line.charCodeAt(cursor) === 47 /* / */ ||
+      (cursor + 2 < line.length &&
+        isAsciiAlpha(line.charCodeAt(cursor)) &&
+        line.charCodeAt(cursor + 1) === 58 /* : */ &&
+        (line.charCodeAt(cursor + 2) === 47 ||
+          line.charCodeAt(cursor + 2) === 92));
+    if (looksLikeBarePath) {
+      let end = cursor;
+      while (
+        end < line.length &&
+        line.charCodeAt(end) !== 32 &&
+        line.charCodeAt(end) !== 9 &&
+        line.charCodeAt(end) !== 41 /* ) */
+      ) {
+        end += 1;
+      }
+      if (endsWithLocationLineCol(line.slice(cursor, end))) {
+        spans.push([atIndex, end]);
+        searchFrom = end;
+        continue;
+      }
+      searchFrom = Math.max(afterAt, end);
+      continue;
+    }
+
+    // Case 2: `at fnName (file.ts:10:5)`
+    const nameStart = cursor;
+    while (cursor < line.length && isStackIdentChar(line.charCodeAt(cursor))) {
+      cursor += 1;
+    }
+    if (cursor > nameStart) {
+      let spaceEnd = cursor;
+      while (
+        spaceEnd < line.length &&
+        (line.charCodeAt(spaceEnd) === 32 || line.charCodeAt(spaceEnd) === 9)
+      ) {
+        spaceEnd += 1;
+      }
+      if (spaceEnd > cursor && line.charCodeAt(spaceEnd) === 40 /* ( */) {
+        let parenCursor = spaceEnd + 1;
+        while (
+          parenCursor < line.length &&
+          line.charCodeAt(parenCursor) !== 41 /* ) */ &&
+          line.charCodeAt(parenCursor) !== 40 /* ( */
+        ) {
+          parenCursor += 1;
+        }
+        if (
+          parenCursor < line.length &&
+          line.charCodeAt(parenCursor) === 41 /* ) */ &&
+          endsWithLocationLineCol(line.slice(spaceEnd, parenCursor + 1))
+        ) {
+          spans.push([atIndex, parenCursor + 1]);
+          searchFrom = parenCursor + 1;
+          continue;
+        }
+        searchFrom = parenCursor;
+        continue;
+      }
+    }
+
+    searchFrom = Math.max(afterAt, cursor);
+  }
+  return spans;
+}
+
+function redactStackFrames(value: string, replacement: string): string {
+  const lines = value.split('\n');
+  const outLines: string[] = [];
+  for (const rawLine of lines) {
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+    if (isStackFrameLine(line)) {
+      if (replacement.length > 0) outLines.push(replacement);
+      continue;
+    }
+    const spans = findInlineStackFrameSpans(line);
+    if (spans.length === 0) {
+      outLines.push(line);
+      continue;
+    }
+    let rebuilt = '';
+    let cursor = 0;
+    for (const [start, end] of spans) {
+      rebuilt += line.slice(cursor, start);
+      rebuilt += replacement;
+      cursor = end;
+    }
+    rebuilt += line.slice(cursor);
+    outLines.push(rebuilt);
+  }
+  return outLines.join('\n');
+}
+
+function hasStackFrame(value: string): boolean {
+  for (const rawLine of value.split('\n')) {
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+    if (isStackFrameLine(line) || findInlineStackFrameSpans(line).length > 0) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -161,7 +393,7 @@ const DIAGNOSTIC_REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/g, '[已脱敏]'],
   [/-----END [A-Z ]*PRIVATE KEY-----/g, '[已脱敏]'],
   [/\bBearer\s+[A-Za-z0-9._~+/=-]{6,}/gi, 'Bearer [已脱敏]'],
-  [/\bBasic\s+[A-Za-z0-9+/=]{10,}/gi, 'Basic [已脱敏]'],
+  [/\bBasic\s+[A-Za-z0-9+/=]{6,}/gi, 'Basic [已脱敏]'],
   [
     /\bAuthorization\b\s*:\s*(?!Bearer\b|Basic\b)(?:(?:Token|ApiKey|Api-Key|Key)\s+)?[^\s"',;]{4,}/gi,
     'Authorization: [已脱敏]',
@@ -172,11 +404,13 @@ const DIAGNOSTIC_REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
     '[已脱敏]',
   ],
   [
-    /\b(x[_-]?api[_-]?key|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|id[_-]?token|session[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd)\b(["']?\s*[:=]\s*)(["']?)([^\s"'&,;]{4,})\3/gi,
-    '$1$2$3[已脱敏]$3',
+    /([?&](?:key|api[_-]?key|token|access[_-]?token|secret|signature)=)([^\s"'&#,;]{4,})/gi,
+    '$1[已脱敏]',
   ],
-  [STACK_FRAME_LINE_PATTERN, ''],
-  [INLINE_STACK_FRAME_PATTERN, ''],
+  [
+    /(^|[^A-Za-z0-9_-])((?:[A-Za-z0-9]+[_-]){0,6}(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|bearer[_-]?token|id[_-]?token|session[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd)|(?:[A-Za-z0-9]+[_-]){1,6}(?:token|secret))\b(["']?\s*[:=]\s*)(["']?)([^\s"'&,;]{4,})\4/gi,
+    '$1$2$3$4[已脱敏]$4',
+  ],
   [/file:\/\/\/[^\s"'<>|?*\r\n]+/gi, '[已脱敏路径]'],
   [
     /(^|[^A-Za-z0-9])%(?:USERPROFILE|HOMEPATH|APPDATA|LOCALAPPDATA|TEMP|TMP)%[\\/][^\s"'<>|?*\r\n]*/gi,
@@ -213,7 +447,7 @@ const DIAGNOSTIC_LEAK_CHECKS: readonly {
   {
     name: 'credential-basic',
     test: (value) =>
-      /\bBasic\s+(?!\[已脱敏\]|\[REDACTED:)[A-Za-z0-9+/=]{10,}/i.test(value),
+      /\bBasic\s+(?!\[已脱敏\]|\[REDACTED:)[A-Za-z0-9+/=]{6,}/i.test(value),
   },
   {
     name: 'credential-authorization',
@@ -235,9 +469,16 @@ const DIAGNOSTIC_LEAK_CHECKS: readonly {
       ),
   },
   {
+    name: 'credential-query',
+    test: (value) =>
+      /[?&](?:key|api[_-]?key|token|access[_-]?token|secret|signature)=(?!\[已脱敏\]|\[REDACTED:)[^\s"'&#,;]{4,}/i.test(
+        value,
+      ),
+  },
+  {
     name: 'credential-assignment',
     test: (value) =>
-      /\b(?:x[_-]?api[_-]?key|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|id[_-]?token|session[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd)\b["']?\s*[:=]\s*["']?(?!\[已脱敏\]|\[REDACTED:)[^\s"'&,;]{4,}/i.test(
+      /(?:^|[^A-Za-z0-9_-])(?:(?:[A-Za-z0-9]+[_-]){0,6}(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|bearer[_-]?token|id[_-]?token|session[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd)|(?:[A-Za-z0-9]+[_-]){1,6}(?:token|secret))\b["']?\s*[:=]\s*["']?(?!\[已脱敏\]|\[REDACTED:)[^\s"'&,;]{4,}/i.test(
         value,
       ),
   },
@@ -247,11 +488,7 @@ const DIAGNOSTIC_LEAK_CHECKS: readonly {
   },
   {
     name: 'stack-trace',
-    test: (value) =>
-      /(?:^|\r?\n)[ \t]*at[ \t]+[^\r\n]+:\d+:\d+\)?/.test(value) ||
-      /\bat[ \t]+(?:new[ \t]+)?[A-Za-z_$][\w$.<>]*[ \t]+\([^)\r\n]+:\d+:\d+\)/.test(
-        value,
-      ),
+    test: (value) => hasStackFrame(value),
   },
   {
     name: 'windows-absolute-path',
@@ -301,13 +538,19 @@ export function sanitizeDiagnosticText(
     output = output.replace(new RegExp(escapeRegExp(secret), 'g'), '[已脱敏]');
   }
   output = redactUrlUserinfo(output);
+  output = redactStackFrames(output, '');
   for (const [pattern, replacement] of DIAGNOSTIC_REDACTION_RULES) {
     output = output.replace(pattern, replacement);
   }
   output = output.replace(/\s+/g, ' ').trim();
   if (output.length === 0) return fallback;
   if (output.length > MAX_DIAGNOSTIC_TEXT_LENGTH) {
-    output = `${output.slice(0, MAX_DIAGNOSTIC_TEXT_LENGTH - 1)}…`;
+    let cut = output.slice(0, MAX_DIAGNOSTIC_TEXT_LENGTH - 1);
+    const lastOpen = cut.lastIndexOf('[');
+    if (lastOpen !== -1 && lastOpen > cut.lastIndexOf(']')) {
+      cut = cut.slice(0, lastOpen);
+    }
+    output = `${cut.replace(/[\s:=]+$/, '').trimEnd()}…`;
   }
   return findDiagnosticLeak(output, secrets) === null ? output : fallback;
 }
@@ -557,9 +800,56 @@ export function classifyRuntimeError(
   const upperCodes = new Set(signals.codes.map((code) => code.toUpperCase()));
   const namesLower = signals.names.map((name) => name.toLowerCase());
 
-  // 1. Rate limit / HTTP 429
+  // Phase 1: Structured HTTP status codes take strict precedence over message heuristics.
+  if (signals.statuses.includes(429)) {
+    return sanitizeExecutorDiagnostic(
+      buildRateLimitedDiagnostic(),
+      options.secretValues,
+    );
+  }
+  if (signals.statuses.includes(408) || signals.statuses.includes(504)) {
+    return sanitizeExecutorDiagnostic(
+      buildTimeoutDiagnostic(),
+      options.secretValues,
+    );
+  }
+  if (signals.statuses.includes(401) || signals.statuses.includes(403)) {
+    return sanitizeExecutorDiagnostic(
+      buildMissingCredentialsDiagnostic(options.apiKeyEnv),
+      options.secretValues,
+    );
+  }
   if (
-    signals.statuses.includes(429) ||
+    signals.statuses.includes(404) ||
+    signals.statuses.includes(502) ||
+    signals.statuses.includes(503)
+  ) {
+    return sanitizeExecutorDiagnostic(
+      buildModelUnreachableDiagnostic(),
+      options.secretValues,
+    );
+  }
+
+  // Phase 2: Structured error codes and error names (including plain AbortError / TimeoutError).
+  if (
+    [...upperCodes].some((code) => TIMEOUT_ERROR_CODES.has(code)) ||
+    namesLower.includes('timeouterror') ||
+    namesLower.includes('aborterror')
+  ) {
+    return sanitizeExecutorDiagnostic(
+      buildTimeoutDiagnostic(),
+      options.secretValues,
+    );
+  }
+  if ([...upperCodes].some((code) => UNREACHABLE_ERROR_CODES.has(code))) {
+    return sanitizeExecutorDiagnostic(
+      buildModelUnreachableDiagnostic(),
+      options.secretValues,
+    );
+  }
+
+  // Phase 3: Message-level fallback heuristics.
+  if (
     /\b429\b|rate[_\s-]?limit|too many requests|quota[_\s-]?exceeded|insufficient[_\s-]?quota|throttl|retry[-\s]?after/i.test(
       combinedText,
     )
@@ -569,13 +859,7 @@ export function classifyRuntimeError(
       options.secretValues,
     );
   }
-
-  // 2. Timeout / HTTP 408 / 504
   if (
-    signals.statuses.includes(408) ||
-    signals.statuses.includes(504) ||
-    [...upperCodes].some((code) => TIMEOUT_ERROR_CODES.has(code)) ||
-    namesLower.includes('timeouterror') ||
     /\b408\b|\b504\b|timed?\s*out|timeout|deadline\s*exceeded|request\s+took\s+too\s+long|gateway\s+timeout/i.test(
       combinedText,
     )
@@ -585,29 +869,6 @@ export function classifyRuntimeError(
       options.secretValues,
     );
   }
-
-  // 3. Structured HTTP 401/403 takes precedence over message heuristics
-  if (signals.statuses.includes(401) || signals.statuses.includes(403)) {
-    return sanitizeExecutorDiagnostic(
-      buildMissingCredentialsDiagnostic(options.apiKeyEnv),
-      options.secretValues,
-    );
-  }
-
-  // 4. Structured unreachable status/code (404/502/503 or transport code)
-  if (
-    signals.statuses.includes(404) ||
-    signals.statuses.includes(502) ||
-    signals.statuses.includes(503) ||
-    [...upperCodes].some((code) => UNREACHABLE_ERROR_CODES.has(code))
-  ) {
-    return sanitizeExecutorDiagnostic(
-      buildModelUnreachableDiagnostic(),
-      options.secretValues,
-    );
-  }
-
-  // 5. Missing credentials / invalid API key from message text
   if (
     /\b401\b|\b403\b|unauthorized|forbidden|invalid[_\s-]?api[_\s-]?key|incorrect[_\s-]?api[_\s-]?key|missing[_\s-]?(?:api[_\s-]?key|credentials?)|authentication[_\s-]?(?:failed|error|required)|invalid[_\s-]?auth|(?:x-)?api[_\s-]?key\s+(?:is\s+)?(?:missing|required|invalid|expired)/i.test(
       combinedText,
@@ -618,8 +879,6 @@ export function classifyRuntimeError(
       options.secretValues,
     );
   }
-
-  // 6. Unreachable model / endpoint / network from message text
   if (
     /\b404\b|\b502\b|\b503\b|model[_\s-]?not[_\s-]?found|unknown[_\s-]?model|does\s+not\s+exist|fetch\s+failed|network|socket\s+hang\s+up|econnrefused|econnreset|enotfound|eai_again|unreachable|bad\s+gateway|service\s+unavailable|dns/i.test(
       combinedText,

@@ -425,7 +425,7 @@ describe('P2 Pi adapter (offline fakes, no credential)', () => {
       '    at streamSimple (C:\\Users\\Oasis\\pi-adapter.ts:310:15)';
 
     // (a) Missing credential at runtime
-    const missingCreds: ExecutorDiagnostic[] = [];
+    const missingCreds: (ExecutorDiagnostic | null)[] = [];
     const missingAdapter = createPiAdapterFactory(
       piConfig,
       {},
@@ -442,7 +442,7 @@ describe('P2 Pi adapter (offline fakes, no credential)', () => {
     expect(missingCreds[0]?.category).toBe('missing_credentials');
 
     // (b) Model unreachable (not found in catalog)
-    const missingModel: ExecutorDiagnostic[] = [];
+    const missingModel: (ExecutorDiagnostic | null)[] = [];
     feedback.getModelReturnsUndefined = true;
     const modelAdapter = createPiAdapterFactory(
       piConfig,
@@ -462,7 +462,7 @@ describe('P2 Pi adapter (offline fakes, no credential)', () => {
     expect(missingModel[0]?.category).toBe('model_unreachable');
 
     // (c) Timeout error thrown by SDK (transport disconnect path preserved)
-    const timeouts: ExecutorDiagnostic[] = [];
+    const timeouts: (ExecutorDiagnostic | null)[] = [];
     const messages: AdapterMessage[] = [];
     feedback.promptError = Object.assign(
       new Error(`ETIMEDOUT connecting to endpoint${leakySuffix}`),
@@ -486,7 +486,7 @@ describe('P2 Pi adapter (offline fakes, no credential)', () => {
     expect(timeouts[0]?.category).toBe('timeout');
 
     // (d) Rate limit via assistant stopReason='error' + leaky errorMessage
-    const rateLimits: ExecutorDiagnostic[] = [];
+    const rateLimits: (ExecutorDiagnostic | null)[] = [];
     feedback.stopReason = 'error';
     feedback.errorMessage = `429 Too Many Requests: rate_limit_exceeded${leakySuffix}`;
     const rateAdapter = createPiAdapterFactory(
@@ -523,11 +523,62 @@ describe('P2 Pi adapter (offline fakes, no credential)', () => {
       ...timeouts,
       ...rateLimits,
     ]) {
+      if (diagnostic === null) throw new Error('expected non-null diagnostic');
       const serialized = `${diagnostic.summary} ${diagnostic.nextStep}`;
       expect(findDiagnosticLeak(serialized, [secret])).toBeNull();
       expect(serialized).not.toContain(secret);
       expect(serialized).not.toContain('C:\\Users\\Oasis');
       expect(serialized).not.toContain('pi-adapter.ts:310:15');
     }
+
+    // (e) Subsequent healthy run clears stale diagnostic via onDiagnostic(null)
+    const lifecycleEvents: (ExecutorDiagnostic | null)[] = [];
+    const factory = createPiAdapterFactory(
+      piConfig,
+      { PIONEER_TEST_API_KEY: secret },
+      { onDiagnostic: (diagnostic) => lifecycleEvents.push(diagnostic) },
+    );
+    feedback.stopReason = 'error';
+    feedback.errorMessage = 'HTTP 429 rate limit';
+    const failing = factory(
+      context(() =>
+        Promise.resolve({
+          status: 'succeeded',
+          text: 'fixture',
+          truncated: false,
+        }),
+      ),
+      () => undefined,
+    );
+    try {
+      await failing.start();
+      await failing.quiescent;
+    } finally {
+      feedback.stopReason = 'stop';
+      feedback.errorMessage = undefined;
+      await failing.dispose();
+    }
+    expect(lifecycleEvents.at(-1)?.category).toBe('rate_limited');
+
+    const healthy = factory(
+      context(() =>
+        Promise.resolve({
+          status: 'succeeded',
+          text: 'fixture',
+          truncated: false,
+        }),
+      ),
+      () => undefined,
+    );
+    try {
+      await expect(healthy.start()).resolves.toEqual({
+        status: 'success',
+        usage: { inputTokens: null, outputTokens: null },
+      });
+      await healthy.quiescent;
+    } finally {
+      await healthy.dispose();
+    }
+    expect(lifecycleEvents.at(-1)).toBeNull();
   });
 });

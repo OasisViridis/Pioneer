@@ -88,8 +88,15 @@ function buildAbortedAndMixedFixture() {
     '/home/oasis/.ssh/id_rsa',
     '~/notes/key.txt',
     'https://tokensecret@api.example.com/v1',
+    'https://api.example.com/v1?key=querysecret42&model=deepseek-chat',
+    'OPENAI_API_KEY=openai9988secret',
+    'DEEPSEEK_API_KEY: deepseek7766secret',
+    'MY_ACCESS_TOKEN=accesstoken5544',
     'sk-1234567890abcdef',
+    'sk-abcdef',
     'Bearer bearertoken123456',
+    'Authorization: Bearer abcdef',
+    'Basic YWJjZGVm',
     'x-api-key: rawheader999',
     'x_api_key=underscorekey888',
     'Authorization: Token schemesecret777',
@@ -695,8 +702,15 @@ test('aborted, stopped, timeout, and missing-usage runs redact cleanly and recom
       '/home/oasis',
       '~/notes',
       'tokensecret',
+      'querysecret42',
+      'openai9988secret',
+      'deepseek7766secret',
+      'accesstoken5544',
       'sk-1234567890abcdef',
+      'sk-abcdef',
       'bearertoken123456',
+      'Bearer abcdef',
+      'YWJjZGVm',
       'rawheader999',
       'underscorekey888',
       'schemesecret777',
@@ -849,6 +863,13 @@ test('writeCaptureDirectory rejects leaked x-api-key, token-only URL userinfo, e
     };
 
     const leaks = [
+      ['https://api.example.com/v1?key=abcd1234secret', /credential-query/],
+      ['OPENAI_API_KEY=abcd1234secret', /credential-assignment/],
+      ['DEEPSEEK_API_KEY: abcd1234secret', /credential-assignment/],
+      ['MY_ACCESS_TOKEN=abcd1234secret', /credential-assignment/],
+      ['Authorization: Bearer abcdef', /credential-bearer/],
+      ['Basic YWJjZGVm', /credential-basic/],
+      ['sk-abcdef', /credential-sk/],
       ['x-api-key: rawsecret999', /credential-assignment/],
       ['x_api_key=underscoresecret888', /credential-assignment/],
       ['https://tokenonly@api.example.com/v1', /credential-url-userinfo/],
@@ -869,6 +890,24 @@ test('writeCaptureDirectory rejects leaked x-api-key, token-only URL userinfo, e
       );
       assert.equal(fs.existsSync(path.join(outDir, 'events.ndjson')), false);
     }
+
+    // Benign tokens/fields must never false-positive
+    assert.equal(
+      scanAdditionalSensitiveValue(
+        'inputTokens: 120, outputTokens: null, tokenCount: 5, model=deepseek-chat',
+      ),
+      null,
+    );
+
+    // 80 KiB adversarial ReDoS payload must complete in O(n) linear time (< 200ms)
+    const adversarial = `\n    at foo ${'('.repeat(80_000)}`;
+    const startedAt = performance.now();
+    assert.equal(scanAdditionalSensitiveValue(adversarial), null);
+    assert.equal(redactSensitiveString(adversarial), adversarial);
+    assert.ok(
+      performance.now() - startedAt < 200,
+      'stack-trace redaction/scanning exceeded 200ms on 80 KiB adversarial input',
+    );
   } finally {
     cleanup(root);
   }
