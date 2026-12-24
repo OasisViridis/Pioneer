@@ -1,0 +1,272 @@
+@media (forced-colors: active) {
+  .v22-palette,
+  .v22-inbox,
+  .v22-toast,
+  .v22-attention-strip,
+  .library-search,
+  .v22-quick-launch__form,
+  .v22-ws-menu,
+  .v22-composer-popover,
+  .v22-composer-menu,
+  .composer.v22-composer,
+  .v22-inspector-col,
+  .v22-inspector-menu,
+  .v22-closed-menu,
+  .session-branch-hint,
+  .v22-permission-card,
+  .v22-permission-card__facts,
+  .v22-permission-card__shield,
+  .permission-card,
+  .v22-btn--outline,
+  .v22-file-chip,
+  .v22-step-item__detail,
+  .v22-panel-details,
+  .v22-cap-row,
+  .run-material,
+  .capability-call,
+  .result-review-status,
+  .module-content.agent-changes .change-review__lines,
+  .v22-user-msg__bubble,
+  .v22-banner,
+  .v22-undo-bar,
+  .project-poster__button,
+  .project-poster__cover,
+  .v22-row-actions,
+  .settings-workspace,
+  .settings-panels,
+  .settings-shortcuts {
+    border: 1px solid CanvasText;
+    box-sizing: border-box;
+  }
+
+  .v22-sidebar-search input,
+  .v22-thread-row__rename,
+  .session-title-edit input {
+    border: 1px solid CanvasText;
+    box-sizing: border-box;
+  }
+
+  .v22-kbd,
+  .v22-kbd-inline,
+  .v22-ws-badge,
+  .workspace-mark--small,
+  .v22-inbox-badge,
+  .v22-pending-pill,
+  .v22-env-pill,
+  .project-poster__lock,
+  .project-poster__pin,
+  .project-poster__kind,
+  .project-poster__running,
+  .v22-diff-test-pill,
+  .run-material__state,
+  .v22-cap-pill,
+  .capability-state,
+  .settings-badge,
+  .session-branch-badge {
+    border: 1px solid CanvasText;
+    box-sizing: border-box;
+  }
+
+  .v22-kbd,
+  .v22-kbd-inline,
+  .v22-ws-badge,
+  .workspace-mark--small,
+  .v22-inbox-badge,
+  .v22-pending-pill,
+  .v22-env-pill,
+  .project-poster__lock,
+  .project-poster__pin,
+  .project-poster__kind,
+  .project-poster__running,
+  .v22-diff-test-pill,
+  .run-material__state,
+  .v22-cap-pill,
+  .capability-state,
+  .settings-badge,
+  .session-branch-badge {
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .button--primary,
+  .v22-btn--primary,
+  .permission-card__action--primary,
+  .v22-quick-launch__send,
+  .v22-scroll-pill {
+    background: Highlight;
+    border: 1px solid Highlight;
+    box-sizing: border-box;
+    color: HighlightText;
+  }
+
+  .button--primary *,
+  .v22-btn--primary *,
+  .permission-card__action--primary *,
+  .v22-quick-launch__send *,
+  .v22-scroll-pill * {
+    color: HighlightText;
+  }
+
+  .v22-undo-bar {
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .v22-undo-bar__btn,
+  .v22-undo-bar__dismiss {
+    border: 1px solid CanvasText;
+    box-sizing: border-box;
+    color: CanvasText;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [role='tab']:focus-visible,
+  [role='option']:focus-visible,
+  [role='radio']:focus-visible,
+  [role='switch']:focus-visible,
+  [tabindex]:focus-visible,
+  .settings-panel:focus-visible,
+  .settings-seg__option:has(input:focus-visible),
+  .permission-card__action:focus-visible,
+  .panel-menu summary:focus-visible,
+  .run-log summary:focus-visible,
+  .composer textarea:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .v22-sidebar-search input:focus,
+  .v22-sidebar-search input:focus-visible,
+  .library-search input:focus,
+  .library-search input:focus-visible,
+  .v22-quick-launch__input:focus,
+  .v22-quick-launch__input:focus-visible,
+  .v22-palette__search input:focus,
+  .v22-palette__search input:focus-visible,
+  .v22-nav-btn:focus-visible,
+  .v22-thread-row__btn:focus-visible,
+  .v22-resting-row__btn:focus-visible,
+  .v22-footer-tab:focus-visible,
+  .v22-palette__item:focus-visible,
+  .v22-composer-option:focus-visible,
+  .v22-inspector-tab__btn:focus-visible,
+  .settings-nav__tab:focus-visible,
+  .v22-seg-btn:focus-visible,
+  .v22-icon-btn:focus-visible,
+  .v22-toolbar-btn:focus-visible,
+  .v22-chip-btn:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  .library-search:focus-within,
+  .v22-quick-launch__form:focus-within,
+  .composer.v22-composer:focus-within {
+    border-color: Highlight;
+  }
+
+  .v22-nav-btn--active,
+  .v22-nav-btn[aria-selected='true'],
+  .v22-thread-row__btn--active,
+  .v22-thread-row__btn[aria-selected='true'],
+  .v22-resting-row__btn--active,
+  .v22-resting-row__btn[aria-selected='true'],
+  .v22-footer-tab--active,
+  .v22-footer-tab[aria-selected='true'],
+  .v22-icon-btn--active,
+  .v22-toolbar-btn--active,
+  .v22-chip-btn--open,
+  .v22-inspector-tab--active,
+  .v22-inspector-tab:has([aria-selected='true']) {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  .project-poster--selected .project-poster__button,
+  .project-poster__button[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    border-color: Highlight;
+  }
+
+  .v22-palette__item--selected,
+  .v22-palette__item--selected:hover,
+  .v22-palette__item[aria-selected='true'],
+  .v22-palette__item[aria-selected='true']:hover,
+  .v22-composer-option--active,
+  .v22-composer-option--active:hover,
+  .v22-composer-option[aria-selected='true'],
+  .v22-composer-option[aria-selected='true']:hover,
+  .v22-seg-btn--active,
+  .v22-seg-btn--active:hover,
+  .v22-seg-btn[aria-checked='true'],
+  .v22-seg-btn[aria-checked='true']:hover,
+  .settings-nav__tab[aria-selected='true'],
+  .settings-seg__option:has(input:checked),
+  .run-outputs .local-tabs [role='tab'][aria-selected='true'],
+  .v22-ws-menu__item[aria-checked='true'],
+  .v22-ws-menu__item[aria-checked='true']:hover,
+  .v22-inspector-menu__item[aria-checked='true'],
+  .v22-inspector-menu__item[aria-checked='true']:hover,
+  .v22-composer-menu__item[aria-checked='true'],
+  .v22-composer-menu__item[aria-checked='true']:hover {
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+
+  .v22-palette__item--selected .v22-palette__item-label,
+  .v22-palette__item--selected .v22-palette__item-hint,
+  .v22-palette__item--selected .v22-palette__item-icon,
+  .v22-palette__item[aria-selected='true'] .v22-palette__item-label,
+  .v22-palette__item[aria-selected='true'] .v22-palette__item-hint,
+  .v22-palette__item[aria-selected='true'] .v22-palette__item-icon,
+  .v22-composer-option--active *,
+  .v22-composer-option[aria-selected='true'] *,
+  .v22-seg-btn--active *,
+  .v22-seg-btn[aria-checked='true'] *,
+  .settings-seg__option:has(input:checked) span,
+  .v22-ws-menu__item[aria-checked='true'] *,
+  .v22-inspector-menu__item[aria-checked='true'] *,
+  .v22-composer-menu__item[aria-checked='true'] * {
+    color: HighlightText;
+  }
+
+  .v22-ws-menu__item[aria-checked='true'] .v22-ws-menu__ro {
+    border-color: HighlightText;
+  }
+
+  .settings-switch__track {
+    border: 1px solid CanvasText;
+  }
+
+  .settings-switch__thumb {
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+
+  .settings-switch[aria-checked='true'] .settings-switch__track {
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  .v22-status-dot,
+  .v22-status-dot--pulse,
+  .v22-thread-row__status[data-tone] .v22-status-dot,
+  .v22-thread-status[data-tone] .v22-status-dot,
+  .v22-inbox__item-reason[data-tone] .v22-status-dot,
+  .project-poster__dot,
+  .project-poster__dot[data-tone],
+  .session-list__dot,
+  .v22-attention-strip__dot,
+  .v22-seal-dot {
+    background: CanvasText;
+    border: 1px solid CanvasText;
+    box-sizing: border-box;
+  }
+}
