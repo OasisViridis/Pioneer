@@ -224,6 +224,11 @@ export interface RunManagerDependencies {
 const encoder = new TextEncoder();
 const bytesOf = (value: string): number => encoder.encode(value).byteLength;
 
+/** Cap for unspent authorization grants; expired/consumed entries prune first. */
+const MAX_PENDING_GRANTS = 64;
+/** Cap for per-session revision watermarks; active-run sessions are retained. */
+const MAX_SESSION_REVISIONS = 1024;
+
 function defaultRandomId(prefix: string): string {
   return `${prefix}:${randomBytes(16).toString('hex')}`;
 }
@@ -342,7 +347,7 @@ export class RunManager {
     );
     if (epoch === null || epoch !== request.windowEpoch)
       return { ok: false, code: 'BINDING_MISMATCH' };
-    const lastRevision = this.sessionLastRevision.get(request.sessionId) ?? 0;
+    const lastRevision = this.sessionRevisionOf(request.sessionId);
     if (request.revision < lastRevision)
       return { ok: false, code: 'STALE_REVISION' };
 
@@ -359,8 +364,11 @@ export class RunManager {
       (materials.length !== 1 || !this.dependencies.editDependencies)
     )
       return { ok: false, code: 'INVALID_REQUEST' };
-    const grantId = this.randomId('grant');
     const createdAt = this.now();
+    this.pruneGrants(createdAt);
+    if (this.grants.size >= MAX_PENDING_GRANTS)
+      return { ok: false, code: 'CAPACITY_EXCEEDED' };
+    const grantId = this.randomId('grant');
     const grant: GrantRecord = {
       grantId,
       sessionId: request.sessionId,
@@ -378,8 +386,7 @@ export class RunManager {
       revoked: false,
     };
     this.grants.set(grantId, grant);
-    this.pruneGrants();
-    this.sessionLastRevision.set(request.sessionId, request.revision);
+    this.rememberSessionRevision(request.sessionId, request.revision);
     return {
       ok: true,
       authorization: {
@@ -485,10 +492,7 @@ export class RunManager {
       grant.windowEpoch !== context.windowEpoch
     )
       return { ok: false, code: 'AUTHORIZATION_REQUIRED' };
-    if (
-      request.expectedRevision <
-      (this.sessionLastRevision.get(request.sessionId) ?? 0)
-    )
+    if (request.expectedRevision < this.sessionRevisionOf(request.sessionId))
       return { ok: false, code: 'STALE_REVISION' };
     const task = grant.task;
 
@@ -1645,14 +1649,34 @@ export class RunManager {
     }
   }
 
-  /** Keeps the grant table bounded; a consumed/expired grant is never reusable. */
-  private pruneGrants(): void {
-    if (this.grants.size <= 64) return;
-    const now = this.now();
+  /** Keeps only unspent, unexpired grants so the table stays bounded. */
+  private pruneGrants(now: number): void {
     for (const [grantId, record] of this.grants) {
-      if (this.grants.size <= 64) break;
       if (record.consumed || record.revoked || record.expiresAt <= now)
         this.grants.delete(grantId);
+    }
+  }
+
+  private sessionRevisionOf(sessionId: string): number {
+    const revision = this.sessionLastRevision.get(sessionId);
+    if (revision === undefined) return 0;
+    // Refresh insertion order so the cap evicts the least recently used.
+    this.sessionLastRevision.delete(sessionId);
+    this.sessionLastRevision.set(sessionId, revision);
+    return revision;
+  }
+
+  private rememberSessionRevision(sessionId: string, revision: number): void {
+    this.sessionLastRevision.delete(sessionId);
+    this.sessionLastRevision.set(sessionId, revision);
+    if (this.sessionLastRevision.size <= MAX_SESSION_REVISIONS) return;
+    for (const candidate of [...this.sessionLastRevision.keys()]) {
+      if (this.sessionLastRevision.size <= MAX_SESSION_REVISIONS) break;
+      if (candidate === sessionId) continue;
+      // Never drop the watermark of a session with a live run, so a late
+      // stale start cannot slip past revision monotonicity.
+      if (this.activeRunCountForSession(candidate) > 0) continue;
+      this.sessionLastRevision.delete(candidate);
     }
   }
 

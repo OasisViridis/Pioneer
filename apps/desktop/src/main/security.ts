@@ -36,6 +36,12 @@ export function secureMainWindow(
   mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
     if (targetUrl !== entryUrl) event.preventDefault();
   });
+  mainWindow.webContents.on('will-redirect', (event, targetUrl) => {
+    if (targetUrl !== entryUrl) event.preventDefault();
+  });
+  mainWindow.webContents.on('will-attach-webview', (event) => {
+    event.preventDefault();
+  });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   if (!isPackagedRendererUrl(entryUrl)) {
     mainWindow.webContents.session.webRequest.onHeadersReceived(
