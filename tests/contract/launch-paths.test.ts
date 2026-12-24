@@ -1,11 +1,5 @@
-import {
-  mkdir,
-  mkdtemp,
-  realpath,
-  rm,
-  symlink,
-  writeFile,
-} from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -66,19 +60,21 @@ describe('launch path validation', () => {
       throw error;
     }
 
-    expect(
-      requireExistingAbsoluteDirectory('PIONEER_E2E_ROOT', linkedDirectory),
-    ).toBe(await realpath(realDirectory));
+    const canonical = requireExistingAbsoluteDirectory(
+      'PIONEER_E2E_ROOT',
+      linkedDirectory,
+    );
+
+    expect(canonical).toBe(realpathSync(realDirectory));
+    expect(canonical).not.toBe(linkedDirectory);
   });
 
-  it('rejects a sibling directory that shares a prefix and accepts equality', (context) => {
-    if (process.platform !== 'win32') {
-      context.skip();
-      return;
-    }
-    expect(isPathInsideOrEqual('C:\\alpha', 'C:\\alpha2')).toBe(false);
-    expect(isPathInsideOrEqual('C:\\alpha', 'C:\\alpha')).toBe(true);
-    expect(isPathInsideOrEqual('C:\\alpha', 'C:\\alpha\\nested')).toBe(true);
+  it('rejects a sibling directory that shares a prefix and accepts equality', () => {
+    const parent = process.platform === 'win32' ? 'C:\\alpha' : '/alpha';
+    const sibling = `${parent}2`;
+    expect(isPathInsideOrEqual(parent, sibling)).toBe(false);
+    expect(isPathInsideOrEqual(parent, parent)).toBe(true);
+    expect(isPathInsideOrEqual(parent, join(parent, 'nested'))).toBe(true);
   });
 
   it('folds path case on Windows', (context) => {
