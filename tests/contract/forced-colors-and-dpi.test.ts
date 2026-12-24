@@ -229,6 +229,27 @@ describe('Windows High Contrast and 200% DPI pre-flight', () => {
     }
   });
 
+  it('keeps primary button hover contrast inside forced-colors', async () => {
+    const css = await readFile(forcedColorsPath, 'utf8');
+    const rules = parseRules(forcedColorsBodies(css).join('\n'));
+    for (const selector of [
+      '.button--primary:hover',
+      '.button--primary:hover:not(:disabled)',
+      '.v22-btn--primary:hover',
+      '.v22-btn--primary:hover:not(:disabled)',
+      '.permission-card__action--primary:hover',
+      '.permission-card__action--primary:hover:not(:disabled)',
+      '.v22-quick-launch__send:hover',
+      '.v22-quick-launch__send:hover:not(:disabled)',
+      '.v22-scroll-pill:hover',
+      '.v22-scroll-pill:hover:not(:disabled)',
+    ]) {
+      expectRule(rules, selector, /background:\s*Highlight/);
+      expectRule(rules, selector, /color:\s*HighlightText/);
+      expectRule(rules, `${selector} *`, /color:\s*HighlightText/);
+    }
+  });
+
   it('clamps the inbox popover to the viewport height for 200% DPI', async () => {
     const css = await readFile(overlaysPath, 'utf8');
     const body = ruleBody(css, '.v22-inbox');
@@ -244,7 +265,8 @@ describe('Windows High Contrast and 200% DPI pre-flight', () => {
     expect(body).toMatch(/min-height:\s*40px/);
     expect(body).toMatch(/height:\s*auto/);
     expect(body).toMatch(/flex-wrap:\s*wrap/);
-    expect(body).toMatch(/padding-block:\s*4px/);
+    expect(body).toMatch(/box-sizing:\s*border-box/);
+    expect(body).toMatch(/padding:\s*4px 12px/);
     expect(body).toMatch(/row-gap:\s*4px/);
     expect(body).not.toMatch(/(?:^|[;\s])height:\s*40px\s*;/);
   });

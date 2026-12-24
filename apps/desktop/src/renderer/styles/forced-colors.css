@@ -89,10 +89,20 @@
   }
 
   .button--primary,
+  .button--primary:hover,
+  .button--primary:hover:not(:disabled),
   .v22-btn--primary,
+  .v22-btn--primary:hover,
+  .v22-btn--primary:hover:not(:disabled),
   .permission-card__action--primary,
+  .permission-card__action--primary:hover,
+  .permission-card__action--primary:hover:not(:disabled),
   .v22-quick-launch__send,
-  .v22-scroll-pill {
+  .v22-quick-launch__send:hover,
+  .v22-quick-launch__send:hover:not(:disabled),
+  .v22-scroll-pill,
+  .v22-scroll-pill:hover,
+  .v22-scroll-pill:hover:not(:disabled) {
     background: Highlight;
     border: 1px solid Highlight;
     box-sizing: border-box;
@@ -100,10 +110,20 @@
   }
 
   .button--primary *,
+  .button--primary:hover *,
+  .button--primary:hover:not(:disabled) *,
   .v22-btn--primary *,
+  .v22-btn--primary:hover *,
+  .v22-btn--primary:hover:not(:disabled) *,
   .permission-card__action--primary *,
+  .permission-card__action--primary:hover *,
+  .permission-card__action--primary:hover:not(:disabled) *,
   .v22-quick-launch__send *,
-  .v22-scroll-pill * {
+  .v22-quick-launch__send:hover *,
+  .v22-quick-launch__send:hover:not(:disabled) *,
+  .v22-scroll-pill *,
+  .v22-scroll-pill:hover *,
+  .v22-scroll-pill:hover:not(:disabled) * {
     color: HighlightText;
   }
 
