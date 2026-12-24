@@ -26,13 +26,17 @@ import {
   resolvePiRuntimeConfig,
 } from './harness/pi-adapter';
 
+export function runJournalFilePath(userDataPath: string): string {
+  return join(userDataPath, 'runs', 'journal.jsonl');
+}
+
 /**
  * Atomic whole-file journal storage on top of the shared writer, so two writers
  * can never share one temporary file and a failed write leaves no fragment.
  */
 export function createFileJournalStore(userDataPath: string): RunJournalStore {
   const directory = join(userDataPath, 'runs');
-  const file = join(directory, 'journal.jsonl');
+  const file = runJournalFilePath(userDataPath);
   return {
     load: async () => {
       try {
@@ -57,6 +61,11 @@ export interface RunHostEnvironment {
   PIONEER_PI_ENDPOINT?: string;
   PIONEER_PI_API_KEY_ENV?: string;
   [key: string]: string | undefined;
+}
+
+export interface RunHostJournalIssue {
+  readonly reason: NonNullable<JournalOutcome['reason']>;
+  readonly journalPath: string;
 }
 
 export interface AssembledRunHost {
@@ -154,6 +163,8 @@ export async function assembleRunHost(dependencies: {
   launchGate: RunHostLaunchGate;
   /** Exhibition builds inject their own in-process factory; product leaves it unset. */
   adapterOverride?: RunHostAdapterOverride;
+  /** Invoked when the run journal cannot be loaded cleanly on startup. */
+  onJournalUnavailable?: (issue: RunHostJournalIssue) => void;
 }): Promise<AssembledRunHost> {
   const environment = dependencies.environment ?? process.env;
   const journalStore = createFileJournalStore(dependencies.userDataPath);
@@ -216,6 +227,18 @@ export async function assembleRunHost(dependencies: {
     const restored = journal.restorePending();
     for (const accept of restored.restarted) {
       manager.restoreTombstone(accept);
+    }
+  } else {
+    const issue: RunHostJournalIssue = {
+      reason: journalOutcome.reason ?? 'LOAD_FAILED',
+      journalPath: runJournalFilePath(dependencies.userDataPath),
+    };
+    if (dependencies.onJournalUnavailable !== undefined) {
+      dependencies.onJournalUnavailable(issue);
+    } else {
+      console.warn(
+        `[pioneer:run-host] Run journal unavailable (${issue.reason}); run admissions disabled until ${issue.journalPath} is repaired or replaced.`,
+      );
     }
   }
 

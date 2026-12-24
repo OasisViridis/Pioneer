@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   assembleRunHost,
@@ -9,6 +9,7 @@ import {
   selectRunHostAdapter,
   type RunHostAdapterOverride,
   type RunHostEnvironment,
+  type RunHostJournalIssue,
 } from '../../apps/desktop/src/main/run-host';
 
 const developmentGate = {
@@ -192,6 +193,7 @@ describe('run host adapter selection', () => {
       })}\n{not valid journal json\n`;
       await writeFile(journalPath, corruptContents, 'utf-8');
 
+      const reportedIssues: RunHostJournalIssue[] = [];
       const assembled = await assembleRunHost({
         userDataPath,
         environment: {},
@@ -199,6 +201,9 @@ describe('run host adapter selection', () => {
         resolveProject: () => Promise.resolve(null),
         windowBindings: { epochFor: () => null },
         sender: { send: () => undefined },
+        onJournalUnavailable: (issue) => {
+          reportedIssues.push(issue);
+        },
       });
 
       expect(assembled.journalOutcome).toEqual({
@@ -206,10 +211,30 @@ describe('run host adapter selection', () => {
         reason: 'LOAD_FAILED',
       });
       expect(assembled.journal.isAvailable()).toBe(false);
+      expect(reportedIssues).toEqual([{ reason: 'LOAD_FAILED', journalPath }]);
       await new Promise((resolve) => setTimeout(resolve, 25));
       await expect(readFile(journalPath, 'utf-8')).resolves.toBe(
         corruptContents,
       );
+
+      const warnSpy = vi
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        await assembleRunHost({
+          userDataPath,
+          environment: {},
+          launchGate: developmentGate,
+          resolveProject: () => Promise.resolve(null),
+          windowBindings: { epochFor: () => null },
+          sender: { send: () => undefined },
+        });
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+        expect(warnSpy.mock.calls[0]?.[0]).toContain('LOAD_FAILED');
+        expect(warnSpy.mock.calls[0]?.[0]).toContain(journalPath);
+      } finally {
+        warnSpy.mockRestore();
+      }
     } finally {
       await rm(userDataPath, { recursive: true, force: true });
     }

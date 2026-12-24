@@ -307,6 +307,20 @@ function OutputFiles({
   );
 }
 
+const VERIFICATION_PRE_REVIEW_EMPTY: Partial<
+  Record<OutputRunState, EmptyCopy>
+> = {
+  idle: ['尚未验收', '运行修改文件后，这里会记录文件核对结果。'],
+  'summary-missing': ['上次运行无摘要', '没有可核对的文件记录。'],
+  'summary-stale': ['当前为较早运行摘要', '无法用于验收当前结果。'],
+};
+
+const VERIFICATION_PENDING_EMPTY: Partial<Record<OutputRunState, EmptyCopy>> = {
+  active: ['运行进行中', '完成后将记录核对结果。'],
+  loading: ['正在读取结果…', '请稍候。'],
+  unavailable: ['结果不可用', '无法读取本次运行的文件记录。'],
+};
+
 function OutputVerification({
   review,
   reviewView,
@@ -320,26 +334,15 @@ function OutputVerification({
   runState: OutputRunState;
   failed: boolean;
 }): React.JSX.Element {
-  const nonTerminal = emptyStateForRunState(runState, {
-    idle: ['尚未验收', '运行修改文件后，这里会记录文件核对结果。'],
-    'summary-missing': ['上次运行无摘要', '没有可核对的文件记录。'],
-    'summary-stale': ['当前为较早运行摘要', '无法用于验收当前结果。'],
-  });
-  if (
-    nonTerminal !== null &&
-    (runState === 'idle' ||
-      runState === 'summary-missing' ||
-      runState === 'summary-stale')
-  ) {
-    return nonTerminal;
+  const preReview = VERIFICATION_PRE_REVIEW_EMPTY[runState];
+  if (preReview !== undefined) {
+    return <OutputEmpty title={preReview[0]} copy={preReview[1]} />;
   }
   if (review === null) {
-    const pendingState = emptyStateForRunState(runState, {
-      active: ['运行进行中', '完成后将记录核对结果。'],
-      loading: ['正在读取结果…', '请稍候。'],
-      unavailable: ['结果不可用', '无法读取本次运行的文件记录。'],
-    });
-    if (pendingState !== null) return pendingState;
+    const pending = VERIFICATION_PENDING_EMPTY[runState];
+    if (pending !== undefined) {
+      return <OutputEmpty title={pending[0]} copy={pending[1]} />;
+    }
     if (edit === null) {
       if (failed)
         return <OutputEmpty title="运行失败" copy="未生成可验收的文件结果。" />;

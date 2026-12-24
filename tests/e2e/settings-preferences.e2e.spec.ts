@@ -202,9 +202,9 @@ test('backs up a corrupt record, reports it, and resets with confirmation', asyn
     await dialog
       .getByRole('button', { name: '备份并重置', exact: true })
       .click();
-    await expect(page.locator('.settings-reset__result')).toContainText(
-      '已备份并重置。',
-    );
+    const resetResult = page.locator('.settings-reset__result');
+    await expect(resetResult).toContainText('已备份并重置。');
+    await expect(resetResult).toBeFocused();
 
     const resetBackups = (await readdir(userDataDir)).filter((name) =>
       name.startsWith(`${settingsFileName}.backup-`),
@@ -244,6 +244,12 @@ test('switches V22 dark mode via Settings and Command Palette, persists across r
       name: '外观主题',
       exact: true,
     });
+    await expect(themeGroup).not.toHaveAttribute('aria-label');
+    const themeLegendId = await themeGroup.getAttribute('aria-labelledby');
+    expect(themeLegendId).toBeTruthy();
+    await expect(
+      themeGroup.locator(`legend#${themeLegendId ?? ''}`),
+    ).toHaveText('外观主题');
     await expect(
       themeGroup.getByRole('radio', { name: '浅色', exact: true }),
     ).toBeChecked();

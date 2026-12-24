@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   RUN_LIMITS,
@@ -2338,39 +2338,43 @@ describe('P3-A read fact survives a later failure (#17)', () => {
 describe('P2 runtime grant expiry and host output hardening (Issue #160)', () => {
   it('stops an active run on grant expiry and fails with AUTHORIZATION_REVOKED', async () => {
     const { manager } = await createManager(
-      { steps: [{ action: 'wait', ms: 2_000 }, { action: 'complete' }] },
+      { steps: [{ action: 'wait', ms: 5_000 }, { action: 'complete' }] },
       {
         limits: {
           ...RUN_LIMITS,
-          grantMs: 80,
-          runMs: 2_000,
-          stopGraceMs: 120,
+          grantMs: 1_000,
+          runMs: 5_000,
+          stopGraceMs: 500,
         },
       },
     );
-    const { runId } = await launchRun(manager);
-    await waitFor(() =>
-      readAllEvents(manager, runId).some(
+    vi.useFakeTimers();
+    try {
+      const { runId } = await launchRun(manager);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(pageOf(manager, runId)?.status).toBe('running');
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      const events = readAllEvents(manager, runId);
+      const stop = events.find(
         (event) => event.body.type === 'run.stop_requested',
-      ),
-    );
-    const events = readAllEvents(manager, runId);
-    const stop = events.find(
-      (event) => event.body.type === 'run.stop_requested',
-    );
-    expect(stop?.body).toEqual({
-      type: 'run.stop_requested',
-      reason: 'authorization_revoked',
-    });
-    await waitFor(() => pageOf(manager, runId)?.status === 'failed');
-    expect(readAllEvents(manager, runId).at(-1)?.body).toEqual({
-      type: 'run.failed',
-      code: 'AUTHORIZATION_REVOKED',
-    });
-    await manager.shutdown();
+      );
+      expect(stop?.body).toEqual({
+        type: 'run.stop_requested',
+        reason: 'authorization_revoked',
+      });
+      expect(pageOf(manager, runId)?.status).toBe('failed');
+      expect(events.at(-1)?.body).toEqual({
+        type: 'run.failed',
+        code: 'AUTHORIZATION_REVOKED',
+      });
+    } finally {
+      vi.useRealTimers();
+      await manager.shutdown();
+    }
   });
 
-  it('never constructs or starts an adapter when the accept write outruns the grant', async () => {
+  it('never constructs an adapter or writes terminal early when slow accept outruns grant and stopGraceMs', async () => {
     let factoryCalls = 0;
     let startCalls = 0;
     const factory: HarnessAdapterFactory = (context, emit) => {
@@ -2386,47 +2390,202 @@ describe('P2 runtime grant expiry and host output hardening (Issue #160)', () =>
         },
       };
     };
+    let notifyAcceptStarted: () => void = () => undefined;
+    const acceptStarted = new Promise<void>((resolve) => {
+      notifyAcceptStarted = resolve;
+    });
+    let releaseAccept: () => void = () => undefined;
+    const acceptGate = new Promise<void>((resolve) => {
+      releaseAccept = resolve;
+    });
     const store = hookedStore(async (value) => {
-      if (value.includes('"kind":"accept"')) {
-        await new Promise((resolve) => {
-          setTimeout(resolve, 120);
-        });
+      if (
+        value.includes('"kind":"accept"') &&
+        !value.includes('"kind":"terminal"')
+      ) {
+        notifyAcceptStarted();
+        await acceptGate;
       }
     });
-    const { manager } = await createManager(
+    const { manager, journal, journalStore } = await createManager(
       { steps: [{ action: 'complete' }] },
       {
         adapterFactory: factory,
         limits: {
           ...RUN_LIMITS,
-          grantMs: 40,
-          runMs: 2_000,
-          stopGraceMs: 1_000,
+          grantMs: 1_000,
+          runMs: 5_000,
+          stopGraceMs: 250,
+        },
+      },
+      store,
+    );
+    vi.useFakeTimers();
+    try {
+      const grantId = await authorizeGrant(manager);
+      const startPromise = manager.start(
+        {
+          sessionId: 'session:test',
+          projectId: 'project:test',
+          expectedRevision: 1,
+          requestId: 'request:slow-accept',
+          grantId,
+        },
+        binding,
+      );
+      await acceptStarted;
+
+      // Advance past both grant expiry and stopGraceMs while accept is still
+      // in flight; forceEnd must not push a terminal record into the journal
+      // before accept completes.
+      await vi.advanceTimersByTimeAsync(1_000 + 500);
+      expect(journalStore.content()).toBeNull();
+      expect(journal.snapshot().map((record) => record.kind)).toEqual([
+        'accept',
+      ]);
+      expect(factoryCalls).toBe(0);
+      expect(startCalls).toBe(0);
+
+      releaseAccept();
+      const started = await startPromise;
+      expect(started.ok).toBe(true);
+      if (!started.ok) return;
+      expect(pageOf(manager, started.runId)?.status).toBe('failed');
+      expect(factoryCalls).toBe(0);
+      expect(startCalls).toBe(0);
+      expect(readAllEvents(manager, started.runId).at(-1)?.body).toEqual({
+        type: 'run.failed',
+        code: 'AUTHORIZATION_REVOKED',
+      });
+      const records = (journalStore.content() ?? '')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as { kind: string; code?: string });
+      expect(records.map((record) => record.kind)).toEqual([
+        'accept',
+        'terminal',
+      ]);
+      expect(records[1]?.code).toBe('AUTHORIZATION_REVOKED');
+    } finally {
+      releaseAccept();
+      vi.useRealTimers();
+      await manager.shutdown();
+    }
+  });
+
+  it('writes no terminal record when grant expires during starting and accept write fails after stopGraceMs', async () => {
+    let notifyAcceptStarted: () => void = () => undefined;
+    const acceptStarted = new Promise<void>((resolve) => {
+      notifyAcceptStarted = resolve;
+    });
+    let rejectAccept: (error: Error) => void = () => undefined;
+    const acceptGate = new Promise<void>((_resolve, reject) => {
+      rejectAccept = reject;
+    });
+    const store = hookedStore(async (value) => {
+      if (value.includes('"kind":"accept"')) {
+        notifyAcceptStarted();
+        await acceptGate;
+      }
+    });
+    const { manager, journal, journalStore } = await createManager(
+      { steps: [{ action: 'complete' }] },
+      {
+        limits: {
+          ...RUN_LIMITS,
+          grantMs: 1_000,
+          runMs: 5_000,
+          stopGraceMs: 250,
+        },
+      },
+      store,
+    );
+    vi.useFakeTimers();
+    try {
+      const grantId = await authorizeGrant(manager);
+      const startPromise = manager.start(
+        {
+          sessionId: 'session:test',
+          projectId: 'project:test',
+          expectedRevision: 1,
+          requestId: 'request:slow-accept-fail',
+          grantId,
+        },
+        binding,
+      );
+      await acceptStarted;
+
+      await vi.advanceTimersByTimeAsync(1_000 + 500);
+      expect(journalStore.content()).toBeNull();
+      expect(journal.snapshot().map((record) => record.kind)).toEqual([
+        'accept',
+      ]);
+
+      rejectAccept(new Error('disk full'));
+      const started = await startPromise;
+      expect(started).toEqual({ ok: false, code: 'JOURNAL_UNAVAILABLE' });
+      expect(journalStore.content()).toBeNull();
+      expect(
+        journal.snapshot().some((record) => record.kind === 'terminal'),
+      ).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      await manager.shutdown();
+    }
+  });
+
+  it('keeps shutdown bounded without writing a terminal record when accept stays hung', async () => {
+    let notifyAcceptStarted: () => void = () => undefined;
+    const acceptStarted = new Promise<void>((resolve) => {
+      notifyAcceptStarted = resolve;
+    });
+    let releaseAccept: () => void = () => undefined;
+    const acceptGate = new Promise<void>((resolve) => {
+      releaseAccept = resolve;
+    });
+    const store = hookedStore(async (value) => {
+      if (
+        value.includes('"kind":"accept"') &&
+        !value.includes('"kind":"terminal"')
+      ) {
+        notifyAcceptStarted();
+        await acceptGate;
+      }
+    });
+    const { manager, journal } = await createManager(
+      { steps: [{ action: 'complete' }] },
+      {
+        limits: {
+          ...RUN_LIMITS,
+          grantMs: 5_000,
+          runMs: 5_000,
+          stopGraceMs: 80,
         },
       },
       store,
     );
     const grantId = await authorizeGrant(manager);
-    const started = await manager.start(
+    const startPromise = manager.start(
       {
         sessionId: 'session:test',
         projectId: 'project:test',
         expectedRevision: 1,
-        requestId: 'request:slow-accept',
+        requestId: 'request:hung-accept-shutdown',
         grantId,
       },
       binding,
     );
-    expect(started.ok).toBe(true);
-    if (!started.ok) return;
-    await waitFor(() => pageOf(manager, started.runId)?.status === 'failed');
-    expect(factoryCalls).toBe(0);
-    expect(startCalls).toBe(0);
-    expect(readAllEvents(manager, started.runId).at(-1)?.body).toEqual({
-      type: 'run.failed',
-      code: 'AUTHORIZATION_REVOKED',
-    });
-    await manager.shutdown();
+    await acceptStarted;
+
+    try {
+      await manager.shutdown();
+      expect(journal.snapshot().map((record) => record.kind)).toEqual([
+        'accept',
+      ]);
+    } finally {
+      releaseAccept();
+      await startPromise;
+    }
   });
 
   it.each(['user', 'expiry'] as const)(
@@ -2456,73 +2615,76 @@ describe('P2 runtime grant expiry and host output hardening (Issue #160)', () =>
             reason === 'expiry'
               ? {
                   ...RUN_LIMITS,
-                  grantMs: 60,
-                  runMs: 2_000,
-                  stopGraceMs: 1_000,
+                  grantMs: 1_000,
+                  runMs: 5_000,
+                  stopGraceMs: 500,
                 }
               : fastLimits,
         },
       );
-      const { runId } = await launchRun(manager);
-      await waitFor(() =>
-        readAllEvents(manager, runId).some(
-          (event) => event.body.type === 'text.delta',
-        ),
-      );
-      if (reason === 'user') {
-        manager.stop({
-          sessionId: 'session:test',
-          projectId: 'project:test',
-          runId,
-          revision: 1,
-          ...binding,
-        });
-      }
-      await waitFor(
-        () =>
+      vi.useFakeTimers();
+      try {
+        const { runId } = await launchRun(manager);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(
           readAllEvents(manager, runId).some(
-            (event) => event.body.type === 'run.stop_requested',
+            (event) => event.body.type === 'text.delta',
           ),
-        2_000,
-      );
-      const stopping = readAllEvents(manager, runId);
-      expect(
-        stopping.find((event) => event.body.type === 'run.stop_requested')
-          ?.body,
-      ).toEqual({
-        type: 'run.stop_requested',
-        reason: reason === 'user' ? 'user' : 'authorization_revoked',
-      });
-      emitFn?.({ type: 'text.delta', text: 'late-delta' });
-      emitFn?.({ type: 'tool.unknown', name: 'late-tool' });
-      resolveStart({
-        status: 'success',
-        usage: { inputTokens: null, outputTokens: null },
-      });
-      await waitFor(
-        () =>
-          pageOf(manager, runId)?.status ===
-          (reason === 'user' ? 'stopped' : 'failed'),
-      );
-      const events = readAllEvents(manager, runId);
-      const stopIndex = events.findIndex(
-        (event) => event.body.type === 'run.stop_requested',
-      );
-      const afterStop = events.slice(stopIndex + 1);
-      expect(
-        afterStop.some((event) =>
-          ['text.delta', 'tool.requested', 'tool.result'].includes(
-            event.body.type,
+        ).toBe(true);
+
+        if (reason === 'user') {
+          manager.stop({
+            sessionId: 'session:test',
+            projectId: 'project:test',
+            runId,
+            revision: 1,
+            ...binding,
+          });
+        } else {
+          await vi.advanceTimersByTimeAsync(1_000);
+        }
+
+        const stopping = readAllEvents(manager, runId);
+        expect(
+          stopping.find((event) => event.body.type === 'run.stop_requested')
+            ?.body,
+        ).toEqual({
+          type: 'run.stop_requested',
+          reason: reason === 'user' ? 'user' : 'authorization_revoked',
+        });
+        emitFn?.({ type: 'text.delta', text: 'late-delta' });
+        emitFn?.({ type: 'tool.unknown', name: 'late-tool' });
+        resolveStart({
+          status: 'success',
+          usage: { inputTokens: null, outputTokens: null },
+        });
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(pageOf(manager, runId)?.status).toBe(
+          reason === 'user' ? 'stopped' : 'failed',
+        );
+        const events = readAllEvents(manager, runId);
+        const stopIndex = events.findIndex(
+          (event) => event.body.type === 'run.stop_requested',
+        );
+        const afterStop = events.slice(stopIndex + 1);
+        expect(
+          afterStop.some((event) =>
+            ['text.delta', 'tool.requested', 'tool.result'].includes(
+              event.body.type,
+            ),
           ),
-        ),
-      ).toBe(false);
-      expect(
-        events.some((event) => JSON.stringify(event).includes('late-delta')),
-      ).toBe(false);
-      expect(
-        events.some((event) => JSON.stringify(event).includes('late-tool')),
-      ).toBe(false);
-      await manager.shutdown();
+        ).toBe(false);
+        expect(
+          events.some((event) => JSON.stringify(event).includes('late-delta')),
+        ).toBe(false);
+        expect(
+          events.some((event) => JSON.stringify(event).includes('late-tool')),
+        ).toBe(false);
+      } finally {
+        vi.useRealTimers();
+        await manager.shutdown();
+      }
     },
   );
 
