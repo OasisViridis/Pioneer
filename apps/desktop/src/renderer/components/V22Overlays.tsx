@@ -16,6 +16,7 @@ import type {
   SessionWorkspaceState,
 } from '../../shared/contracts/session-workspace';
 import {
+  createPaletteThemeCommands,
   filterPaletteCommands,
   prioritizeInboxItems,
   type InboxItem,
@@ -23,6 +24,15 @@ import {
   type PaletteCommand,
 } from '../state/command-palette';
 import { shouldIgnoreComposerShortcut } from '../state/composer-commands';
+import { shouldCloseOverlayOnEscape } from '../state/keyboard-guards';
+import {
+  INBOX_ANCHOR_SELECTOR,
+  dismissInboxPopover,
+  focusFirstPopoverControl,
+  focusInboxAnchor,
+  restorePopoverFocusIfLost,
+  type InboxDismissReason,
+} from '../state/overlay-focus';
 import type { RunViewState } from '../state/run-view';
 import type { SessionWorkspaceAction } from '../state/session-workspace-reducer';
 import { createTriageUndoSnapshot, triageStatusOf } from '../state/triage';
@@ -296,7 +306,8 @@ function CommandPaletteDialog({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
+      if (shouldIgnoreComposerShortcut(event)) return;
+      if (shouldCloseOverlayOnEscape(event)) {
         event.preventDefault();
         event.stopPropagation();
         closeRef.current(false);
@@ -432,35 +443,11 @@ function CommandPaletteDialog({
       },
     });
     if (onSetTheme) {
-      const themeCommands: readonly {
-        id: string;
-        theme: ThemePreference;
-        label: string;
-        toast: string;
-        keywords: readonly string[];
-      }[] = [
-        {
-          id: 'theme-dark',
-          theme: 'dark',
-          label: '切换为深色模式',
-          toast: '已切换为深色模式',
-          keywords: ['theme', 'dark', '深色', '暗色', '主题'],
-        },
-        {
-          id: 'theme-light',
-          theme: 'light',
-          label: '切换为浅色模式',
-          toast: '已切换为浅色模式',
-          keywords: ['theme', 'light', '浅色', '亮色', '主题'],
-        },
-        {
-          id: 'theme-system',
-          theme: 'system',
-          label: '主题跟随系统',
-          toast: '主题已设为跟随系统',
-          keywords: ['theme', 'system', '自动', '跟随系统', '主题'],
-        },
-      ];
+      const themeCommands = createPaletteThemeCommands({
+        onSetTheme,
+        onToast,
+        onClose,
+      });
       for (const item of themeCommands) {
         list.push({
           id: item.id,
@@ -469,11 +456,7 @@ function CommandPaletteDialog({
           hint: currentTheme === item.theme ? '当前' : undefined,
           keywords: item.keywords,
           icon: 'sparkle',
-          execute: () => {
-            onSetTheme(item.theme);
-            onToast(item.toast, 'ok');
-            onClose(true);
-          },
+          execute: item.execute,
         });
       }
     }
@@ -804,10 +787,26 @@ export function InboxPopover({
     closeRef.current = onClose;
   }, [onClose]);
 
-  const closeAndRestoreFocus = (): void => {
-    closeRef.current();
-    document.querySelector<HTMLElement>('[data-inbox-anchor]')?.focus();
+  const dismiss = (reason: InboxDismissReason): void => {
+    dismissInboxPopover(
+      reason,
+      () => {
+        closeRef.current();
+      },
+      focusInboxAnchor,
+    );
   };
+
+  const scheduleFocusCheck = (): void => {
+    window.requestAnimationFrame(() => {
+      restorePopoverFocusIfLost(ref.current, document.activeElement);
+    });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    focusFirstPopoverControl(ref.current);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -817,21 +816,28 @@ export function InboxPopover({
       const element = target instanceof Element ? target : null;
       if (
         !ref.current?.contains(node) &&
-        !element?.closest('[data-inbox-anchor]')
+        !element?.closest(INBOX_ANCHOR_SELECTOR)
       ) {
-        closeRef.current();
+        dismissInboxPopover(
+          'outside-click',
+          () => {
+            closeRef.current();
+          },
+          focusInboxAnchor,
+        );
       }
     };
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        closeRef.current();
-        const anchor = document.querySelector<HTMLElement>(
-          '[data-inbox-anchor]',
-        );
-        anchor?.focus();
-      }
+      if (!shouldCloseOverlayOnEscape(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismissInboxPopover(
+        'escape',
+        () => {
+          closeRef.current();
+        },
+        focusInboxAnchor,
+      );
     };
     window.addEventListener('mousedown', onMouseDown);
     window.addEventListener('keydown', onKeyDown, true);
@@ -862,7 +868,9 @@ export function InboxPopover({
           type="button"
           className="v22-icon-btn v22-icon-btn--sm"
           aria-label="关闭收件箱"
-          onClick={closeAndRestoreFocus}
+          onClick={() => {
+            dismiss('close-button');
+          }}
         >
           <V22Icon name="x" size={12} />
         </button>
@@ -886,7 +894,7 @@ export function InboxPopover({
                     className="v22-inbox__item"
                     onClick={() => {
                       dispatch({ type: 'OPEN_SESSION', id: session.id });
-                      onClose();
+                      dismiss('navigate');
                     }}
                   >
                     <span
@@ -939,6 +947,7 @@ export function InboxPopover({
                           dispatch({ type: 'UNDO_TRIAGE', snapshot });
                         },
                       });
+                      scheduleFocusCheck();
                     }}
                   >
                     暂缓
@@ -967,7 +976,7 @@ export function InboxPopover({
                     className="v22-inbox__snoozed-title"
                     onClick={() => {
                       dispatch({ type: 'OPEN_SESSION', id: entry.session.id });
-                      onClose();
+                      dismiss('navigate');
                     }}
                   >
                     {entry.session.title}
@@ -989,6 +998,7 @@ export function InboxPopover({
                           dispatch({ type: 'UNDO_TRIAGE', snapshot });
                         },
                       });
+                      scheduleFocusCheck();
                     }}
                   >
                     现在唤醒

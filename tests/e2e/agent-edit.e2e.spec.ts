@@ -2,7 +2,7 @@ import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { test, expect, _electron as electron } from '@playwright/test';
-import { newSessionForProject } from './session-ui';
+import { newSessionForProject, startWorkspaceWriteRun } from './session-ui';
 import {
   captureFixtureHash,
   captureFixtureHashAfterClose,
@@ -106,18 +106,14 @@ for (const stopAfterWrite of [false, true]) {
     try {
       let page = await app.firstWindow();
       await newSessionForProject(page, 'alpha-app');
-      await page.locator('details.run-log summary').click();
       await expect(
-        page.getByRole('combobox', { name: '文件权限' }),
-      ).toHaveValue('read_only');
-      await page
-        .getByRole('textbox', { name: '运行任务' })
-        .fill('把 README 的介绍改成任务编辑后的说明。');
-      await page
-        .getByRole('combobox', { name: '文件权限' })
-        .selectOption('workspace_write');
-      await page.getByRole('radio', { name: /README.md/ }).check();
-      await page.getByRole('button', { name: '启动运行', exact: true }).click();
+        page.getByRole('button', { name: '权限档位', exact: true }),
+      ).toContainText('只读');
+      await startWorkspaceWriteRun(
+        page,
+        '把 README 的介绍改成任务编辑后的说明。',
+        /README\.md/,
+      );
       await expect
         .poll(() => readFile(target, 'utf8'))
         .toBe(
@@ -128,14 +124,16 @@ for (const stopAfterWrite of [false, true]) {
         );
       if (stopAfterWrite)
         await page.getByRole('button', { name: '停止', exact: true }).click();
-      await expect(page.locator('.run-status')).toContainText(
+      await expect(page.locator('.v22-thread-status')).toContainText(
         stopAfterWrite ? '已停止' : '已完成',
       );
-      await expect(
-        page.getByText('已修改文件：README.md', { exact: true }),
-      ).toBeVisible();
+      const editReceiptButton = page.getByRole('button', {
+        name: '已修改文件：README.md',
+        exact: true,
+      });
+      await expect(editReceiptButton).toBeVisible();
       await expect(page.locator('[data-panel-id="diff"]')).toHaveCount(0);
-      await page.getByRole('button', { name: '查看改动', exact: true }).click();
+      await editReceiptButton.click();
       const diff = page.locator('[data-panel-id="diff"]');
       await expect(
         diff.getByRole('heading', { name: 'README.md' }),

@@ -257,6 +257,8 @@ export function SessionWorkbench({
           <span
             className="v22-thread-status"
             data-tone={status.tone}
+            role="status"
+            aria-live="polite"
             title={status.label}
           >
             <span

@@ -6,6 +6,7 @@ import './styles/dark-theme.css';
 import './styles/app.css';
 import './styles/session-workbench.css';
 import { App } from './App';
+import './styles/forced-colors.css';
 
 const rootElement = document.getElementById('root');
 

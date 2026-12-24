@@ -8,6 +8,11 @@ import {
 } from 'react';
 
 import type { CatalogWarning } from '../../shared/contracts/catalog';
+import {
+  DIAGNOSTIC_CATEGORY_LABELS,
+  sanitizeDiagnosticText,
+  sanitizeExecutorDiagnostic,
+} from '../../shared/contracts/runtime-diagnostics';
 import type {
   SettingsPreferences,
   SettingsSnapshot,
@@ -266,6 +271,18 @@ function SettingsCategories({
 
   const data = snapshot.data;
   const executor = snapshot.executor;
+  const executorDiagnostic =
+    executor.diagnostic !== undefined && executor.diagnostic !== null
+      ? sanitizeExecutorDiagnostic(executor.diagnostic)
+      : null;
+  const sanitizedExecutorReason =
+    executor.reason === null
+      ? null
+      : sanitizeDiagnosticText(
+          executor.reason,
+          [],
+          '执行器状态异常，请检查配置后重试。',
+        );
 
   return (
     <div className="settings-layout">
@@ -462,9 +479,24 @@ function SettingsCategories({
               {executor.modelName ?? '未配置'}
             </span>
           </SettingsRow>
-          {executor.reason !== null ? (
+          {executorDiagnostic !== null ? (
+            <div className="settings-callout" role="status">
+              <div className="settings-callout__head">
+                <span className="settings-callout__tag">
+                  {DIAGNOSTIC_CATEGORY_LABELS[executorDiagnostic.category]}
+                </span>
+                <p className="settings-callout__summary">
+                  {executorDiagnostic.summary}
+                </p>
+              </div>
+              <p className="settings-callout__next">
+                下一步：{executorDiagnostic.nextStep}
+              </p>
+            </div>
+          ) : sanitizedExecutorReason !== null ? (
             <p className="settings-callout" role="status">
-              不可用原因：{executor.reason}
+              {executor.available ? '最近运行诊断：' : '不可用原因：'}
+              {sanitizedExecutorReason}
             </p>
           ) : null}
         </section>
@@ -545,7 +577,7 @@ function SettingsCategories({
                 role="alert"
                 tabIndex={-1}
               >
-                {resetError}
+                {sanitizeDiagnosticText(resetError, [], '重置失败，请重试。')}
               </p>
             )}
             {confirmingReset ? (
@@ -714,7 +746,15 @@ export function SettingsView({
       ) : null}
       {settings.phase === 'error' ? (
         <div className="settings-error" role="alert">
-          <p>{settings.loadError ?? '读取设置失败'}</p>
+          <p>
+            {settings.loadError === null
+              ? '读取设置失败，请重试。'
+              : sanitizeDiagnosticText(
+                  settings.loadError,
+                  [],
+                  '读取设置失败，请重试。',
+                )}
+          </p>
           <button className="button" onClick={settings.retryLoad} type="button">
             重试
           </button>
@@ -722,7 +762,15 @@ export function SettingsView({
       ) : null}
       {settings.saveStatus === 'error' ? (
         <div className="settings-error" role="alert">
-          <p>{settings.saveError ?? '保存设置失败'}</p>
+          <p>
+            {settings.saveError === null
+              ? '保存设置失败，请重试。'
+              : sanitizeDiagnosticText(
+                  settings.saveError,
+                  [],
+                  '保存设置失败，请重试。',
+                )}
+          </p>
           <button className="button" onClick={settings.retrySave} type="button">
             重试保存
           </button>

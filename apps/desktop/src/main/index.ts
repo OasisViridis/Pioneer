@@ -41,7 +41,11 @@ import {
   type RunEventBatch,
 } from '../shared/contracts/run-ipc';
 import { RUN_LIMITS } from '../shared/contracts/pioneer-run';
-import { assembleRunHost, type AssembledRunHost } from './run-host';
+import {
+  assembleRunHost,
+  resolveRunHostExecutorInfo,
+  type AssembledRunHost,
+} from './run-host';
 import { listProjectMaterials } from './harness/egress-materials';
 import { registerRunIpc } from './run-ipc';
 import { ResultReviewService } from './result-review';
@@ -72,25 +76,7 @@ const launchStartedAt = new Date().toISOString();
 
 /** Reports only what the assembled host can actually do in this launch. */
 function resolveExecutorInfo(): SettingsExecutorInfo {
-  const host = runHost;
-  if (host === null) {
-    return {
-      kind: 'pi',
-      available: false,
-      modelName: null,
-      reason: '本机执行器尚未装配。',
-    };
-  }
-  return {
-    kind: host.adapterKind,
-    available: host.adapterAvailable,
-    modelName: host.modelName,
-    reason: host.adapterAvailable
-      ? null
-      : host.adapterKind === 'pi'
-        ? '缺少 Pi 运行时配置或 API 凭据环境变量；Pioneer 不会假装已连接。'
-        : '受控执行器脚本尚未就绪；仅用于开发与 E2E。',
-  };
+  return resolveRunHostExecutorInfo(runHost);
 }
 
 /**
@@ -402,6 +388,15 @@ const openMainWindow = (service: CatalogService): void => {
       load: () => store.load(),
       save: (state) => acceptedSaves.track(store.save(state)),
     },
+    liveRunContext: (identity) => {
+      const binding = activeWindowBinding;
+      if (runHost === null || binding === null) return null;
+      return runHost.manager.getContext({
+        ...identity,
+        webContentsId: binding.webContentsId,
+        windowEpoch: binding.epoch,
+      });
+    },
     restoreTabs: async () => (await settings.load()).preferences.restoreTabs,
     lifecycle: {
       connect: () => {
@@ -443,6 +438,17 @@ const openMainWindow = (service: CatalogService): void => {
     const resultReview = new ResultReviewService({
       liveContext: (identity, owner) =>
         host.manager.getContext({ ...identity, ...owner }),
+      hasRunProvenance: (identity) =>
+        host.journal
+          .listRecords()
+          .some(
+            (record) =>
+              record.kind === 'accept' &&
+              record.runId === identity.runId &&
+              record.sessionId === identity.sessionId &&
+              record.projectId === identity.projectId &&
+              record.revision === identity.revision,
+          ),
       loadSessionState: () => store.load(),
       resolveProject: async (projectId) => {
         const catalog = await service.getCatalog();

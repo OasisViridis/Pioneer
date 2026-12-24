@@ -95,6 +95,8 @@ const failureCopy: Record<string, string> = {
 export const failureText = (code: string): string =>
   failureCopy[code] ?? `失败（${code}）`;
 
+export const IPC_FAILURE_CODE = 'IPC_FAILED';
+
 const rejectionCopy: Record<string, string> = {
   INVALID_REQUEST: '请求无效',
   UNTRUSTED_SENDER: '来源未受信任',
@@ -106,6 +108,7 @@ const rejectionCopy: Record<string, string> = {
   CAPACITY_EXCEEDED: '运行容量已满，请稍后再试',
   JOURNAL_UNAVAILABLE: '运行日志不可用，无法启动',
   RUN_NOT_FOUND: '找不到该运行',
+  [IPC_FAILURE_CODE]: '运行请求失败，请重试',
 };
 
 export const rejectionText = (code: string): string =>
@@ -282,7 +285,7 @@ export class RunViewStore {
   private ensureBatchListener(): void {
     if (this.batchUnsubscribe !== null) return;
     this.batchUnsubscribe = this.port.onRunEventBatch((batch) => {
-      void this.ingestBatch(batch);
+      void this.ingestBatch(batch).catch(() => undefined);
     });
   }
 
@@ -446,6 +449,9 @@ export class RunViewStore {
         revision: identity.revision,
         afterSeq: batch.page.nextAfterSeq,
       });
+    } catch {
+      // The page is already applied locally; a failed ACK must not surface as
+      // an unhandled rejection or discard the streamed state.
     } finally {
       // A terminal page can still have older events queued (hasMore); keep the
       // subscription until the tail has been acknowledged.
@@ -683,6 +689,7 @@ export class RunViewStore {
     const active = this.get(input.sessionId);
     if (active.phase === 'active' || active.phase === 'stopping') return;
     this.boundSessions.add(input.sessionId);
+    let startedRunId: string | null = null;
     try {
       this.update(input.sessionId, {
         phase: 'authorizing',
@@ -725,6 +732,7 @@ export class RunViewStore {
         });
         return;
       }
+      startedRunId = started.runId;
       this.lastSeqByRun.delete(started.runId);
       input.onStarted?.(input.revision);
       this.runMeta.set(started.runId, {
@@ -816,6 +824,40 @@ export class RunViewStore {
       // for a run that is still live and for a context that is not ready.
       await this.refreshContext(input.sessionId);
       this.captureSnapshot(input.sessionId);
+    } catch {
+      // A rejected IPC call must not leave the view latched on authorizing or
+      // active, which would disable the composer and start button forever.
+      if (startedRunId !== null) {
+        const current = this.get(input.sessionId);
+        this.releaseSubscription(input.sessionId, startedRunId);
+        if (
+          current.runId === startedRunId &&
+          isTerminalStatus(current.status)
+        ) {
+          return;
+        }
+        this.runMeta.delete(startedRunId);
+        this.lastSeqByRun.delete(startedRunId);
+        this.update(input.sessionId, {
+          phase: 'error',
+          rejectionCode: IPC_FAILURE_CODE,
+          runId: null,
+          projectId: null,
+          revision: null,
+          status: null,
+          authorization: null,
+          context: null,
+          contextState: 'idle',
+          contextError: false,
+          events: [],
+          failureCode: null,
+        });
+        return;
+      }
+      this.update(input.sessionId, {
+        phase: 'error',
+        rejectionCode: IPC_FAILURE_CODE,
+      });
     } finally {
       this.boundSessions.delete(input.sessionId);
     }
@@ -829,32 +871,50 @@ export class RunViewStore {
     const state = this.get(input.sessionId);
     if (state.runId === null) return;
     if (state.phase !== 'active') return;
+    const targetRunId = state.runId;
     const priorPhase = state.phase;
+    const isStale = (): boolean => {
+      const current = this.get(input.sessionId);
+      return (
+        current.runId !== targetRunId ||
+        current.phase !== 'stopping' ||
+        isTerminalStatus(current.status)
+      );
+    };
     this.update(input.sessionId, { phase: 'stopping', rejectionCode: null });
-    const reply = await this.port.stopRun({
-      sessionId: input.sessionId,
-      projectId: state.projectId ?? input.projectId,
-      runId: state.runId,
-      revision: state.revision ?? input.revision,
-      requestId: `stop:${state.runId}`,
-    });
-    if (reply.ok) {
-      // Terminal status arrives via the event stream; stopping is local truth
-      // only until main confirms convergence.
-      if (isTerminalStatus(reply.status)) {
-        this.update(input.sessionId, {
-          phase: 'terminal',
-          status: reply.status,
-        });
+    try {
+      const reply = await this.port.stopRun({
+        sessionId: input.sessionId,
+        projectId: state.projectId ?? input.projectId,
+        runId: targetRunId,
+        revision: state.revision ?? input.revision,
+        requestId: `stop:${targetRunId}`,
+      });
+      if (isStale()) return;
+      if (reply.ok) {
+        // Terminal status arrives via the event stream; stopping is local
+        // truth only until main confirms convergence.
+        if (isTerminalStatus(reply.status)) {
+          this.update(input.sessionId, {
+            phase: 'terminal',
+            status: reply.status,
+          });
+        } else {
+          this.update(input.sessionId, { status: reply.status });
+        }
       } else {
-        this.update(input.sessionId, { status: reply.status });
+        // Main rejected the stop, so the run is still live: leaving the view on
+        // 'stopping' would latch the stop button disabled forever.
+        this.update(input.sessionId, {
+          phase: priorPhase,
+          rejectionCode: reply.code,
+        });
       }
-    } else {
-      // Main rejected the stop, so the run is still live: leaving the view on
-      // 'stopping' would latch the stop button disabled forever.
+    } catch {
+      if (isStale()) return;
       this.update(input.sessionId, {
         phase: priorPhase,
-        rejectionCode: reply.code,
+        rejectionCode: IPC_FAILURE_CODE,
       });
     }
   }

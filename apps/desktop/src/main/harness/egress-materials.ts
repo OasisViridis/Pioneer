@@ -10,6 +10,7 @@ import {
   type EgressMaterial,
 } from '../../shared/contracts/egress';
 import { isPathInsideRoot, normalizeRootPath } from '../catalog/path-policy';
+import { isSafePathSegment } from '../../shared/path-safety';
 import { BoundedReadError, readStableFile } from './bounded-read';
 import { isSensitiveEntryName } from './read-only-tool-policy';
 
@@ -36,11 +37,7 @@ function normalizeRelative(value: string): string | null {
   const segments = normalized.split('/');
   if (
     segments.some(
-      (segment) =>
-        segment.length === 0 ||
-        segment === '.' ||
-        segment === '..' ||
-        segment.includes(':'),
+      (segment) => segment.length === 0 || !isSafePathSegment(segment),
     )
   )
     return null;
@@ -87,8 +84,31 @@ export async function buildEgressManifest(
   if (requestedPaths.length > EGRESS_MATERIAL_LIMIT)
     throw new EgressMaterialError('INVALID_REQUEST');
   const root = normalizeRootPath(projectRoot);
-  const rootStat = await lstat(root);
-  if (!rootStat.isDirectory()) throw new EgressMaterialError('INVALID_REQUEST');
+  let rootStat;
+  try {
+    rootStat = await lstat(root);
+  } catch {
+    throw new EgressMaterialError('INVALID_REQUEST');
+  }
+  if (rootStat.isSymbolicLink() || !rootStat.isDirectory())
+    throw new EgressMaterialError('INVALID_REQUEST');
+  // An ancestor of the OS temp root may itself be a Windows 8.3 short name;
+  // canonicalize only the project root once, then require every selected
+  // component below it to be named exactly as it resolves on disk.
+  let canonicalRoot: string;
+  try {
+    canonicalRoot = await realpath(root);
+  } catch {
+    throw new EgressMaterialError('INVALID_REQUEST');
+  }
+  let canonicalRootStat;
+  try {
+    canonicalRootStat = await lstat(canonicalRoot);
+  } catch {
+    throw new EgressMaterialError('INVALID_REQUEST');
+  }
+  if (canonicalRootStat.isSymbolicLink() || !canonicalRootStat.isDirectory())
+    throw new EgressMaterialError('INVALID_REQUEST');
   const seen = new Set<string>();
   const materials: EgressMaterial[] = [];
   for (const value of requestedPaths) {
@@ -100,7 +120,7 @@ export async function buildEgressManifest(
       throw new EgressMaterialError('MATERIAL_NOT_ALLOWED');
     // Reject a link anywhere on the selected path, including ancestor
     // directories: a manifest entry must name a real file inside the project.
-    let cursor = root;
+    let cursor = canonicalRoot;
     for (const segment of relativePath.split('/')) {
       cursor = join(cursor, segment);
       let part;
@@ -112,13 +132,35 @@ export async function buildEgressManifest(
       if (part.isSymbolicLink())
         throw new EgressMaterialError('MATERIAL_NOT_ALLOWED');
     }
+    const requestedPath = resolve(canonicalRoot, relativePath);
     let absolutePath: string;
     try {
-      absolutePath = await realpath(resolve(root, relativePath));
+      absolutePath = await realpath(requestedPath);
     } catch {
       throw new EgressMaterialError('INVALID_REQUEST');
     }
-    if (!isPathInsideRoot(root, absolutePath))
+    if (!isPathInsideRoot(canonicalRoot, absolutePath))
+      throw new EgressMaterialError('MATERIAL_NOT_ALLOWED');
+    // Windows 8.3 short names, trailing dots/spaces and reparse aliases can
+    // reach a sensitive file without naming it; the canonical path must be
+    // the validated relative path and every canonical component must pass
+    // the sensitive-name rule.
+    if (relative(requestedPath, absolutePath) !== '')
+      throw new EgressMaterialError('MATERIAL_NOT_ALLOWED');
+    const canonicalRelative = relative(canonicalRoot, absolutePath)
+      .split('\\')
+      .join('/');
+    if (
+      canonicalRelative.length === 0 ||
+      canonicalRelative === '..' ||
+      canonicalRelative.startsWith('../')
+    )
+      throw new EgressMaterialError('MATERIAL_NOT_ALLOWED');
+    if (
+      canonicalRelative
+        .split('/')
+        .some((segment) => isSensitiveEntryName(segment))
+    )
       throw new EgressMaterialError('MATERIAL_NOT_ALLOWED');
     const stats = await lstat(absolutePath);
     if (!stats.isFile() || stats.nlink !== 1)

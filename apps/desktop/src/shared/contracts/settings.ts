@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+import {
+  ExecutorDiagnosticSchema,
+  type ExecutorDiagnostic,
+} from './runtime-diagnostics';
+
+export type { ExecutorDiagnostic };
+
 export const SETTINGS_IPC_CHANNELS = {
   load: 'settings:load',
   savePreferences: 'settings:save-preferences',
@@ -9,6 +16,47 @@ export const SETTINGS_IPC_CHANNELS = {
 export const ThemePreferenceSchema = z.enum(['light', 'dark', 'system']);
 
 export type ThemePreference = z.infer<typeof ThemePreferenceSchema>;
+
+export const ResolvedThemeSchema = z.enum(['light', 'dark']);
+
+export type ResolvedTheme = z.infer<typeof ResolvedThemeSchema>;
+
+/** CLI argument prefix used by main to pass the resolved initial theme to preload. */
+export const INITIAL_THEME_ARG_PREFIX = '--pioneer-initial-theme=';
+
+export function resolveTheme(
+  preference: ThemePreference,
+  systemDark: boolean,
+): ResolvedTheme {
+  switch (preference) {
+    case 'light':
+      return 'light';
+    case 'dark':
+      return 'dark';
+    case 'system':
+      return systemDark ? 'dark' : 'light';
+  }
+}
+
+export function formatInitialThemeArg(theme: ResolvedTheme): string {
+  return `${INITIAL_THEME_ARG_PREFIX}${theme}`;
+}
+
+export function parseInitialThemeArg(
+  argv: readonly string[],
+): ResolvedTheme | null {
+  for (let index = argv.length - 1; index >= 0; index -= 1) {
+    const entry = argv[index];
+    if (!entry?.startsWith(INITIAL_THEME_ARG_PREFIX)) {
+      continue;
+    }
+    const parsed = ResolvedThemeSchema.safeParse(
+      entry.slice(INITIAL_THEME_ARG_PREFIX.length),
+    );
+    if (parsed.success) return parsed.data;
+  }
+  return null;
+}
 
 /**
  * Renderer-facing preference vocabulary. It is deliberately narrow: every field
@@ -86,8 +134,10 @@ export const SettingsExecutorInfoSchema = z
     kind: z.enum(['pi', 'controlled']),
     available: z.boolean(),
     modelName: z.string().nullable(),
-    /** Explains an unavailable executor; null while it is configured. */
+    /** Explains an unavailable executor or latest runtime failure; null while healthy. */
     reason: z.string().nullable(),
+    /** Structured sanitized diagnostic (preflight or latest runtime failure). */
+    diagnostic: ExecutorDiagnosticSchema.nullable().optional(),
   })
   .strict();
 

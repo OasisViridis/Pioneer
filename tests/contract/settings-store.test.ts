@@ -16,11 +16,20 @@ import {
 } from '../../apps/desktop/src/shared/contracts/settings';
 import {
   SETTINGS_FILE_NAME,
+  SettingsStoreError,
   createSettingsStore,
   type SettingsStoreFs,
 } from '../../apps/desktop/src/main/settings-store';
 
 const temporaryDirectories: string[] = [];
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
 
 async function createUserDataDirectory(): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'pioneer-settings-'));
@@ -244,27 +253,40 @@ describe('isolated settings store', () => {
     const settingsPath = join(userDataPath, SETTINGS_FILE_NAME);
     const corruptContents = '{ concurrent corrupt settings';
     await writeFile(settingsPath, corruptContents, 'utf8');
+    const firstReadEntered = deferred();
+    const releaseFirstRead = deferred();
+    let readCalls = 0;
     let renameCalls = 0;
-    const delayedFs: SettingsStoreFs = {
+    const gatedFs: SettingsStoreFs = {
       mkdir,
       readFile: async (path, encoding) => {
-        await new Promise((resolve) => setTimeout(resolve, 10));
+        readCalls += 1;
+        if (readCalls === 1) {
+          firstReadEntered.resolve();
+          await releaseFirstRead.promise;
+        }
         return readFile(path, encoding);
       },
       readdir,
       rename: async (oldPath, newPath) => {
         renameCalls += 1;
-        await new Promise((resolve) => setTimeout(resolve, 30));
         return rename(oldPath, newPath);
       },
       rm,
       writeFile,
     };
-    const store = createSettingsStore(userDataPath, delayedFs);
+    const store = createSettingsStore(userDataPath, gatedFs);
 
+    const snapshotPromise = store.load();
+    const rootPromise = store.loadRoot();
+    await firstReadEntered.promise;
+    for (let tick = 0; tick < 4; tick += 1) await Promise.resolve();
+    expect(readCalls).toBe(1);
+    expect(renameCalls).toBe(0);
+    releaseFirstRead.resolve();
     const [snapshot, rootPath] = await Promise.all([
-      store.load(),
-      store.loadRoot(),
+      snapshotPromise,
+      rootPromise,
     ]);
 
     expect(rootPath).toBeNull();
@@ -371,5 +393,155 @@ describe('isolated settings store', () => {
         await readFile(join(userDataPath, SETTINGS_FILE_NAME), 'utf8'),
       ),
     ).toEqual({ preferences: DEFAULT_SETTINGS_PREFERENCES });
+  });
+
+  it('blocks writes with READ_FAILED and preserves bytes when reading fails for a non-ENOENT reason', async () => {
+    const userDataPath = await createUserDataDirectory();
+    const settingsPath = join(userDataPath, SETTINGS_FILE_NAME);
+    const original = JSON.stringify({ rootPath: 'C:\\original' });
+    await writeFile(settingsPath, original, 'utf8');
+    const readFailingStore = createSettingsStore(userDataPath, {
+      mkdir,
+      readFile: () =>
+        Promise.reject(
+          Object.assign(new Error('permission denied'), { code: 'EACCES' }),
+        ),
+      readdir,
+      rename,
+      rm,
+      writeFile,
+    });
+
+    const snapshot = await readFailingStore.load();
+    expect(snapshot.rootPath).toBeNull();
+    expect(snapshot.preferences).toEqual(DEFAULT_SETTINGS_PREFERENCES);
+    expect(snapshot.warning?.code).toBe('READ_FAILED');
+    expect(snapshot.warning?.backupPath).toBeNull();
+    expect(snapshot.backupFiles).toEqual([]);
+    await expect(readdir(userDataPath)).resolves.toEqual([SETTINGS_FILE_NAME]);
+
+    await expect(
+      readFailingStore.saveRoot('C:\\blocked'),
+    ).rejects.toMatchObject<Partial<SettingsStoreError>>({
+      name: 'SettingsStoreError',
+      code: 'WRITE_BLOCKED',
+    });
+    await expect(
+      readFailingStore.savePreferences(customPreferences),
+    ).rejects.toMatchObject<Partial<SettingsStoreError>>({
+      name: 'SettingsStoreError',
+      code: 'WRITE_BLOCKED',
+    });
+    await expect(readFile(settingsPath, 'utf8')).resolves.toBe(original);
+    await expect(readdir(userDataPath)).resolves.toEqual([SETTINGS_FILE_NAME]);
+  });
+
+  it('recovers a store blocked by a failed read when reset backs up the file and writes defaults', async () => {
+    const userDataPath = await createUserDataDirectory();
+    const settingsPath = join(userDataPath, SETTINGS_FILE_NAME);
+    const original = JSON.stringify({ rootPath: 'C:\\unreadable' });
+    await writeFile(settingsPath, original, 'utf8');
+    let failReads = true;
+    const store = createSettingsStore(userDataPath, {
+      mkdir,
+      readFile: async (path, encoding) => {
+        if (failReads) {
+          throw Object.assign(new Error('read unavailable'), { code: 'EIO' });
+        }
+        return readFile(path, encoding);
+      },
+      readdir,
+      rename,
+      rm,
+      writeFile,
+    });
+
+    const blocked = await store.load();
+    expect(blocked.warning?.code).toBe('READ_FAILED');
+    await expect(store.saveRoot('C:\\blocked')).rejects.toMatchObject({
+      code: 'WRITE_BLOCKED',
+    });
+
+    const outcome = await store.reset();
+    expect(outcome.backupPath).not.toBeNull();
+    const backupPath = outcome.backupPath;
+    if (backupPath === null) throw new Error('Missing reset backup');
+    await expect(readFile(backupPath, 'utf8')).resolves.toBe(original);
+    expect(outcome.snapshot.rootPath).toBeNull();
+    expect(outcome.snapshot.preferences).toEqual(DEFAULT_SETTINGS_PREFERENCES);
+    expect(outcome.snapshot.warning).toBeNull();
+    failReads = false;
+    await expect(store.load()).resolves.toEqual({
+      rootPath: null,
+      preferences: DEFAULT_SETTINGS_PREFERENCES,
+      warning: null,
+      backupFiles: [basename(backupPath)],
+    });
+    await expect(store.saveRoot('C:\\recovered')).resolves.toBeUndefined();
+    await expect(store.loadRoot()).resolves.toBe('C:\\recovered');
+  });
+
+  it('refuses reset with BACKUP_FAILED and preserves the record when the backup rename fails', async () => {
+    const userDataPath = await createUserDataDirectory();
+    const settingsPath = join(userDataPath, SETTINGS_FILE_NAME);
+    const original = JSON.stringify({ rootPath: 'C:\\workspace' });
+    await writeFile(settingsPath, original, 'utf8');
+    const store = createSettingsStore(userDataPath, {
+      mkdir,
+      readFile,
+      readdir,
+      rename: () =>
+        Promise.reject(
+          Object.assign(new Error('rename denied'), { code: 'EPERM' }),
+        ),
+      rm,
+      writeFile,
+    });
+
+    await expect(store.reset()).rejects.toMatchObject<
+      Partial<SettingsStoreError>
+    >({
+      name: 'SettingsStoreError',
+      code: 'BACKUP_FAILED',
+    });
+    await expect(readFile(settingsPath, 'utf8')).resolves.toBe(original);
+    await expect(readdir(userDataPath)).resolves.toEqual([SETTINGS_FILE_NAME]);
+  });
+
+  it('preserves the reset backup when writeRecord fails after the backup rename', async () => {
+    const userDataPath = await createUserDataDirectory();
+    const settingsPath = join(userDataPath, SETTINGS_FILE_NAME);
+    const original = JSON.stringify({ rootPath: 'C:\\workspace' });
+    await writeFile(settingsPath, original, 'utf8');
+    let renameCalls = 0;
+    const store = createSettingsStore(userDataPath, {
+      mkdir,
+      readFile,
+      readdir,
+      rename: async (oldPath, newPath) => {
+        renameCalls += 1;
+        if (renameCalls === 1) return rename(oldPath, newPath);
+        throw new Error('record replacement failed');
+      },
+      rm,
+      writeFile,
+    });
+
+    await expect(store.reset()).rejects.toThrow('record replacement failed');
+    expect(renameCalls).toBe(2);
+    const entries = await readdir(userDataPath);
+    expect(entries).toHaveLength(1);
+    const backupName = entries[0];
+    if (backupName === undefined) throw new Error('Missing reset backup');
+    expect(backupName.startsWith(`${SETTINGS_FILE_NAME}.backup-`)).toBe(true);
+    await expect(
+      readFile(join(userDataPath, backupName), 'utf8'),
+    ).resolves.toBe(original);
+
+    const restored = await createSettingsStore(userDataPath).load();
+    expect(restored.rootPath).toBeNull();
+    expect(restored.preferences).toEqual(DEFAULT_SETTINGS_PREFERENCES);
+    expect(restored.warning).toBeNull();
+    expect(restored.backupFiles).toEqual([backupName]);
   });
 });

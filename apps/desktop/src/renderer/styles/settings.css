@@ -246,6 +246,33 @@
   padding: 0.75rem;
 }
 
+.settings-callout__head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.settings-callout__tag {
+  background: var(--hazel-warm);
+  border: 1px solid var(--pioneer-border);
+  border-radius: 999px;
+  color: var(--hazel-danger-ink);
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.05rem 0.5rem;
+}
+
+.settings-callout__summary {
+  margin: 0;
+}
+
+.settings-callout__next {
+  color: var(--pioneer-muted);
+  margin: 0.4rem 0 0;
+}
+
 .settings-warning,
 .settings-error {
   background: var(--pioneer-notice);

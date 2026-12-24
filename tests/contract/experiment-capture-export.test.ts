@@ -869,4 +869,79 @@ describe('experiment capture de-identification gaps (Issue #160)', () => {
     expect(scanExperimentSensitiveValue(nbspBeforeAt)).toBeNull();
     expect(redactExperimentString(nbspBeforeAt)).toBe(nbspBeforeAt);
   });
+
+  it('redacts and scans x-api-key, x_api_key, Authorization Token schemes, and raw stack traces (#171)', () => {
+    const headerSecret =
+      'x-api-key: rawsecret999 | x_api_key=underscoresecret888 | Authorization: Token schemesecret777';
+    const redactedHeaders = redactExperimentString(headerSecret);
+    expect(redactedHeaders).not.toContain('rawsecret999');
+    expect(redactedHeaders).not.toContain('underscoresecret888');
+    expect(redactedHeaders).not.toContain('schemesecret777');
+    expect(scanExperimentSensitiveValue(headerSecret)).not.toBeNull();
+    expect(scanExperimentSensitiveValue(redactedHeaders)).toBeNull();
+
+    const stackText =
+      'Error: model failed\n    at callProvider (pi-adapter.ts:241:11)\n    at async Object.start (run-host.ts:99:5)';
+    const redactedStack = redactExperimentString(stackText);
+    expect(redactedStack).toContain('[REDACTED:stack-trace]');
+    expect(redactedStack).not.toContain('pi-adapter.ts:241:11');
+    expect(redactedStack).not.toContain('run-host.ts:99:5');
+    expect(scanExperimentSensitiveValue(stackText)).toBe('stack-trace');
+    expect(scanExperimentSensitiveValue(redactedStack)).toBeNull();
+
+    expect(() => {
+      assertExperimentCaptureDeidentified([
+        {
+          file: 'events.ndjson',
+          text: `${JSON.stringify({
+            body: { type: 'text.delta', text: stackText },
+          })}\n`,
+          format: 'ndjson',
+        },
+      ]);
+    }).toThrow(/stack-trace/);
+
+    // Query params, prefixed env assignments, and 6-char Bearer/Basic/sk tokens
+    const extendedSecrets = [
+      'https://api.example.com/v1?key=abcd1234secret&model=deepseek',
+      'OPENAI_API_KEY=abcd1234secret',
+      'DEEPSEEK_API_KEY: efgh5678secret',
+      'MY_ACCESS_TOKEN=ijkl9012secret',
+      'Authorization: Bearer abcdef',
+      'Basic YWJjZGVm',
+      'sk-abcdef',
+    ].join(' | ');
+    const redactedExtended = redactExperimentString(extendedSecrets);
+    expect(redactedExtended).toContain('model=deepseek');
+    for (const secret of [
+      'abcd1234secret',
+      'efgh5678secret',
+      'ijkl9012secret',
+      'abcdef',
+      'YWJjZGVm',
+    ]) {
+      expect(redactedExtended).not.toContain(secret);
+    }
+    expect(scanExperimentSensitiveValue(redactedExtended)).toBeNull();
+    expect(
+      scanExperimentSensitiveValue('https://api.example.com/v1?key=abcd1234'),
+    ).toBe('credential-query');
+    expect(scanExperimentSensitiveValue('OPENAI_API_KEY=abcd1234secret')).toBe(
+      'credential-assignment',
+    );
+    expect(scanExperimentSensitiveValue('Authorization: Bearer abcdef')).toBe(
+      'credential-bearer',
+    );
+    expect(scanExperimentSensitiveValue('sk-abcdef')).toBe('credential-sk');
+    expect(
+      scanExperimentSensitiveValue('inputTokens: 120, outputTokens: null'),
+    ).toBeNull();
+
+    // Linear-time stack redaction on 80 KiB adversarial input
+    const adversarial = `\n    at foo ${'('.repeat(80_000)}`;
+    const startedAt = performance.now();
+    expect(scanExperimentSensitiveValue(adversarial)).toBeNull();
+    expect(redactExperimentString(adversarial)).toBe(adversarial);
+    expect(performance.now() - startedAt).toBeLessThan(200);
+  });
 });

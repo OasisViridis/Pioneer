@@ -6,17 +6,20 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-import type {
-  SettingsPreferences,
-  SettingsSnapshot,
-  ThemePreference,
+import { sanitizeDiagnosticText } from '../../shared/contracts/runtime-diagnostics';
+import {
+  resolveTheme,
+  type ResolvedTheme,
+  type SettingsPreferences,
+  type SettingsSnapshot,
+  type ThemePreference,
 } from '../../shared/contracts/settings';
 
 export type SettingsPhase = 'loading' | 'ready' | 'error';
 export type SettingsSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 export type SettingsResetStatus = 'idle' | 'resetting' | 'done' | 'error';
 
-export type ResolvedTheme = 'light' | 'dark';
+export type { ResolvedTheme };
 
 export interface UseSettingsResult {
   phase: SettingsPhase;
@@ -40,19 +43,23 @@ function readSystemPrefersDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-function resolveTheme(
-  preference: ThemePreference,
+function readInitialDocumentTheme(): ResolvedTheme {
+  if (typeof document === 'undefined') return 'light';
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+}
+
+export function resolveEffectiveTheme(
+  preference: ThemePreference | null,
+  initialDocumentTheme: ResolvedTheme,
   systemPrefersDark: boolean,
 ): ResolvedTheme {
-  if (preference === 'dark') return 'dark';
-  if (preference === 'system') return systemPrefersDark ? 'dark' : 'light';
-  return 'light';
+  if (preference === null) return initialDocumentTheme;
+  return resolveTheme(preference, systemPrefersDark);
 }
 
 function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message.length > 0
-    ? error.message
-    : fallback;
+  if (!(error instanceof Error) || error.message.length === 0) return fallback;
+  return sanitizeDiagnosticText(error.message, [], fallback);
 }
 
 /**
@@ -102,7 +109,10 @@ export function useSettings(): UseSettingsResult {
     };
   }, [reloadToken]);
 
-  const themePreference: ThemePreference = preferences?.theme ?? 'light';
+  const [initialDocumentTheme] = useState<ResolvedTheme>(
+    readInitialDocumentTheme,
+  );
+  const themePreference: ThemePreference | null = preferences?.theme ?? null;
   const subscribeSystemTheme = useCallback(
     (onChange: () => void): (() => void) => {
       if (
@@ -124,10 +134,15 @@ export function useSettings(): UseSettingsResult {
     readSystemPrefersDark,
     () => false,
   );
-  const resolvedTheme = resolveTheme(themePreference, systemPrefersDark);
+  const resolvedTheme = resolveEffectiveTheme(
+    themePreference,
+    initialDocumentTheme,
+    systemPrefersDark,
+  );
 
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
+    document.documentElement.style.colorScheme = resolvedTheme;
   }, [resolvedTheme]);
 
   useEffect(() => {

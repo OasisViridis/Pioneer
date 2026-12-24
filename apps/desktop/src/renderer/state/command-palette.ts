@@ -1,3 +1,5 @@
+import type { ThemePreference } from '../../shared/contracts/settings';
+
 export type PaletteCommandGroup =
   'threads' | 'navigation' | 'inspector' | 'workspace';
 
@@ -81,6 +83,56 @@ export function filterPaletteCommands<T extends PaletteCommand>(
     return rankDifference !== 0 ? rankDifference : left.index - right.index;
   });
   return filtered.map(({ command }) => command);
+}
+
+export type PaletteToastTone = 'neutral' | 'ok' | 'warn';
+
+export interface PaletteThemeCommand {
+  readonly id: string;
+  readonly theme: ThemePreference;
+  readonly label: string;
+  readonly toast: string;
+  readonly keywords: readonly string[];
+  readonly execute: () => void;
+}
+
+const THEME_COMMAND_SPECS: readonly Omit<PaletteThemeCommand, 'execute'>[] = [
+  {
+    id: 'theme-dark',
+    theme: 'dark',
+    label: '切换为深色模式',
+    toast: '已切换为深色模式',
+    keywords: ['theme', 'dark', '深色', '暗色', '主题'],
+  },
+  {
+    id: 'theme-light',
+    theme: 'light',
+    label: '切换为浅色模式',
+    toast: '已切换为浅色模式',
+    keywords: ['theme', 'light', '浅色', '亮色', '主题'],
+  },
+  {
+    id: 'theme-system',
+    theme: 'system',
+    label: '主题跟随系统',
+    toast: '主题已设为跟随系统',
+    keywords: ['theme', 'system', '自动', '跟随系统', '主题'],
+  },
+];
+
+export function createPaletteThemeCommands(options: {
+  onSetTheme: (theme: ThemePreference) => void;
+  onToast: (text: string, tone?: PaletteToastTone) => void;
+  onClose: (suppressRestore?: boolean) => void;
+}): readonly PaletteThemeCommand[] {
+  return THEME_COMMAND_SPECS.map((item) => ({
+    ...item,
+    execute: () => {
+      options.onSetTheme(item.theme);
+      options.onToast(item.toast, 'ok');
+      options.onClose();
+    },
+  }));
 }
 
 export function inboxPriority(phase: InboxPhase): 1 | 2 | 3 {

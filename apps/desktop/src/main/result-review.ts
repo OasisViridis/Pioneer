@@ -39,6 +39,12 @@ export interface ResultReviewDependencies {
   resolveProject(projectId: string): Promise<{ root: string } | null>;
   /** Electron's shell in production; a probe seam in tests. */
   reveal?: (absolutePath: string) => void;
+  /**
+   * Main-owned proof that the identity belongs to a real accepted run. When
+   * supplied, a persisted session summary without a matching journal accept
+   * record is refused; live main contexts already carry that ownership.
+   */
+  hasRunProvenance?: (identity: RunIdentity) => boolean;
   now?: () => Date;
 }
 
@@ -101,6 +107,11 @@ export class ResultReviewService {
   private async persistedSource(
     identity: RunIdentity,
   ): Promise<RecordedSource | null> {
+    if (
+      this.dependencies.hasRunProvenance !== undefined &&
+      !this.dependencies.hasRunProvenance(identity)
+    )
+      return null;
     let state: SessionWorkspaceState | null;
     try {
       state = await this.dependencies.loadSessionState();

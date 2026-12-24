@@ -7,11 +7,15 @@
   position: sticky;
   top: 0;
   z-index: 10;
-  height: 40px;
-  padding: 0 12px;
+  min-height: 40px;
+  height: auto;
+  box-sizing: border-box;
+  padding: 4px 12px;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  row-gap: 4px;
   background: color-mix(in oklab, var(--pioneer-surface) 95%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid

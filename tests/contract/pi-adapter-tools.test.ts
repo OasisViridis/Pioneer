@@ -8,6 +8,10 @@ import {
   createPiAdapterFactory,
   resolvePiRuntimeConfig,
 } from '../../apps/desktop/src/main/harness/pi-adapter';
+import {
+  findDiagnosticLeak,
+  type ExecutorDiagnostic,
+} from '../../apps/desktop/src/shared/contracts/runtime-diagnostics';
 import type { ToolOutcome } from '../../apps/desktop/src/main/harness/read-only-tools';
 import { RUN_LIMITS } from '../../apps/desktop/src/shared/contracts/pioneer-run';
 import type { ReadOnlyToolRequest } from '../../apps/desktop/src/shared/contracts/read-only-tools';
@@ -19,6 +23,9 @@ const feedback = vi.hoisted(
     streamFn: ((...args: unknown[]) => unknown) | undefined;
     streamArgs: unknown[];
     stopReason: string;
+    errorMessage: string | undefined;
+    promptError: Error | undefined;
+    getModelReturnsUndefined: boolean;
     agentConstructions: number;
   } => ({
     results: [],
@@ -26,6 +33,9 @@ const feedback = vi.hoisted(
     streamFn: undefined,
     streamArgs: [],
     stopReason: 'stop',
+    errorMessage: undefined,
+    promptError: undefined,
+    getModelReturnsUndefined: false,
     agentConstructions: 0,
   }),
 );
@@ -52,7 +62,8 @@ vi.mock('@earendil-works/pi-ai', () => ({
   },
   createModels: () => ({
     setProvider: () => undefined,
-    getModel: () => ({ id: 'test-model' }),
+    getModel: () =>
+      feedback.getModelReturnsUndefined ? undefined : { id: 'test-model' },
     refresh: () => Promise.resolve(),
     streamSimple: (...args: unknown[]) => {
       feedback.streamArgs = args;
@@ -93,6 +104,9 @@ vi.mock('@earendil-works/pi-agent-core', () => {
       // The fake holds no resources to release.
     }
     prompt(): Promise<void> {
+      if (feedback.promptError !== undefined) {
+        return Promise.reject(feedback.promptError);
+      }
       const tool =
         this.#tools.find((tool) => tool.name === 'edit_file') ?? this.#tools[0];
       if (tool !== undefined) {
@@ -112,6 +126,9 @@ vi.mock('@earendil-works/pi-agent-core', () => {
         {
           role: 'assistant',
           stopReason: feedback.stopReason,
+          ...(feedback.errorMessage !== undefined
+            ? { errorMessage: feedback.errorMessage }
+            : {}),
           content: [{ type: 'text', text: '满'.repeat(2000) }],
         },
       ];
@@ -399,5 +416,169 @@ describe('P2 Pi adapter (offline fakes, no credential)', () => {
     await expect(adapter.quiescent).resolves.toBeUndefined();
     expect(quiet).toBe(true);
     await adapter.dispose();
+  });
+
+  it('emits sanitized diagnostics across all 4 runtime failure modes with zero secret or stack leakage', async () => {
+    const secret = 'sk-pi-adapter-secret-99887766';
+    const leakySuffix =
+      ` Bearer ${secret} x-api-key: ${secret} C:\\Users\\Oasis\\secret.ts\n` +
+      '    at streamSimple (C:\\Users\\Oasis\\pi-adapter.ts:310:15)';
+
+    // (a) Missing credential at runtime
+    const missingCreds: (ExecutorDiagnostic | null)[] = [];
+    const missingAdapter = createPiAdapterFactory(
+      piConfig,
+      {},
+      {
+        onDiagnostic: (diagnostic) => missingCreds.push(diagnostic),
+      },
+    )(context(noopExecute), () => undefined);
+    await expect(missingAdapter.start()).resolves.toEqual({
+      status: 'failure',
+      code: 'MODEL_FAILED',
+    });
+    await missingAdapter.dispose();
+    expect(missingCreds).toHaveLength(1);
+    expect(missingCreds[0]?.category).toBe('missing_credentials');
+
+    // (b) Model unreachable (not found in catalog)
+    const missingModel: (ExecutorDiagnostic | null)[] = [];
+    feedback.getModelReturnsUndefined = true;
+    const modelAdapter = createPiAdapterFactory(
+      piConfig,
+      { PIONEER_TEST_API_KEY: secret },
+      { onDiagnostic: (diagnostic) => missingModel.push(diagnostic) },
+    )(context(noopExecute), () => undefined);
+    try {
+      await expect(modelAdapter.start()).resolves.toEqual({
+        status: 'failure',
+        code: 'MODEL_FAILED',
+      });
+    } finally {
+      feedback.getModelReturnsUndefined = false;
+      await modelAdapter.dispose();
+    }
+    expect(missingModel).toHaveLength(1);
+    expect(missingModel[0]?.category).toBe('model_unreachable');
+
+    // (c) Timeout error thrown by SDK (transport disconnect path preserved)
+    const timeouts: (ExecutorDiagnostic | null)[] = [];
+    const messages: AdapterMessage[] = [];
+    feedback.promptError = Object.assign(
+      new Error(`ETIMEDOUT connecting to endpoint${leakySuffix}`),
+      { code: 'ETIMEDOUT' },
+    );
+    const timeoutAdapter = createPiAdapterFactory(
+      piConfig,
+      { PIONEER_TEST_API_KEY: secret },
+      { onDiagnostic: (diagnostic) => timeouts.push(diagnostic) },
+    )(context(noopExecute), (message) => messages.push(message));
+    try {
+      await expect(timeoutAdapter.start()).resolves.toEqual({
+        status: 'aborted',
+      });
+    } finally {
+      feedback.promptError = undefined;
+      await timeoutAdapter.dispose();
+    }
+    expect(messages).toContainEqual({ type: 'disconnect' });
+    expect(timeouts).toHaveLength(1);
+    expect(timeouts[0]?.category).toBe('timeout');
+
+    // (d) Rate limit via assistant stopReason='error' + leaky errorMessage
+    const rateLimits: (ExecutorDiagnostic | null)[] = [];
+    feedback.stopReason = 'error';
+    feedback.errorMessage = `429 Too Many Requests: rate_limit_exceeded${leakySuffix}`;
+    const rateAdapter = createPiAdapterFactory(
+      piConfig,
+      { PIONEER_TEST_API_KEY: secret },
+      { onDiagnostic: (diagnostic) => rateLimits.push(diagnostic) },
+    )(
+      context(() =>
+        Promise.resolve({
+          status: 'succeeded',
+          text: 'fixture',
+          truncated: false,
+        }),
+      ),
+      () => undefined,
+    );
+    try {
+      await expect(rateAdapter.start()).resolves.toEqual({
+        status: 'failure',
+        code: 'MODEL_FAILED',
+      });
+      await rateAdapter.quiescent;
+    } finally {
+      feedback.stopReason = 'stop';
+      feedback.errorMessage = undefined;
+      await rateAdapter.dispose();
+    }
+    expect(rateLimits).toHaveLength(1);
+    expect(rateLimits[0]?.category).toBe('rate_limited');
+
+    for (const diagnostic of [
+      ...missingCreds,
+      ...missingModel,
+      ...timeouts,
+      ...rateLimits,
+    ]) {
+      if (diagnostic === null) throw new Error('expected non-null diagnostic');
+      const serialized = `${diagnostic.summary} ${diagnostic.nextStep}`;
+      expect(findDiagnosticLeak(serialized, [secret])).toBeNull();
+      expect(serialized).not.toContain(secret);
+      expect(serialized).not.toContain('C:\\Users\\Oasis');
+      expect(serialized).not.toContain('pi-adapter.ts:310:15');
+    }
+
+    // (e) Subsequent healthy run clears stale diagnostic via onDiagnostic(null)
+    const lifecycleEvents: (ExecutorDiagnostic | null)[] = [];
+    const factory = createPiAdapterFactory(
+      piConfig,
+      { PIONEER_TEST_API_KEY: secret },
+      { onDiagnostic: (diagnostic) => lifecycleEvents.push(diagnostic) },
+    );
+    feedback.stopReason = 'error';
+    feedback.errorMessage = 'HTTP 429 rate limit';
+    const failing = factory(
+      context(() =>
+        Promise.resolve({
+          status: 'succeeded',
+          text: 'fixture',
+          truncated: false,
+        }),
+      ),
+      () => undefined,
+    );
+    try {
+      await failing.start();
+      await failing.quiescent;
+    } finally {
+      feedback.stopReason = 'stop';
+      feedback.errorMessage = undefined;
+      await failing.dispose();
+    }
+    expect(lifecycleEvents.at(-1)?.category).toBe('rate_limited');
+
+    const healthy = factory(
+      context(() =>
+        Promise.resolve({
+          status: 'succeeded',
+          text: 'fixture',
+          truncated: false,
+        }),
+      ),
+      () => undefined,
+    );
+    try {
+      await expect(healthy.start()).resolves.toEqual({
+        status: 'success',
+        usage: { inputTokens: null, outputTokens: null },
+      });
+      await healthy.quiescent;
+    } finally {
+      await healthy.dispose();
+    }
+    expect(lifecycleEvents.at(-1)).toBeNull();
   });
 });
