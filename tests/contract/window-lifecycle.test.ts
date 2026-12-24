@@ -28,6 +28,82 @@ describe('window close coordination', () => {
     await Promise.resolve();
     expect(close).toHaveBeenCalledTimes(1);
   });
+  it('never leaks an unhandled rejection and allows a retry when settle rejects', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      let attempts = 0;
+      const settle = vi.fn((): Promise<void> => {
+        attempts += 1;
+        return attempts === 1
+          ? Promise.reject(new Error('save failed'))
+          : Promise.resolve();
+      });
+      const close = vi.fn();
+      const barrier = createWindowCloseBarrier({ settle, close });
+
+      barrier.wait();
+      barrier.wait();
+      expect(settle).toHaveBeenCalledTimes(1);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+
+      expect(close).not.toHaveBeenCalled();
+      expect(unhandled).toEqual([]);
+
+      barrier.wait();
+      expect(settle).toHaveBeenCalledTimes(2);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+  it('ignores a stale rejection from an invalidated generation without releasing the new barrier', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      let attempts = 0;
+      let rejectFirst!: (error: Error) => void;
+      let resolveSecond!: () => void;
+      const settle = vi.fn((): Promise<void> => {
+        attempts += 1;
+        if (attempts === 1) {
+          return new Promise<void>((_resolve, reject) => {
+            rejectFirst = reject;
+          });
+        }
+        return new Promise<void>((resolve) => {
+          resolveSecond = resolve;
+        });
+      });
+      const close = vi.fn();
+      const barrier = createWindowCloseBarrier({ settle, close });
+
+      barrier.wait();
+      barrier.invalidate();
+      barrier.wait();
+      expect(settle).toHaveBeenCalledTimes(2);
+
+      rejectFirst(new Error('stale save failed'));
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(unhandled).toEqual([]);
+      barrier.wait();
+      expect(settle).toHaveBeenCalledTimes(2);
+
+      resolveSecond();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
   it('keeps a failed save actionable and accepts a later explicit retry or discard', () => {
     const notify = vi.fn();
     const close = vi.fn();
