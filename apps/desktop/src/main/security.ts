@@ -28,6 +28,41 @@ export function contentSecurityPolicy(entryUrl: string): string {
   ].join('; ');
 }
 
+/**
+ * Dev Webpack serves `/main_window` and 301-redirects to `/main_window/`; the
+ * packaged renderer is a file URL that may carry a hash route. Allow only
+ * that exact entry URL shape (ignoring the fragment) on any origin-based
+ * entry, and only the identical file path/search for packaged entries.
+ */
+export function isAllowedRedirectUrl(
+  targetUrl: string,
+  entryUrl: string,
+): boolean {
+  let target: URL;
+  let entry: URL;
+  try {
+    target = new URL(targetUrl);
+    entry = new URL(entryUrl);
+  } catch {
+    return false;
+  }
+  if (entry.protocol === 'file:') {
+    return (
+      target.protocol === 'file:' &&
+      target.pathname === entry.pathname &&
+      target.search === entry.search
+    );
+  }
+  if (target.origin !== entry.origin || target.search !== entry.search)
+    return false;
+  const entryPath = entry.pathname.replace(/\/+$/, '');
+  return (
+    target.pathname === entryPath ||
+    target.pathname === `${entryPath}/` ||
+    target.pathname === `${entryPath}/index.html`
+  );
+}
+
 /** Blocks cross-origin navigation and every pop-up before renderer code can expand its privilege. */
 export function secureMainWindow(
   mainWindow: BrowserWindow,
@@ -35,6 +70,12 @@ export function secureMainWindow(
 ): void {
   mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
     if (targetUrl !== entryUrl) event.preventDefault();
+  });
+  mainWindow.webContents.on('will-redirect', (event, targetUrl) => {
+    if (!isAllowedRedirectUrl(targetUrl, entryUrl)) event.preventDefault();
+  });
+  mainWindow.webContents.on('will-attach-webview', (event) => {
+    event.preventDefault();
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   if (!isPackagedRendererUrl(entryUrl)) {

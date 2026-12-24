@@ -139,6 +139,14 @@ function firstSession(
   return session;
 }
 
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
 afterEach(async () => {
   await Promise.all(
     temporaryDirectories
@@ -350,6 +358,137 @@ describe('session state store', () => {
     await expect(readFile(settingsPath, 'utf8')).resolves.toBe(
       settingsContents,
     );
+  });
+
+  it('rejects an on-disk file one byte over the limit without changing its bytes', async () => {
+    const userDataPath = await createUserDataDirectory();
+    const statePath = join(userDataPath, SESSION_STATE_FILE_NAME);
+    const valid = JSON.stringify(record());
+    const oversized =
+      valid +
+      ' '.repeat(MAX_SESSION_STATE_BYTES + 1 - Buffer.byteLength(valid));
+    expect(Buffer.byteLength(oversized)).toBe(MAX_SESSION_STATE_BYTES + 1);
+    await writeFile(statePath, oversized, 'utf8');
+    const store = createSessionStateStore(userDataPath);
+
+    await expect(store.load()).rejects.toMatchObject<
+      Partial<SessionStateStoreError>
+    >({
+      name: 'SessionStateStoreError',
+      code: 'INVALID_STATE',
+    });
+    await expect(readFile(statePath, 'utf8')).resolves.toBe(oversized);
+  });
+
+  it('rejects an over-limit save and leaves the valid file untouched', async () => {
+    const userDataPath = await createUserDataDirectory();
+    const statePath = join(userDataPath, SESSION_STATE_FILE_NAME);
+    const store = createSessionStateStore(userDataPath);
+    const valid = stateWith({
+      sessions: [{ ...firstSession(), title: 'Saved' }],
+    });
+    await store.save(valid);
+    const before = await readFile(statePath);
+    const oversized = stateWith({
+      sessions: Array.from({ length: 11 }, (_, index) => {
+        const session = firstSession();
+        return {
+          ...session,
+          id: `session:large-${String(index)}` as const,
+          messages: Array.from({ length: 100 }, () => 'x'.repeat(8_000)),
+        };
+      }),
+      openSessionIds: ['session:large-0'],
+      activeTabId: 'session:large-0',
+      mruTabIds: ['session:large-0', 'library'],
+    });
+
+    await expect(store.save(oversized)).rejects.toMatchObject<
+      Partial<SessionStateStoreError>
+    >({
+      name: 'SessionStateStoreError',
+      code: 'INVALID_STATE',
+    });
+    expect((await readFile(statePath)).equals(before)).toBe(true);
+    await expect(readdir(userDataPath)).resolves.toEqual([
+      SESSION_STATE_FILE_NAME,
+    ]);
+    await expect(store.load()).resolves.toEqual(valid);
+  });
+
+  it('does not let a failed queued save poison later saves', async () => {
+    const userDataPath = await createUserDataDirectory();
+    const statePath = join(userDataPath, SESSION_STATE_FILE_NAME);
+    let renameCalls = 0;
+    const flakyStore = createSessionStateStore(userDataPath, {
+      mkdir,
+      readFile,
+      rename: async (oldPath, newPath) => {
+        renameCalls += 1;
+        if (renameCalls === 1) throw new Error('first replacement failed');
+        return rename(oldPath, newPath);
+      },
+      rm,
+      writeFile,
+    });
+    const first = stateWith({
+      sessions: [{ ...firstSession(), title: 'First' }],
+    });
+    const second = stateWith({
+      sessions: [{ ...firstSession(), title: 'Second' }],
+    });
+
+    await expect(flakyStore.save(first)).rejects.toThrow(
+      'first replacement failed',
+    );
+    await expect(flakyStore.save(second)).resolves.toBeUndefined();
+    await expect(flakyStore.load()).resolves.toEqual(second);
+    await expect(readdir(userDataPath)).resolves.toEqual([
+      SESSION_STATE_FILE_NAME,
+    ]);
+    await expect(readFile(statePath, 'utf8')).resolves.toContain('Second');
+  });
+
+  it('makes load wait for an in-flight save before reading', async () => {
+    const userDataPath = await createUserDataDirectory();
+    const writeStarted = deferred();
+    const releaseWrite = deferred();
+    let readCalls = 0;
+    const gatedStore = createSessionStateStore(userDataPath, {
+      mkdir,
+      readFile: async (path, encoding) => {
+        readCalls += 1;
+        return readFile(path, encoding);
+      },
+      rename,
+      rm,
+      writeFile: async (path, data, options) => {
+        writeStarted.resolve();
+        await releaseWrite.promise;
+        return writeFile(path, data, options);
+      },
+    });
+    const saved = stateWith({
+      sessions: [{ ...firstSession(), title: 'In flight' }],
+    });
+
+    const save = gatedStore.save(saved);
+    await writeStarted.promise;
+    let loaded: SessionWorkspaceState | null | undefined;
+    const load = gatedStore.load().then((value) => {
+      loaded = value;
+      return value;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(readCalls).toBe(0);
+    expect(loaded).toBeUndefined();
+
+    releaseWrite.resolve();
+    await save;
+    await expect(load).resolves.toEqual(saved);
+    expect(loaded).toEqual(saved);
+    expect(readCalls).toBe(1);
   });
 });
 

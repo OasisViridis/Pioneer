@@ -955,6 +955,34 @@ async function resolveProjectPath(
     if (leafStat.nlink !== 1) {
       return { ok: false, state: 'link_not_allowed' };
     }
+    // Windows 8.3 short names, trailing dots/spaces and reparse aliases can
+    // name a sensitive leaf without spelling it. The canonical leaf must be
+    // the path we actually validated, inside the canonical root, and every
+    // canonical component must pass the same sensitive/protected rules.
+    const canonical = await realpath(absolutePath);
+    if (!isPathInsideRoot(root, canonical)) {
+      return { ok: false, state: 'link_not_allowed' };
+    }
+    if (
+      relative(absolutePath, canonical) !== '' ||
+      relative(current, await realpath(current)) !== ''
+    ) {
+      return { ok: false, state: 'link_not_allowed' };
+    }
+    const canonicalRelative = relative(root, canonical).split('\\').join('/');
+    if (
+      canonicalRelative.length === 0 ||
+      canonicalRelative.startsWith('../') ||
+      canonicalRelative === '..'
+    ) {
+      return { ok: false, state: 'link_not_allowed' };
+    }
+    if (
+      canonicalRelative.split('/').some((part) => isSensitiveEntryName(part)) &&
+      !matchesProtectedPath(canonicalRelative, allowance)
+    ) {
+      return { ok: false, state: 'unreadable' };
+    }
     return { ok: true, value: { absolutePath, exists: true } };
   } catch (error) {
     if (isNotFound(error)) {

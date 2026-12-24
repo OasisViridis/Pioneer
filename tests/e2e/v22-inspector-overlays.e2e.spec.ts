@@ -11,7 +11,11 @@ import {
   captureFixtureHash,
   captureFixtureHashAfterClose,
 } from './fixture-integrity';
-import { newSessionForProject } from './session-ui';
+import {
+  newSessionForProject,
+  startReadOnlyRun,
+  startWorkspaceWriteRun,
+} from './session-ui';
 
 const repositoryRoot = process.cwd();
 const desktopDir = path.join(repositoryRoot, 'apps', 'desktop');
@@ -99,16 +103,8 @@ test('V22 inspector Ctrl+I, maximize, split Diff and 1024x768 two-column layout 
     await newSessionForProject(page, 'alpha-app', 'inspector-v22');
 
     // Run a real controlled write so Diff has real patch content.
-    await page.locator('details.run-log summary').click();
-    await page
-      .getByRole('textbox', { name: '运行任务' })
-      .fill('更新 README 描述。');
-    await page
-      .getByRole('combobox', { name: '文件权限' })
-      .selectOption('workspace_write');
-    await page.getByRole('radio', { name: /README.md/ }).check();
-    await page.getByRole('button', { name: '启动运行', exact: true }).click();
-    await expect(page.locator('.run-status')).toContainText('已完成');
+    await startWorkspaceWriteRun(page, '更新 README 描述。', /README\.md/);
+    await expect(page.locator('.v22-thread-status')).toContainText('已完成');
 
     // Ctrl+I opens the inspector at 1024x768 in a two-column dock layout.
     await page.keyboard.press('Control+i');
@@ -189,12 +185,13 @@ test('V22 global overlays: Command Palette Ctrl+K, Inbox Popover, Alt+, Settings
 
     // Create a session and trigger a failed run so Inbox receives a real attention item.
     await newSessionForProject(page, 'alpha-app', 'inbox-attention');
-    await page.locator('details.run-log summary').click();
-    await page.getByRole('textbox', { name: '运行任务' }).fill('测试失败通知');
-    await page.getByRole('button', { name: '启动运行', exact: true }).click();
-    await expect(page.locator('.run-status')).toContainText('模型调用失败', {
-      timeout: 15_000,
-    });
+    await startReadOnlyRun(page, '测试失败通知');
+    await expect(page.locator('.v22-thread-status')).toContainText(
+      '模型调用失败',
+      {
+        timeout: 15_000,
+      },
+    );
 
     // Inbox popover shows the failed session, supports snooze -> wake -> toast.
     const inboxTrigger = page.getByRole('button', {
@@ -358,12 +355,8 @@ test('V22 #157: inspector re-opening, mention Escape draft preservation, and liv
     await expect(composer).toHaveValue(fullDraft);
 
     // (c) During a live run, sidebar pending pill, Inbox badge, and Home attention strip all agree.
-    await page.locator('details.run-log summary').click();
-    await page
-      .getByRole('textbox', { name: '运行任务' })
-      .fill('实时运行一致性');
-    await page.getByRole('button', { name: '启动运行', exact: true }).click();
-    await expect(page.locator('.run-status')).toContainText('运行中', {
+    await startReadOnlyRun(page, '实时运行一致性');
+    await expect(page.locator('.v22-thread-status')).toContainText('运行中', {
       timeout: 15_000,
     });
     await expect(page.locator('.v22-pending-pill')).toHaveText('1');
@@ -381,9 +374,8 @@ test('V22 #157: inspector re-opening, mention Escape draft preservation, and liv
 
     // Cleanly stop the live run before closing.
     await strip.click();
-    await page.locator('details.run-log summary').click();
     await page.getByRole('button', { name: '停止', exact: true }).click();
-    await expect(page.locator('.run-status')).toContainText('已停止', {
+    await expect(page.locator('.v22-thread-status')).toContainText('已停止', {
       timeout: 15_000,
     });
   } finally {
@@ -480,12 +472,13 @@ test('V22 #158: read-only cover pin geometry, focus traps, Inbox undo, keyboard 
     ).toBeVisible();
 
     // Trigger failure so Inbox has a real attention item.
-    await page.locator('details.run-log summary').click();
-    await page.getByRole('textbox', { name: '运行任务' }).fill('触发失败');
-    await page.getByRole('button', { name: '启动运行', exact: true }).click();
-    await expect(page.locator('.run-status')).toContainText('模型调用失败', {
-      timeout: 15_000,
-    });
+    await startReadOnlyRun(page, '触发失败');
+    await expect(page.locator('.v22-thread-status')).toContainText(
+      '模型调用失败',
+      {
+        timeout: 15_000,
+      },
+    );
 
     // (4) Inbox × restores focus and snooze toast '撤回' restores the item.
     const inboxTrigger = page.getByRole('button', {
@@ -631,6 +624,42 @@ test('V22 Home wsMenu supports keyboard navigation and Escape focus restore', as
     await page.keyboard.press('Escape');
     await expect(wsMenu).toHaveCount(0);
     await expect(wsTrigger).toBeFocused();
+
+    // #168: No duplicate second task input bar beneath the book-cover wall;
+    // workspace metadata & read-only toggle remain intact, and quick-launch creates a session.
+    await expect(page.locator('.library-quick')).toHaveCount(0);
+    await expect(
+      page.getByRole('textbox', { name: '新任务', exact: true }),
+    ).toHaveCount(0);
+    await page
+      .getByRole('button', { name: '打开项目 alpha-app', exact: true })
+      .click();
+    await expect(page.locator('.library-detail')).toContainText('alpha-app');
+    const readOnlyToggle = page.getByRole('button', {
+      name: '设为只读',
+      exact: true,
+    });
+    await expect(readOnlyToggle).toBeVisible();
+    await readOnlyToggle.click();
+    await expect(
+      page.getByRole('button', { name: '只读工作区', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: '只读工作区', exact: true }).click();
+    await expect(readOnlyToggle).toHaveAttribute('aria-pressed', 'false');
+
+    const quickLaunch = page.getByRole('textbox', {
+      name: '发起新线程',
+      exact: true,
+    });
+    await quickLaunch.fill('从居中快速发起创建任务');
+    await page.getByRole('button', { name: '发送', exact: true }).click();
+    await expect(
+      page.getByRole('textbox', { name: '给 Agent 的消息', exact: true }),
+    ).toHaveValue('从居中快速发起创建任务');
+    await expect(page.locator('.conversation-tools')).toHaveCount(0);
+    await expect(
+      page.locator('.conversation-welcome .workspace-mark--large'),
+    ).toHaveAttribute('style', /--v22-badge-bg:/);
   } finally {
     await app.close();
     expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
@@ -746,14 +775,8 @@ test('V22 Diff copy path reports clipboard success and failure, and hideTests re
     });
 
     await newSessionForProject(page, 'alpha-app', 'v22-169-diff');
-    await page.locator('details.run-log summary').click();
-    await page.getByRole('textbox', { name: '运行任务' }).fill('更新测试文件');
-    await page
-      .getByRole('combobox', { name: '文件权限' })
-      .selectOption('workspace_write');
-    await page.getByRole('radio', { name: /sample\.test\.ts/ }).check();
-    await page.getByRole('button', { name: '启动运行', exact: true }).click();
-    await expect(page.locator('.run-status')).toContainText('已完成');
+    await startWorkspaceWriteRun(page, '更新测试文件', /sample\.test\.ts/);
+    await expect(page.locator('.v22-thread-status')).toContainText('已完成');
 
     await page.keyboard.press('Control+i');
     const diffPanel = page.locator('.dock-panel[data-panel-id="diff"]');
@@ -835,10 +858,9 @@ test('V22 run stream and RunLog wrap ordered lists inside polite log regions', a
     });
 
     await newSessionForProject(page, 'alpha-app', 'v22-169-log');
-    await page.locator('details.run-log summary').click();
-    await page.getByRole('textbox', { name: '运行任务' }).fill('检查日志区域');
-    await page.getByRole('button', { name: '启动运行', exact: true }).click();
-    await expect(page.locator('.run-status')).toContainText('已完成');
+    await expect(page.locator('.conversation-tools')).toHaveCount(0);
+    await startReadOnlyRun(page, '检查日志区域');
+    await expect(page.locator('.v22-thread-status')).toContainText('已完成');
 
     const runStreamLog = page.locator('[role="log"][aria-label="运行流"]');
     await expect(runStreamLog).toHaveAttribute('aria-live', 'polite');

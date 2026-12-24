@@ -5,25 +5,25 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --hazel-canvas: #151a23;
-  --hazel-surface: #1c222e;
-  --hazel-rail: #11161e;
-  --hazel-tool-surface: #232a38;
-  --hazel-user-bubble: #272930;
-  --hazel-ink: #e6e8eb;
-  --hazel-secondary: #9aa3ad;
-  --hazel-line: #2e3748;
-  --hazel-silver-2: #252d3c;
-  --hazel-control: #8b94a0;
-  --hazel-navy: #dce2ec;
-  --hazel-navy-deep: #edf1f7;
+  --hazel-canvas: #111113;
+  --hazel-surface: #18181b;
+  --hazel-rail: #0b0b0c;
+  --hazel-tool-surface: #202024;
+  --hazel-user-bubble: #242428;
+  --hazel-ink: #ececef;
+  --hazel-secondary: #9a9aa2;
+  --hazel-line: #2a2a2f;
+  --hazel-silver-2: #1d1d21;
+  --hazel-control: #888891;
+  --hazel-navy: #e4e4e8;
+  --hazel-navy-deep: #f4f4f6;
   --hazel-seal: #b4a6bf;
   --hazel-seal-highlight: #c8bcd2;
-  --pioneer-seal-ink: #151a23;
+  --pioneer-seal-ink: #111113;
   --hazel-mint: #1c3027;
   --hazel-mint-2: #243d31;
   --hazel-success-ink: #9fd8b0;
-  --hazel-slate: #212a39;
+  --hazel-slate: #1f1f24;
   --hazel-jade: #1c3027;
   --hazel-warm: #2b241b;
   --hazel-gold: #b89d7a;
@@ -36,13 +36,13 @@
   --hazel-berry: #f2a3ae;
   --hazel-danger-ink: #f2a3a3;
   --hazel-danger: #e07a7a;
-  --hazel-cover-blue: #222d3c;
+  --hazel-cover-blue: #202833;
   --hazel-cover-blue-ink: #dce5f0;
-  --hazel-cover-gold: #312a20;
+  --hazel-cover-gold: #2d261d;
   --hazel-cover-gold-ink: #e9dfcb;
-  --hazel-cover-mint: #212f2a;
+  --hazel-cover-mint: #1d2a24;
   --hazel-cover-mint-ink: #d5e5dc;
-  --hazel-cover-rose: #352329;
+  --hazel-cover-rose: #302026;
   --hazel-cover-rose-ink: #eedae0;
 }
 
@@ -113,7 +113,7 @@
       )
       0%,
     var(--v22-cover-bg, var(--hazel-silver-2)) 58%,
-    color-mix(in oklab, var(--v22-cover-bg, var(--hazel-silver-2)) 80%, #0c1018)
+    color-mix(in oklab, var(--v22-cover-bg, var(--hazel-silver-2)) 80%, #09090b)
       100%
   );
   box-shadow:
@@ -303,7 +303,7 @@
 }
 
 :root[data-theme='dark'] .modal::backdrop {
-  background: rgb(6 9 14 / 62%);
+  background: rgb(6 6 8 / 64%);
 }
 
 /* ─── Inspector Diff & Outputs ─── */
@@ -323,7 +323,7 @@
 /* ─── Overlays & Settings ─── */
 
 :root[data-theme='dark'] .v22-palette-backdrop {
-  background: rgb(6 9 14 / 62%);
+  background: rgb(6 6 8 / 64%);
 }
 
 :root[data-theme='dark'] .v22-palette {

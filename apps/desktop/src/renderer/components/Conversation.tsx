@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type Dispatch,
 } from 'react';
 import {
@@ -40,9 +41,13 @@ import { failureText, rejectionText } from '../state/run-view';
 import { runViews } from '../state/run-view-instance';
 import type { SessionWorkspaceAction } from '../state/session-workspace-reducer';
 import { HazelCompanion } from './HazelCompanion';
-import { RunPanel } from './RunPanel';
-import { V22Icon, V22Mark, workspaceMonogram } from './V22Primitives';
-import { workspaceIdentity } from './workspace-identity';
+import { projectCoverKind } from './library-model';
+import {
+  V22_COVER_TINT,
+  V22Icon,
+  V22Mark,
+  workspaceMonogram,
+} from './V22Primitives';
 
 const SURFACE_TO_PANEL: Record<InspectorSurface, PanelId> = {
   diff: 'diff',
@@ -69,6 +74,16 @@ interface PendingWritePermission {
   task: string;
   targetPath: string;
   status: 'open' | 'approved' | 'denied';
+}
+
+function editReceiptLabel(
+  state: 'pending' | 'applied' | 'not_applied' | 'unverified',
+  filePath: string,
+): string {
+  if (state === 'applied') return `已修改文件：${filePath}`;
+  if (state === 'not_applied') return `未写入文件：${filePath}`;
+  if (state === 'pending') return `待写入文件：${filePath}`;
+  return `文件结果待核对：${filePath}`;
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -111,7 +126,11 @@ export function Conversation({
   );
   const [permMode, setPermMode] =
     useState<EngineeringPermissionMode>('read_only');
-  const [candidates, setCandidates] = useState<EgressCandidate[]>([]);
+  const [loadedMaterials, setLoadedMaterials] = useState<{
+    projectId: string;
+    candidates: EgressCandidate[];
+    loadFailed: boolean;
+  } | null>(null);
   const [selectedPaths, setSelectedPaths] = useState<string[] | null>(null);
   const [writeTargetPath, setWriteTargetPath] = useState<string | null>(null);
   const [cursorIndex, setCursorIndex] = useState(0);
@@ -150,7 +169,11 @@ export function Conversation({
       .materials(session.project.id)
       .then((list) => {
         if (!current) return;
-        setCandidates(list);
+        setLoadedMaterials({
+          projectId: session.project.id,
+          candidates: list,
+          loadFailed: false,
+        });
         setSelectedPaths((prev) => prev ?? list.map((item) => item.path));
         setWriteTargetPath((prev) => {
           if (
@@ -166,11 +189,26 @@ export function Conversation({
           );
         });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!current) return;
+        setLoadedMaterials({
+          projectId: session.project.id,
+          candidates: [],
+          loadFailed: true,
+        });
+        setSelectedPaths((prev) => prev ?? []);
+      });
     return () => {
       current = false;
     };
   }, [session.project.id]);
+
+  const materialsLoaded = loadedMaterials?.projectId === session.project.id;
+  const materialsLoadFailed = materialsLoaded && loadedMaterials.loadFailed;
+  const candidates = useMemo(
+    () => (materialsLoaded ? loadedMaterials.candidates : []),
+    [loadedMaterials, materialsLoaded],
+  );
 
   useEffect(() => {
     if (!openMenu) return;
@@ -619,7 +657,9 @@ export function Conversation({
   );
   const limited = session.messages.length >= 100;
 
-  const liveEditedPath = run.context?.edit?.path ?? null;
+  const liveEdit = run.context?.edit ?? null;
+  const liveEditedPath = liveEdit?.path ?? null;
+  const coverTint = V22_COVER_TINT[projectCoverKind(session.project)];
   const liveReadPaths = useMemo(() => {
     const paths = (run.context?.materials ?? [])
       .filter((item) => item.state === 'read' || item.state === 'changed')
@@ -648,64 +688,16 @@ export function Conversation({
         }}
       >
         <div className="conversation__column">
-          <div className="conversation-tools">
-            <button
-              type="button"
-              className="quiet-button"
-              onClick={() => {
-                dispatch({
-                  type: 'TOGGLE_PANEL',
-                  id: session.id,
-                  panel: 'context',
-                });
-              }}
-            >
-              上下文
-            </button>
-            <details className="run-log">
-              <summary>运行控制</summary>
-              <div>
-                <h3>运行控制</h3>
-                <RunPanel
-                  session={session}
-                  project={session.project}
-                  workspaceReadOnly={workspaceReadOnly}
-                  onRunTerminal={(record) => {
-                    dispatch({ type: 'RECORD_RUN', id: session.id, record });
-                  }}
-                  onRunSnapshot={(snapshot) => {
-                    dispatch({
-                      type: 'RECORD_RUN_SNAPSHOT',
-                      id: session.id,
-                      snapshot,
-                    });
-                  }}
-                  onRunStarted={(revision) => {
-                    dispatch({
-                      type: 'BUMP_RUN_REVISION',
-                      id: session.id,
-                      revision,
-                    });
-                  }}
-                  onOpenChanges={() => {
-                    onOpenInspectorPanel('diff');
-                  }}
-                  onOpenOutputs={() => {
-                    onOpenInspectorPanel('outputs');
-                  }}
-                  onOpenLog={() => {
-                    onOpenInspectorPanel('runlog');
-                  }}
-                />
-              </div>
-            </details>
-          </div>
-
           {session.messages.length === 0 && !hasRunContent ? (
             <div className="conversation-welcome">
               <span
                 className="workspace-mark workspace-mark--large"
-                style={workspaceIdentity(session.project.coverSeed)}
+                style={
+                  {
+                    '--v22-badge-bg': coverTint.bg,
+                    '--v22-badge-ink': coverTint.ink,
+                  } as CSSProperties
+                }
                 aria-hidden="true"
               >
                 {workspaceMonogram(session.project.name)}
@@ -958,19 +950,24 @@ export function Conversation({
                                   <span>运行已停止</span>
                                 </div>
                               ) : null}
-                              {liveEditedPath || liveReadPaths.length > 0 ? (
+                              {liveEdit || liveReadPaths.length > 0 ? (
                                 <div className="v22-file-chips">
-                                  {liveEditedPath ? (
+                                  {liveEdit ? (
                                     <button
                                       type="button"
                                       className="v22-file-chip v22-file-chip--edited"
-                                      title={`查看改动 Diff：${liveEditedPath}`}
+                                      title={`查看改动 Diff：${liveEdit.path}`}
                                       onClick={() => {
                                         onOpenInspectorPanel('diff');
                                       }}
                                     >
                                       <V22Icon name="diff" size={11} />
-                                      <span>{liveEditedPath}</span>
+                                      <span>
+                                        {editReceiptLabel(
+                                          liveEdit.state,
+                                          liveEdit.path,
+                                        )}
+                                      </span>
                                     </button>
                                   ) : null}
                                   {liveReadPaths.map((filePath) => (
@@ -1131,12 +1128,18 @@ export function Conversation({
                                   <button
                                     type="button"
                                     className="v22-file-chip v22-file-chip--edited"
+                                    title={`查看改动 Diff：${persistedSnapshot.edit.path}`}
                                     onClick={() => {
                                       onOpenInspectorPanel('diff');
                                     }}
                                   >
                                     <V22Icon name="diff" size={11} />
-                                    <span>{persistedSnapshot.edit.path}</span>
+                                    <span>
+                                      {editReceiptLabel(
+                                        persistedSnapshot.edit.state,
+                                        persistedSnapshot.edit.path,
+                                      )}
+                                    </span>
                                   </button>
                                 </div>
                               ) : null}
@@ -1605,7 +1608,7 @@ export function Conversation({
                   ) : null}
                 </button>
 
-                {candidates.length > 0 ? (
+                {candidates.length > 0 || materialsLoadFailed ? (
                   <button
                     type="button"
                     className={
@@ -1626,11 +1629,13 @@ export function Conversation({
                   >
                     <V22Icon name="file" size={12} />
                     <span>
-                      {effectivePermMode === 'workspace_write'
-                        ? writeTargetPath
-                          ? `目标 ${writeTargetPath.split('/').pop() ?? writeTargetPath}`
-                          : '选择目标'
-                        : `材料 ${String(selectedPaths?.length ?? 0)}/${String(candidates.length)}`}
+                      {materialsLoadFailed
+                        ? '材料加载失败'
+                        : effectivePermMode === 'workspace_write'
+                          ? writeTargetPath
+                            ? `目标 ${writeTargetPath.split('/').pop() ?? writeTargetPath}`
+                            : '选择目标'
+                          : `材料 ${String(selectedPaths?.length ?? 0)}/${String(candidates.length)}`}
                     </span>
                     <V22Icon name="down" size={10} />
                   </button>
@@ -1683,49 +1688,61 @@ export function Conversation({
                     aria-label="外发材料选择"
                     className="v22-composer-menu v22-composer-menu--files"
                   >
-                    {candidates.map((item) => {
-                      const oversized =
-                        effectivePermMode === 'workspace_write' &&
-                        item.bytes > EGRESS_FILE_BYTES;
-                      const checked =
-                        effectivePermMode === 'workspace_write'
-                          ? writeTargetPath === item.path
-                          : (selectedPaths?.includes(item.path) ?? false);
-                      return (
-                        <button
-                          key={item.path}
-                          type="button"
-                          role="menuitemcheckbox"
-                          aria-checked={checked}
-                          disabled={oversized}
-                          className="v22-composer-menu__item"
-                          onClick={() => {
-                            if (effectivePermMode === 'workspace_write') {
-                              setWriteTargetPath(item.path);
-                              setOpenMenu(null);
-                            } else {
-                              setSelectedPaths((prev) => {
-                                const list = prev ?? [];
-                                return list.includes(item.path)
-                                  ? list.filter((entry) => entry !== item.path)
-                                  : [...list, item.path];
-                              });
+                    {materialsLoadFailed ? (
+                      <p role="alert" className="v22-composer-popover__empty">
+                        读取可选文件失败，请稍后重试。
+                      </p>
+                    ) : (
+                      candidates.map((item) => {
+                        const oversized =
+                          effectivePermMode === 'workspace_write' &&
+                          item.bytes > EGRESS_FILE_BYTES;
+                        const checked =
+                          effectivePermMode === 'workspace_write'
+                            ? writeTargetPath === item.path
+                            : (selectedPaths?.includes(item.path) ?? false);
+                        return (
+                          <button
+                            key={item.path}
+                            type="button"
+                            role={
+                              effectivePermMode === 'workspace_write'
+                                ? 'menuitemradio'
+                                : 'menuitemcheckbox'
                             }
-                          }}
-                        >
-                          <V22Icon
-                            name={checked ? 'check' : 'file'}
-                            size={12}
-                          />
-                          <span className="v22-composer-menu__path">
-                            {item.path}
-                          </span>
-                          <span className="v22-composer-menu__hint">
-                            {item.bytes} B{oversized ? ' (超 64 KiB)' : ''}
-                          </span>
-                        </button>
-                      );
-                    })}
+                            aria-checked={checked}
+                            disabled={oversized}
+                            className="v22-composer-menu__item"
+                            onClick={() => {
+                              if (effectivePermMode === 'workspace_write') {
+                                setWriteTargetPath(item.path);
+                                setOpenMenu(null);
+                              } else {
+                                setSelectedPaths((prev) => {
+                                  const list = prev ?? [];
+                                  return list.includes(item.path)
+                                    ? list.filter(
+                                        (entry) => entry !== item.path,
+                                      )
+                                    : [...list, item.path];
+                                });
+                              }
+                            }}
+                          >
+                            <V22Icon
+                              name={checked ? 'check' : 'file'}
+                              size={12}
+                            />
+                            <span className="v22-composer-menu__path">
+                              {item.path}
+                            </span>
+                            <span className="v22-composer-menu__hint">
+                              {item.bytes} B{oversized ? ' (超 64 KiB)' : ''}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
                   </div>
                 ) : null}
               </div>
@@ -1792,7 +1809,7 @@ export function Conversation({
                   <button
                     type="button"
                     className="v22-btn v22-btn--outline v22-btn--sm"
-                    aria-label={stopping ? '正在停止运行' : '停止当前运行'}
+                    title={stopping ? '正在停止运行' : '停止当前运行'}
                     disabled={stopping}
                     onClick={() => {
                       if (run.revision === null) return;
@@ -1810,9 +1827,14 @@ export function Conversation({
                   <button
                     type="button"
                     className="v22-btn v22-btn--outline v22-btn--sm"
-                    aria-label="发起运行"
+                    title={
+                      effectivePermMode === 'workspace_write'
+                        ? '发起写入授权请求'
+                        : '发起只读运行'
+                    }
                     disabled={
-                      !session.draft.trim() && session.messages.length === 0
+                      !materialsLoaded ||
+                      (!session.draft.trim() && session.messages.length === 0)
                     }
                     onClick={invokeRunFromComposer}
                   >

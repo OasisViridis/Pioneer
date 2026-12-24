@@ -34,9 +34,10 @@ test('current Hazel conversation supports narrow windows, long text, keyboard fo
     expect(await draft.evaluate((node) => node.matches(':focus-visible'))).toBe(
       true,
     );
-    await expect(draft).toHaveCSS('outline-style', 'solid');
-    await expect(draft).toHaveCSS('outline-width', '2px');
-    await expect(draft).toHaveCSS('outline-color', 'rgb(51, 60, 80)');
+    const composerCard = page.locator('.composer.v22-composer');
+    await expect(composerCard).toHaveCSS('outline-style', 'solid');
+    await expect(composerCard).toHaveCSS('outline-width', '2px');
+    await expect(composerCard).toHaveCSS('outline-color', 'rgb(51, 60, 80)');
     expect(
       await page.evaluate(
         () => matchMedia('(prefers-reduced-motion: reduce)').matches,
