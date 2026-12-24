@@ -70,14 +70,17 @@ function assert210ClaimsArePrototypeQualified(content, relativePath) {
     if (!/\b210\b/i.test(line)) continue;
 
     const lineNumber = lineIndex + 1;
-    // Catch a 210 suite explicitly labelled E2E while allowing a line that
-    // reports the qualified Prototype 210 total next to a separate Electron
-    // E2E count (historical ledger entries do this).
-    assert.doesNotMatch(
-      line,
-      /\b210(?:\s*\/\s*210)?\s*(?:项|个|cases?)?\s*(?:Real\s+)?E2E\b|\b(?:Real\s+)?E2E\b\s*(?:[:：=-]\s*)?210\b/i,
-      `${relativePath}:${lineNumber} labels a 210 claim as E2E`,
-    );
+    // Every clause carrying a 210 claim must stand on its own: a separate
+    // Electron E2E count in another clause is fine, but the 210 claim itself
+    // may never be labelled E2E.
+    for (const clause of line.split(/[,，、;；|]/)) {
+      if (!/\b210\b/i.test(clause)) continue;
+      assert.doesNotMatch(
+        clause,
+        /\be2e\b/i,
+        `${relativePath}:${lineNumber} labels a 210 claim as E2E`,
+      );
+    }
     assert.ok(
       /\bprototype\b/i.test(line),
       `${relativePath}:${lineNumber} must qualify its 210 claim as Prototype Tests`,
@@ -149,6 +152,18 @@ test('210 claim qualification rejects E2E and unqualified claims', () => {
     () => assert210ClaimsArePrototypeQualified('210/210 E2E passed', 'README.md'),
     /labels a 210 claim as E2E/,
   );
+  for (const line of [
+    '210/210 Prototype E2E passed',
+    '210 项 Electron E2E (Prototype)',
+    '210-case E2E Prototype Tests',
+    'E2E Prototype Tests: 210/210',
+  ]) {
+    assert.throws(
+      () => assert210ClaimsArePrototypeQualified(line, 'README.md'),
+      /labels a 210 claim as E2E/,
+      line,
+    );
+  }
   assert.throws(
     () => assert210ClaimsArePrototypeQualified('210/210 passed', 'README.md'),
     /must qualify its 210 claim as Prototype Tests/,

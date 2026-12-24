@@ -53,8 +53,8 @@
 | --- | --- | --- | --- | --- |
 | 抬头（丁香灰紫眉标点 + Serif 30px 问候 + 统一搜索） | `exhibition/Home.tsx` | `ProjectLibrary.tsx` 已迁入 V22 眉标、问候、统一搜索与真实目录/会话过滤 | `已实现（真实数据）` | #142（PR #150） |
 | 「此刻待处理」单行优先条 | `exhibition/Home.tsx` | `ProjectLibrary.tsx` 接入真实待处理聚合（由 `buildPrioritizedInbox` 驱动） | `已实现（真实数据）` | #142 / #157 |
-| 居中快速发起任务栏（工作区下拉 + 输入框 + Enter） | `exhibition/Home.tsx` | `v22-quick-launch` 已接入真实工作区目录并创建真实会话 | `已实现（真实数据）` | #142 / #162；#168 待精简双入口 |
-| 书封质感海报墙（`3:4` 书封 + 线稿版画 + `-4deg` 丁香灰紫印章） | `exhibition/Home.tsx` (`Cover`, `Plate`) | `ProjectPoster.tsx` 已使用 `V22_COVER_TINT`、版画 `V22CoverPlate`、`v22-cover__seal` 与真实目录/置顶/只读/不可用态 | `已实现（真实数据）` | #142 / #150 / #158；#168 待清理旧徽标 |
+| 居中快速发起任务栏（工作区下拉 + 输入框 + Enter） | `exhibition/Home.tsx` | `v22-quick-launch` 已接入真实工作区目录并创建真实会话 | `部分实现（残余）` | #142 / #162；#168 待精简双入口 |
+| 书封质感海报墙（`3:4` 书封 + 线稿版画 + `-4deg` 丁香灰紫印章） | `exhibition/Home.tsx` (`Cover`, `Plate`) | `ProjectPoster.tsx` 已使用 `V22_COVER_TINT`、版画 `V22CoverPlate`、`v22-cover__seal` 与真实目录/置顶/只读/不可用态 | `部分实现（残余）` | #142 / #150 / #158；#168 待清理旧徽标 |
 | 3 枚预置场景胶囊（`PLAY_SCENARIO`） | `exhibition/Home.tsx`、`scenarios.ts` | 严禁进入工程构建 | `展览专属` | 保持隔离 |
 
 ### 3.3 线程顶栏、对话流与就地授权
@@ -85,7 +85,7 @@
 | V22 设计项 | 展览 Demo 参照 | 工程构建现状 | 状态 | 归属 / 备注 |
 | --- | --- | --- | --- | --- |
 | 命令面板（`Ctrl+K`）与收件箱浮层 | `exhibition/Overlays.tsx` | `V22Overlays.tsx` 已实现真实命令面板、收件箱浮层与 Toast；命令分组、焦点回退与 ARIA 已打磨 | `已实现（真实数据）` | #144 / #162 / #169（PR #173） |
-| 设置弹窗（`Alt+,`） | `exhibition/Overlays.tsx` | `SettingsView.tsx` 是**工作区页面**而非 V22 模态弹窗；`Alt+,` 导航到设置页；6 类偏好、主题、坏档恢复真实持久化 | `部分实现（残余）` | #144；保留页面形态 |
+| 设置弹窗（`Alt+,`） | `exhibition/Overlays.tsx` | `SettingsView.tsx` 是**工作区页面**而非 V22 模态弹窗；`Alt+,` 导航到设置页；6 项偏好（含主题）与坏档恢复真实持久化 | `部分实现（残余）` | #144；保留页面形态 |
 | 通知 Toast | `exhibition/Overlays.tsx` | `Toasts` 已接入真实事件、4.5s 自动消失、焦点与关闭规则 | `已实现（真实数据）` | #144 |
 | 深色模式（`DARK-MODE.md`） | 展览参考色板 | `dark-theme.css` 覆盖层、`preferences.theme` 持久化与旧设置迁移、原生窗口底色同步已落地；**冷启动首帧防浅色闪屏与暗色视觉基线仍开放** | `部分实现（残余）` | #164/#165（PR #166）；残余见 #167 |
 | V22 完整色彩/圆角/书封/印章 Token（含 `#B4A6BF`） | `exhibition-make.css`、`design-tokens.json` | `design/tokens/pioneer.tokens.json` 已迁入 **72 个 V22 DTCG token**（含 `rail`、`seal`、`seal-highlight`、书封四色与暗色终端色板），对比度测试通过 | `已实现（真实数据）` | #129（PR #146） |
