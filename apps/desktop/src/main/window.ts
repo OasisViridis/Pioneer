@@ -16,7 +16,7 @@ import type { LaunchWindowOptions } from './launch-profile';
 import { secureMainWindow } from './security';
 
 export const LIGHT_WINDOW_BACKGROUND = '#F6F5F1';
-export const DARK_WINDOW_BACKGROUND = '#151A23';
+export const DARK_WINDOW_BACKGROUND = '#111113';
 
 export function resolveInitialTheme(
   theme: ThemePreference,

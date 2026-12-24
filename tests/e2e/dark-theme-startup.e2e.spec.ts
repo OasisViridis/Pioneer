@@ -31,9 +31,9 @@ const electronExecutablePath = createRequire(
   path.join(desktopDir, 'package.json'),
 )('electron') as string;
 
-const DARK_BG_HEX = '#151a23';
+const DARK_BG_HEX = '#111113';
 const LIGHT_BG_HEX = '#f6f5f1';
-const DARK_BG_RGB = 'rgb(21, 26, 35)';
+const DARK_BG_RGB = 'rgb(17, 17, 19)';
 const LIGHT_BG_RGB = 'rgb(246, 245, 241)';
 
 interface ThemeProbeRecord {

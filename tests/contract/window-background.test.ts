@@ -59,16 +59,16 @@ function createMockDocument(initialRoot: DocumentElementLike | null) {
 describe('native window background color and initial theme resolution', () => {
   it('uses the V22 light and dark surface colors', () => {
     expect(LIGHT_WINDOW_BACKGROUND).toBe('#F6F5F1');
-    expect(DARK_WINDOW_BACKGROUND).toBe('#151A23');
+    expect(DARK_WINDOW_BACKGROUND).toBe('#111113');
   });
 
   it.each([
     ['light', false, 'light', '#F6F5F1'],
     ['light', true, 'light', '#F6F5F1'],
-    ['dark', false, 'dark', '#151A23'],
-    ['dark', true, 'dark', '#151A23'],
+    ['dark', false, 'dark', '#111113'],
+    ['dark', true, 'dark', '#111113'],
     ['system', false, 'light', '#F6F5F1'],
-    ['system', true, 'dark', '#151A23'],
+    ['system', true, 'dark', '#111113'],
   ] as const)(
     'resolves %s with systemDark=%s to theme=%s and background=%s',
     (theme, systemDark, expectedTheme, expectedBg) => {
