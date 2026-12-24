@@ -869,4 +869,36 @@ describe('experiment capture de-identification gaps (Issue #160)', () => {
     expect(scanExperimentSensitiveValue(nbspBeforeAt)).toBeNull();
     expect(redactExperimentString(nbspBeforeAt)).toBe(nbspBeforeAt);
   });
+
+  it('redacts and scans x-api-key, x_api_key, Authorization Token schemes, and raw stack traces (#171)', () => {
+    const headerSecret =
+      'x-api-key: rawsecret999 | x_api_key=underscoresecret888 | Authorization: Token schemesecret777';
+    const redactedHeaders = redactExperimentString(headerSecret);
+    expect(redactedHeaders).not.toContain('rawsecret999');
+    expect(redactedHeaders).not.toContain('underscoresecret888');
+    expect(redactedHeaders).not.toContain('schemesecret777');
+    expect(scanExperimentSensitiveValue(headerSecret)).not.toBeNull();
+    expect(scanExperimentSensitiveValue(redactedHeaders)).toBeNull();
+
+    const stackText =
+      'Error: model failed\n    at callProvider (pi-adapter.ts:241:11)\n    at async Object.start (run-host.ts:99:5)';
+    const redactedStack = redactExperimentString(stackText);
+    expect(redactedStack).toContain('[REDACTED:stack-trace]');
+    expect(redactedStack).not.toContain('pi-adapter.ts:241:11');
+    expect(redactedStack).not.toContain('run-host.ts:99:5');
+    expect(scanExperimentSensitiveValue(stackText)).toBe('stack-trace');
+    expect(scanExperimentSensitiveValue(redactedStack)).toBeNull();
+
+    expect(() => {
+      assertExperimentCaptureDeidentified([
+        {
+          file: 'events.ndjson',
+          text: `${JSON.stringify({
+            body: { type: 'text.delta', text: stackText },
+          })}\n`,
+          format: 'ndjson',
+        },
+      ]);
+    }).toThrow(/stack-trace/);
+  });
 });

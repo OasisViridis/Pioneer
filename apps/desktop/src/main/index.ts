@@ -41,7 +41,11 @@ import {
   type RunEventBatch,
 } from '../shared/contracts/run-ipc';
 import { RUN_LIMITS } from '../shared/contracts/pioneer-run';
-import { assembleRunHost, type AssembledRunHost } from './run-host';
+import {
+  assembleRunHost,
+  resolveRunHostExecutorInfo,
+  type AssembledRunHost,
+} from './run-host';
 import { listProjectMaterials } from './harness/egress-materials';
 import { registerRunIpc } from './run-ipc';
 import { ResultReviewService } from './result-review';
@@ -72,25 +76,7 @@ const launchStartedAt = new Date().toISOString();
 
 /** Reports only what the assembled host can actually do in this launch. */
 function resolveExecutorInfo(): SettingsExecutorInfo {
-  const host = runHost;
-  if (host === null) {
-    return {
-      kind: 'pi',
-      available: false,
-      modelName: null,
-      reason: '本机执行器尚未装配。',
-    };
-  }
-  return {
-    kind: host.adapterKind,
-    available: host.adapterAvailable,
-    modelName: host.modelName,
-    reason: host.adapterAvailable
-      ? null
-      : host.adapterKind === 'pi'
-        ? '缺少 Pi 运行时配置或 API 凭据环境变量；Pioneer 不会假装已连接。'
-        : '受控执行器脚本尚未就绪；仅用于开发与 E2E。',
-  };
+  return resolveRunHostExecutorInfo(runHost);
 }
 
 /**

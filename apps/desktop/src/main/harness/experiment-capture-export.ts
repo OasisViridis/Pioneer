@@ -259,7 +259,9 @@ function redactUrlUserinfo(value: string): string {
 
 function hasUnredactedUrlUserinfo(value: string): boolean {
   for (const [start] of findUrlUserinfoSpans(value)) {
-    if (!value.startsWith('[REDACTED:', start)) return true;
+    if (value.slice(start, start + 10).toUpperCase() !== '[REDACTED:') {
+      return true;
+    }
   }
   return false;
 }
@@ -277,7 +279,7 @@ const REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
   ],
   [/\bBasic\s+[A-Za-z0-9+/=]{12,}/gi, 'Basic [REDACTED:credential-basic]'],
   [
-    /\bAuthorization\b\s*:\s*(?!Bearer|Basic)[^\s"',;]{4,}/gi,
+    /\bAuthorization\b\s*:\s*(?!Bearer\b|Basic\b)(?:(?:Token|ApiKey|Api-Key|Key)\s+)?[^\s"',;]{4,}/gi,
     'Authorization: [REDACTED:credential-authorization]',
   ],
   [
@@ -289,8 +291,16 @@ const REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
     '[REDACTED:credential-token]',
   ],
   [
-    /\b(api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|id[_-]?token|session[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd)\b(["']?\s*[:=]\s*)(["']?)([^\s"'&,;]{4,})\3/gi,
+    /\b(x[_-]?api[_-]?key|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|id[_-]?token|session[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd)\b(["']?\s*[:=]\s*)(["']?)([^\s"'&,;]{4,})\3/gi,
     '$1$2$3[REDACTED:credential-assignment]$3',
+  ],
+  [
+    /(?:^|\r?\n)[ \t]*at[ \t]+[^\r\n]+?(?:\([^\r\n)]*:\d+:\d+\)|:\d+:\d+)\)?/g,
+    ' [REDACTED:stack-trace]',
+  ],
+  [
+    /\bat[ \t]+(?:new[ \t]+)?(?:[A-Za-z_$][\w$.<>]*[ \t]+\([^)\r\n]+:\d+:\d+\)|(?:file:\/\/\/|[A-Za-z]:[\\/]|\/)[^\s)\r\n]+:\d+:\d+)/g,
+    '[REDACTED:stack-trace]',
   ],
   [
     /(^|[^A-Za-z0-9])%(?:USERPROFILE|HOMEPATH|APPDATA|LOCALAPPDATA|TEMP|TMP)%[\\/][^\s"'<>|?*\r\n]*/gi,
@@ -424,7 +434,15 @@ const SENSITIVE_PATTERNS: readonly SensitivePattern[] = [
   {
     name: 'credential-assignment',
     test: (value) =>
-      /\b(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|id[_-]?token|session[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd)\b["']?\s*[:=]\s*["']?(?!\[REDACTED:)[^\s"'&,;]{4,}/i.test(
+      /\b(?:x[_-]?api[_-]?key|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|id[_-]?token|session[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd)\b["']?\s*[:=]\s*["']?(?!\[REDACTED:)[^\s"'&,;]{4,}/i.test(
+        value,
+      ),
+  },
+  {
+    name: 'stack-trace',
+    test: (value) =>
+      /(?:^|\r?\n)[ \t]*at[ \t]+[^\r\n]+:\d+:\d+\)?/.test(value) ||
+      /\bat[ \t]+(?:new[ \t]+)?[A-Za-z_$][\w$.<>]*[ \t]+\([^)\r\n]+:\d+:\d+\)/.test(
         value,
       ),
   },

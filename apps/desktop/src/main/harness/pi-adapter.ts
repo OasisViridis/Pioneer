@@ -1,4 +1,15 @@
 import { RUN_LIMITS } from '../../shared/contracts/pioneer-run';
+import {
+  buildMissingCredentialsDiagnostic,
+  buildModelUnreachableDiagnostic,
+  buildPreflightInvalidEndpointDiagnostic,
+  buildPreflightMissingConfigDiagnostic,
+  buildPreflightMissingCredentialDiagnostic,
+  buildPreflightUnsupportedProviderDiagnostic,
+  classifyRuntimeError,
+  sanitizeDiagnosticText,
+  type ExecutorDiagnostic,
+} from '../../shared/contracts/runtime-diagnostics';
 import type { AdapterOutcome, HarnessAdapterFactory } from './adapter-seam';
 import { splitTextChunks } from './text-budget';
 
@@ -82,6 +93,86 @@ export function piCredentialPresent(
   return typeof value === 'string' && value.length > 0;
 }
 
+export interface PiPreflightDiagnosis {
+  readonly config: PiRuntimeConfig | null;
+  readonly available: boolean;
+  readonly diagnostic: ExecutorDiagnostic | null;
+}
+
+/**
+ * Evaluates Pi startup configuration and credential presence, returning a
+ * sanitized Chinese diagnostic with a concrete next step when unavailable.
+ * Never reads or echoes raw secret values.
+ */
+export function diagnosePiPreflight(
+  environment: PiEnvironment & PiEnvironmentVariables = process.env,
+): PiPreflightDiagnosis {
+  const providerId = environment.PIONEER_PI_PROVIDER_ID;
+  const modelId = environment.PIONEER_PI_MODEL_ID;
+  const endpoint = environment.PIONEER_PI_ENDPOINT ?? null;
+  const apiKeyEnv = environment.PIONEER_PI_API_KEY_ENV;
+
+  if (!providerId || !modelId || !apiKeyEnv) {
+    return {
+      config: null,
+      available: false,
+      diagnostic: buildPreflightMissingConfigDiagnostic(),
+    };
+  }
+  if (!PI_PROVIDER_IDS.includes(providerId as PiProviderId)) {
+    return {
+      config: null,
+      available: false,
+      diagnostic: buildPreflightUnsupportedProviderDiagnostic(),
+    };
+  }
+  if (endpoint !== null) {
+    let parsed: URL;
+    try {
+      parsed = new URL(endpoint);
+    } catch {
+      return {
+        config: null,
+        available: false,
+        diagnostic: buildPreflightInvalidEndpointDiagnostic(),
+      };
+    }
+    if (parsed.protocol !== 'https:') {
+      return {
+        config: null,
+        available: false,
+        diagnostic: buildPreflightInvalidEndpointDiagnostic(),
+      };
+    }
+  }
+
+  const config: PiRuntimeConfig = {
+    providerId: providerId as PiProviderId,
+    modelId,
+    endpoint,
+    apiKeyEnv,
+  };
+  if (!piCredentialPresent(config, environment)) {
+    return {
+      config,
+      available: false,
+      diagnostic: buildPreflightMissingCredentialDiagnostic(config.apiKeyEnv),
+    };
+  }
+  return {
+    config,
+    available: true,
+    diagnostic: null,
+  };
+}
+
+export function classifyPiRuntimeError(
+  error: unknown,
+  options: { apiKeyEnv?: string; secretValues?: readonly string[] } = {},
+): ExecutorDiagnostic {
+  return classifyRuntimeError(error, options);
+}
+
 export interface PiProbeReport {
   ok: boolean;
   stage: 'import' | 'construct' | 'release';
@@ -123,8 +214,13 @@ export async function probePiRuntime(): Promise<PiProbeReport> {
     report.ok = true;
     return report;
   } catch (error) {
-    report.error =
+    const raw =
       error instanceof Error ? error.message : String(error).slice(0, 256);
+    report.error = sanitizeDiagnosticText(
+      raw,
+      [],
+      'Pi 运行时自检失败，请检查依赖安装后重试。',
+    );
     return report;
   }
 }
@@ -328,14 +424,26 @@ function isTransportError(error: unknown): boolean {
   return candidate.cause !== undefined && isTransportError(candidate.cause);
 }
 
+export interface PiAdapterOptions {
+  /** Receives sanitized preflight/runtime diagnostics for the Settings UI. */
+  readonly onDiagnostic?: (diagnostic: ExecutorDiagnostic) => void;
+}
+
 /** Pi run loop with tools bridged to the main-owned harness executor. */
 export function createPiAdapterFactory(
   config: PiRuntimeConfig,
   environment: PiEnvironmentVariables = process.env,
+  options?: PiAdapterOptions,
 ): HarnessAdapterFactory {
   return (context, emit) => {
     let stopped = false;
     let release: (() => void) | null = null;
+    const rawApiKey = environment[config.apiKeyEnv];
+    const secretValues =
+      typeof rawApiKey === 'string' && rawApiKey.length > 0 ? [rawApiKey] : [];
+    const reportDiagnostic = (diagnostic: ExecutorDiagnostic): void => {
+      options?.onDiagnostic?.(diagnostic);
+    };
 
     // Prompt/agent-loop resolution alone does not prove quiescence: the stream
     // may still be closing and tool callbacks may still be in flight. The
@@ -380,6 +488,9 @@ export function createPiAdapterFactory(
           if (isStopped()) return { status: 'aborted' };
           const apiKey = environment[config.apiKeyEnv];
           if (apiKey === undefined || apiKey.length === 0) {
+            reportDiagnostic(
+              buildMissingCredentialsDiagnostic(config.apiKeyEnv),
+            );
             return { status: 'failure', code: 'MODEL_FAILED' };
           }
           const models = ai.createModels({
@@ -401,6 +512,7 @@ export function createPiAdapterFactory(
             model = models.getModel(provider.id, config.modelId);
           }
           if (model === undefined) {
+            reportDiagnostic(buildModelUnreachableDiagnostic());
             return { status: 'failure', code: 'MODEL_FAILED' };
           }
           if (config.endpoint !== null) {
@@ -460,6 +572,14 @@ export function createPiAdapterFactory(
             (lastAssistant.stopReason === 'error' ||
               lastAssistant.stopReason === 'aborted')
           ) {
+            const assistantError = (lastAssistant as { errorMessage?: unknown })
+              .errorMessage;
+            reportDiagnostic(
+              classifyRuntimeError(assistantError ?? 'provider_error', {
+                apiKeyEnv: config.apiKeyEnv,
+                secretValues,
+              }),
+            );
             return { status: 'failure', code: 'MODEL_FAILED' };
           }
           for (const message of agent.state.messages) {
@@ -480,6 +600,12 @@ export function createPiAdapterFactory(
           if (isStopped()) {
             return { status: 'aborted' };
           }
+          reportDiagnostic(
+            classifyRuntimeError(error, {
+              apiKeyEnv: config.apiKeyEnv,
+              secretValues,
+            }),
+          );
           if (isTransportError(error)) {
             emit({ type: 'disconnect' });
             return { status: 'aborted' };
