@@ -72,7 +72,6 @@ export function ProjectLibrary({
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [quickLaunchDraft, setQuickLaunchDraft] = useState('');
-  const [quick, setQuick] = useState('');
   const [wsMenuOpen, setWsMenuOpen] = useState(false);
   const quickLaunchInputRef = useRef<HTMLInputElement>(null);
   const wsMenuRef = useRef<HTMLDivElement>(null);
@@ -568,21 +567,34 @@ export function ProjectLibrary({
                   {selected.absolutePath}
                 </p>
               </div>
-              <button
-                aria-pressed={readOnlyProjectIds.includes(selected.id)}
-                className="quiet-button library-detail__readonly"
-                onClick={() => {
-                  onToggleReadOnly(
-                    selected,
-                    !readOnlyProjectIds.includes(selected.id),
-                  );
-                }}
-                type="button"
-              >
-                {readOnlyProjectIds.includes(selected.id)
-                  ? '只读工作区'
-                  : '设为只读'}
-              </button>
+              <div className="library-detail__actions">
+                <button
+                  aria-pressed={readOnlyProjectIds.includes(selected.id)}
+                  className="quiet-button library-detail__readonly"
+                  onClick={() => {
+                    onToggleReadOnly(
+                      selected,
+                      !readOnlyProjectIds.includes(selected.id),
+                    );
+                  }}
+                  type="button"
+                >
+                  {readOnlyProjectIds.includes(selected.id)
+                    ? '只读工作区'
+                    : '设为只读'}
+                </button>
+                {!stale ? (
+                  <button
+                    className="button library-detail__new"
+                    onClick={() => {
+                      onCreateSession(selected);
+                    }}
+                    type="button"
+                  >
+                    新建会话
+                  </button>
+                ) : null}
+              </div>
             </header>
 
             {stale ? (
@@ -598,32 +610,7 @@ export function ProjectLibrary({
                   刷新
                 </button>
               </div>
-            ) : (
-              <form
-                className="library-quick"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  onCreateSession(selected, quick);
-                  setQuick('');
-                }}
-              >
-                <input
-                  aria-label="新任务"
-                  onChange={(event) => {
-                    setQuick(event.currentTarget.value);
-                  }}
-                  placeholder={
-                    readOnlyProjectIds.includes(selected.id)
-                      ? `在 ${selected.name} 中提问（只读）…`
-                      : `在 ${selected.name} 中开始新任务…`
-                  }
-                  value={quick}
-                />
-                <button className="button button--primary" type="submit">
-                  新建会话
-                </button>
-              </form>
-            )}
+            ) : null}
 
             <SessionList
               emptyCopy={
@@ -631,7 +618,7 @@ export function ProjectLibrary({
                   ? '目录暂不可用，可查看历史会话。'
                   : readOnlyProjectIds.includes(selected.id)
                     ? '只读工作区，仅支持读取与分析。'
-                    : '在上方输入任务即可开始。'
+                    : '在上方快速发起输入任务，或点击「新建会话」开始。'
               }
               onOpen={onOpenSession}
               openIds={openIds}
