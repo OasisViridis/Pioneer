@@ -1,6 +1,6 @@
 ﻿# M5-A 真实模型先导：NOT_RUN
 
-- 记录时间：2026-11-03（Asia/Shanghai）；最近同步：2026-12-24
+- 记录时间：2026-11-03（Asia/Shanghai）；最近同步：2026-12-25
 - 证据级别：`real-provider`（本记录本身不是运行证据，是未运行记录）
 - 状态：**NOT_RUN**
 - 当前活跃票据：[#132](https://github.com/OasisViridis/Pioneer/issues/132)（历史先导票 [#29](https://github.com/OasisViridis/Pioneer/issues/29) 已关闭并迁移，仅作历史记录）
@@ -8,7 +8,7 @@
 
 ## 1. 为什么没有运行
 
-截至 2026-12-24，仍未取得具体 Provider、模型、endpoint origin 与外发材料授权；[#167](https://github.com/OasisViridis/Pioneer/issues/167)/[#168](https://github.com/OasisViridis/Pioneer/issues/168)/[#171](https://github.com/OasisViridis/Pioneer/issues/171)/[#172](https://github.com/OasisViridis/Pioneer/issues/172) 等 M5 工程项也未关闭。[#132](https://github.com/OasisViridis/Pioneer/issues/132) 标记或授权范围不会自动调用真实服务，本记录保持 `NOT_RUN`。
+截至 2026-12-25，仍未取得具体 Provider、模型、endpoint origin 与外发材料授权；[#167](https://github.com/OasisViridis/Pioneer/issues/167)（已审阅深色视觉基线）与 [#172](https://github.com/OasisViridis/Pioneer/issues/172)（Windows 真机人工验收）仍开放，#168 与 #171 已关闭（PR #175 / #181），[#132](https://github.com/OasisViridis/Pioneer/issues/132) 与 [#133](https://github.com/OasisViridis/Pioneer/issues/133) 仍未完成。#132 标记或授权范围不会自动调用真实服务，本记录保持 `NOT_RUN`。
 
 历史记录（2026-11-03）：本轮只有「完成 #29 的任务」这一指令，没有点名 Provider、模型、endpoint origin 与外发材料清单。按 #29 正文与 P2 运行合同：
 
@@ -48,7 +48,7 @@ Provider = <名称>；endpoint origin = https://<host>；model = <目录里的�
 
 ## 3. 授权到位后的执行步骤
 
-0. 采集导出入口已由 PR #148 落地：主进程与 CLI（`pnpm experiment:export`）可把真实运行的 journal 与事件流脱敏导出为 `capture.json` + `journal.ndjson` + `events.ndjson` 采集包。真实 Provider 开跑前仍需完成 [#171](https://github.com/OasisViridis/Pioneer/issues/171) 的真实模型运行前自检与导出端到端演练，并取得本文件 §2 的全部授权字段；这两项未完成前，下面的步骤无法产生真实 Provider 采集数据。
+0. 采集导出入口已由 PR #148 落地：主进程与 CLI（`pnpm experiment:export`）可把真实运行的 journal 与事件流脱敏导出为 `capture.json` + `journal.ndjson` + `events.ndjson` 采集包。#171 已由 PR #181 关闭：落地覆盖四类主要 Provider 失败模式（缺少凭据 / 模型不可达 / 请求超时 / 请求限流）与安全回退的中文运行时诊断、零泄漏查询/环境脱敏、线性栈帧解析、受控 M5-A 导出演练与回归测试；这些仅验证工具与受控链路，不替代真实 Provider 授权。真实 Provider 开跑前仍需取得本文件 §2 的全部授权字段并完成真实运行前自检；授权未到位前，下面的步骤仍不能产生真实 Provider 采集数据。
 1. 在冻结基线上检出独立分支，记录实际 commit 与 dirty 状态。
 2. `node tools/experiments/freeze.mjs --protocol-dir docs/experiments/m5a/v1 --verify`，输出归档。
 3. 按 `orderIndex` 顺序，对 72 个登记尝试逐个启动产品只读运行；V0 用同一 Provider 的单次请求，V1 用产品现有只读 Harness。每次运行前把采集包写入 `docs/experiments/m5a/captures/real-provider/<attemptId>/`。

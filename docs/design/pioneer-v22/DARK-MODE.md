@@ -1,16 +1,16 @@
 # Pioneer V22 · 深色模式设计规范
 
-> **状态：正式补齐的深色主题设计规范（Issue #164；2026-12-24 同步实际落地边界）**
-> **基准来源：** 延续 [DESIGN-SYSTEM.md §3.4](DESIGN-SYSTEM.md) 的受限终端暗色层 `#151A23`，配套运行时覆盖层 [dark-theme.css](../../../apps/desktop/src/renderer/styles/dark-theme.css)
-> **默认值保证：** 默认主题保持浅色（`theme: 'light'` → `data-theme="light"`），浅色模式下所有 Token 与既有 4 份浅色 Windows 视觉回归基线保持零改动；**深色视觉基线仍待 #167 补齐**。
+> **状态：正式补齐的深色主题设计规范（Issue #164；2026-12-25 同步 Neutral Obsidian Palette C、冷启动首帧防闪屏与高对比度落地边界）**
+> **基准来源：** 2026-12-25 经 PR #174 采纳的中性曜石黑 **Neutral Obsidian Palette C**（`#111113` canvas / `#18181B` surface / `#0B0B0C` rail / `#202024` tool-surface）；配套运行时覆盖层 [dark-theme.css](../../../apps/desktop/src/renderer/styles/dark-theme.css) 与 Windows 高对比度覆盖层 [forced-colors.css](../../../apps/desktop/src/renderer/styles/forced-colors.css)
+> **默认值保证：** 默认主题保持浅色（`theme: 'light'` → `data-theme="light"`），浅色模式下所有 Token 与已审阅的 4 份浅色 Windows 视觉回归基线保持有效（PR #175 刷新）；**已审阅的深色视觉回归基线仍开放于 [#167](https://github.com/OasisViridis/Pioneer/issues/167)**。
 
 ---
 
 ## 1. 设计原则与作用域边界
 
-1. **继承终端暗色层，不另造一套世界观。** 以既有受限终端底色 `#151A23` 作为主画布，向更暗的 `#11161E` 收敛左侧轨道，向略亮的 `#1C222E` / `#232A38` 抬起卡片纸面与次级工具表面，维持与浅色暖纸墨相同的三层空间秩序。
-2. **默认浅色，按需覆盖。** 深色色板仅在 `:root[data-theme='dark']` 下生效，集中放在独立样式表 `apps/desktop/src/renderer/styles/dark-theme.css`（紧随生成的 `tokens.css` 之后导入）。**严禁手改 `tokens.css` 或 `apps/desktop/src/renderer/exhibition/`。**
-3. **单向跟随系统偏好。** 当偏好为 `'system'` 时跟随 `prefers-color-scheme: dark`；应用启动时由主进程（`#165`）同步原生窗口底色 `#151A23`，运行期主题切换与偏好持久化已落地（#164/#165，PR #166）。**冷启动首帧防浅色闪屏与深色视觉回归基线仍开放于 [#167](https://github.com/OasisViridis/Pioneer/issues/167)，未完成前不得写成已解决或已通过。**
+1. **中性曜石黑 Palette C，延续终端暗色层家族。** 由 PR #174 采纳的 Palette C 以 `#111113` 作为主画布，`#0B0B0C` 收敛左侧轨道，向略亮的 `#18181B` 抬起卡片纸面，`#202024` 承载次级工具表面，维持与浅色暖纸墨相同的三层空间秩序，且不带冷蓝偏色。
+2. **默认浅色，按需覆盖。** 深色色板仅在 `:root[data-theme='dark']` 下生效，集中放在独立样式表 `apps/desktop/src/renderer/styles/dark-theme.css`（紧随生成的 `tokens.css` 之后导入）；Windows 系统高对比度由独立 `forced-colors.css` 处理（PR #179）。**严禁手改 `tokens.css` 或 `apps/desktop/src/renderer/exhibition/`。**
+3. **单向跟随系统偏好与冷启动首帧防浅色闪屏。** 当偏好为 `'system'` 时跟随 `prefers-color-scheme: dark`，运行期主题切换与偏好持久化已落地（#164/#165，PR #166）。**冷启动首帧防浅色闪屏已由 PR #174 落地**：主进程按解析后的主题同步原生 `backgroundColor`（深色 `#111113` / 浅色 `#F6F5F1`），通过 preload 参数 `--pioneer-initial-theme=` 在首帧前写入 `data-theme` 与 `color-scheme`，并配合 `index.html` 中零特异性 first-paint CSS 在渲染前确定主题；**已审阅的深色视觉回归基线仍开放于 [#167](https://github.com/OasisViridis/Pioneer/issues/167)，补齐前不得写成已通过。**
 
 ---
 

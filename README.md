@@ -45,10 +45,10 @@ pnpm exhibition:start
 | 命令 | 验证内容 |
 | :--- | :--- |
 | `pnpm verify:repository` | 文档规范、相对链接与术语边界校验 |
-| `pnpm test:contract` | 共享契约、路径边界、IPC、设置、会话状态 v9 与检查器状态单元测试 |
+| `pnpm test:contract` | 共享契约、路径边界、IPC、设置、会话状态 v9、检查器/覆盖层状态、运行时诊断与安全加固单元测试 |
 | `pnpm test:prototype` | 冻结的 M1 模拟器 210 项 Prototype Tests（非 Electron 证据） |
-| `pnpm test:e2e` | Playwright 启动真实 Electron 走通 V22 外壳、会话持久化、检查器与运行/写入流程 |
-| `pnpm test:visual` | Windows 1440/900/640 浅色像素基线回归（独立 CI 任务；深色基线待 #167） |
+| `pnpm test:e2e` | Playwright 启动真实 Electron 走通 V22 外壳、深色冷启动首帧、会话持久化 v9、检查器与运行/写入流程 |
+| `pnpm test:visual` | Windows 1440/900/640 浅色像素基线回归（独立 CI 任务；4 份浅色基线经 PR #175 刷新，深色基线待 #167） |
 | `pnpm test:experiments` | M5-A 实验导出 / 记录 / 分析 / 冻结工具链的确定性 Node 测试（仅验证工具，不是模型或实验证据） |
 | `pnpm experiment:export` | 将一次真实运行的 journal 与事件流脱敏导出为 M5-A 采集包（CLI / 主进程入口） |
 | `pnpm acceptance:packaged` | 重新打包并驱动成品 `@pioneer-desktop.exe` 完成一次只读运行（独立于 `pnpm check`） |

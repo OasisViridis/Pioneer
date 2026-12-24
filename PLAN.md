@@ -1,6 +1,6 @@
 # Pioneer 开发计划
 
-> 唯一主计划 · 更新于 2026-12-24（M4 已完成，进入 M5 工程打磨与论文准备）
+> 唯一主计划 · 更新于 2026-12-25（M4 已完成；M5 工程打磨收尾，仍开放 #167/#172/#132/#133）
 > 毕业设计课题：**基于TypeScript的模块化智能体交互系统设计与实现**
 > 源码在 [apps/desktop](apps/desktop/)；术语见 [GLOSSARY](GLOSSARY.md)；关键决策见 [docs/adr](docs/adr/)；当前视觉与交互基线见 [Pioneer V22](docs/design/pioneer-v22/README.md)。
 
@@ -44,9 +44,9 @@
 
 ---
 
-## 四、当前与后续任务骨架（M4 已归档，M5–M6 开放项，截至 2026-12-24）
+## 四、当前与后续任务骨架（M4 已归档，M5–M6 开放项，截至 2026-12-25）
 
-M5 工程打磨 #156–#158、#160–#162、#164–#165、#169、#170 已通过 PR [#159](https://github.com/OasisViridis/Pioneer/pull/159)、[#163](https://github.com/OasisViridis/Pioneer/pull/163)、[#166](https://github.com/OasisViridis/Pioneer/pull/166)、[#173](https://github.com/OasisViridis/Pioneer/pull/173) 合入；深色模式规范、`dark-theme.css`、主题偏好持久化与原生窗口底色同步已落地（#164/#165）。以下按 [V22 工程迁移矩阵](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md) 推进：
+M5 工程打磨已合入：#156–#158、#160–#162、#164–#165、#168–#170 经 PR #159 / #163 / #166 / #173 / #175；#171 经 PR #181；另已合并 PR #174（实现 #167 的冷启动首帧防闪屏与 Neutral Obsidian Palette C）、PR #176、PR #178、PR #179（`forced-colors.css` 高对比度层、200% DPI CSS 修正与 [#172 空白人工 QA 模板](docs/testing/issue172-windows-manual-qa.md)）与 PR #180。以下按 [V22 工程迁移矩阵](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md) 推进仍开放事项：
 
 ### M4 已完成并归档（2026-12-15）
 
@@ -56,12 +56,10 @@ M5 工程打磨 #156–#158、#160–#162、#164–#165、#169、#170 已通过 
 
 ### 当前与后续开放项（M5–M6）
 
-1. **[M5] 深色模式首帧防闪屏、暗色视觉基线与暗色色板精修**（[#167](https://github.com/OasisViridis/Pioneer/issues/167)）：冷启动首帧防浅色闪屏与深色视觉基线仍待落地。
-2. **[M5] 清理空线程旧版徽标与冗余工具行、精简首页双入口并刷新视觉基线**（[#168](https://github.com/OasisViridis/Pioneer/issues/168)）。
-3. **[M5] 真实模型运行前自检、实验导出端到端演练与错误诊断文案打磨**（[#171](https://github.com/OasisViridis/Pioneer/issues/171)）：演练采集导出链路的端到端路径。
-4. **[M5] Windows 真机 200% DPI、高对比度、真实中文输入法与深色模式人工验收**（[#172](https://github.com/OasisViridis/Pioneer/issues/172)）：承接 [#145](https://github.com/OasisViridis/Pioneer/issues/145) 的真人点验。
-5. **[M5] 真实 Provider 对比实验**（[#132](https://github.com/OasisViridis/Pioneer/issues/132)）：当前状态 `NOT_RUN`，在获得真实 Provider 授权后，跑完同模型同任务的 Harness 对比实验并生成论文图表。
-6. **[M5/M6] 论文、封版与答辩**（[#133](https://github.com/OasisViridis/Pioneer/issues/133)）：完成论文初稿与终稿、录制终版答辩演示视频、冻结工程与数据归档。
+1. **[M5] 已审阅深色视觉回归基线**（[#167](https://github.com/OasisViridis/Pioneer/issues/167)）：#167 的冷启动首帧防浅色闪屏与 Neutral Obsidian Palette C 已由 PR #174 落地；仍开放的是经审阅的深色视觉基线（`pnpm test:visual`）。
+2. **[M5] Windows 真机 200% DPI、高对比度、真实中文输入法与深色模式人工验收**（[#172](https://github.com/OasisViridis/Pioneer/issues/172)）：承接 [#145](https://github.com/OasisViridis/Pioneer/issues/145) 的物理真机点验；PR #179 已落地 `forced-colors` 层、200% DPI CSS 修正与空白模板 [issue172-windows-manual-qa.md](docs/testing/issue172-windows-manual-qa.md)，但真机人工验收仍未完成，不得以自动测试替代。
+3. **[M5] 真实 Provider 对比实验**（[#132](https://github.com/OasisViridis/Pioneer/issues/132)）：当前状态 `NOT_RUN`，在获得真实 Provider 授权后，跑完同模型同任务的 Harness 对比实验并生成论文图表。
+4. **[M5/M6] 论文、封版与答辩**（[#133](https://github.com/OasisViridis/Pioneer/issues/133)）：完成论文初稿与终稿、录制终版答辩演示视频、冻结工程与数据归档。
 
 ---
 
