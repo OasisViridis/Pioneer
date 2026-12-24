@@ -151,7 +151,8 @@
   z-index: 70;
   width: 340px;
   max-width: calc(100vw - 24px);
-  max-height: 460px;
+  max-height: min(460px, calc(100vh - 64px));
+  max-height: min(460px, calc(100dvh - 64px));
   display: flex;
   flex-direction: column;
   border-radius: var(--pioneer-radius-16);
