@@ -5,6 +5,7 @@ import {
   type ResultReviewVerdict,
 } from '../../shared/contracts/result-review';
 import type { RunEdit } from '../../shared/contracts/agent-edit';
+import type { RunIdentity } from '../../shared/contracts/pioneer-run';
 import type { Session } from '../../shared/contracts/session-workspace';
 import type { RunViewState } from './run-view';
 
@@ -118,6 +119,16 @@ export function recordedVersionLabel(
 
 export const reviewVerdict = (review: ResultReview): ResultReviewVerdict =>
   resultReviewVerdict(review);
+
+export function resultReviewKey(identity: RunIdentity, path: string): string {
+  return [
+    identity.sessionId,
+    identity.projectId,
+    identity.runId,
+    String(identity.revision),
+    path,
+  ].join('\u0000');
+}
 
 /** `abcdef...` -> `abcdef␣…` for compact version labels. */
 export const shortSha = (sha256: string): string => `${sha256.slice(0, 12)}…`;

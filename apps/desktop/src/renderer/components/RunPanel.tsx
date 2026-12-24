@@ -157,18 +157,20 @@ export function RunPanel({
     const instruction = task.trim();
     if (instruction.length === 0) return;
     const revision = session.runRevision + 1;
-    void runViews.launch({
-      sessionId: session.id,
-      projectId: project.id,
-      revision,
-      task: instruction,
-      materials: materials ?? [],
-      editMode: effectiveEditMode,
-      summaryText: project.name,
-      onTerminal: onRunTerminal,
-      onSnapshot: onRunSnapshot,
-      onStarted: onRunStarted,
-    });
+    void runViews
+      .launch({
+        sessionId: session.id,
+        projectId: project.id,
+        revision,
+        task: instruction,
+        materials: materials ?? [],
+        editMode: effectiveEditMode,
+        summaryText: project.name,
+        onTerminal: onRunTerminal,
+        onSnapshot: onRunSnapshot,
+        onStarted: onRunStarted,
+      })
+      .catch(() => undefined);
   };
 
   const historyStatus = (record: SessionRunRecord): string =>
@@ -266,11 +268,13 @@ export function RunPanel({
           disabled={stopping}
           onClick={() => {
             if (state.revision === null) return;
-            void runViews.stop({
-              sessionId: session.id,
-              projectId: project.id,
-              revision: state.revision,
-            });
+            void runViews
+              .stop({
+                sessionId: session.id,
+                projectId: project.id,
+                revision: state.revision,
+              })
+              .catch(() => undefined);
           }}
         >
           {stopping ? '停止中…' : '停止'}

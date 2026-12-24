@@ -23,6 +23,12 @@ import {
   type PaletteCommand,
 } from '../state/command-palette';
 import { shouldIgnoreComposerShortcut } from '../state/composer-commands';
+import {
+  INBOX_ANCHOR_SELECTOR,
+  focusFirstPopoverControl,
+  focusInboxAnchor,
+  shouldRestorePopoverFocus,
+} from '../state/overlay-focus';
 import type { RunViewState } from '../state/run-view';
 import type { SessionWorkspaceAction } from '../state/session-workspace-reducer';
 import { createTriageUndoSnapshot, triageStatusOf } from '../state/triage';
@@ -296,6 +302,7 @@ function CommandPaletteDialog({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (shouldIgnoreComposerShortcut(event)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
@@ -472,7 +479,7 @@ function CommandPaletteDialog({
           execute: () => {
             onSetTheme(item.theme);
             onToast(item.toast, 'ok');
-            onClose(true);
+            onClose();
           },
         });
       }
@@ -806,8 +813,13 @@ export function InboxPopover({
 
   const closeAndRestoreFocus = (): void => {
     closeRef.current();
-    document.querySelector<HTMLElement>('[data-inbox-anchor]')?.focus();
+    focusInboxAnchor();
   };
+
+  useEffect(() => {
+    if (!open) return;
+    focusFirstPopoverControl(ref.current);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -817,9 +829,14 @@ export function InboxPopover({
       const element = target instanceof Element ? target : null;
       if (
         !ref.current?.contains(node) &&
-        !element?.closest('[data-inbox-anchor]')
+        !element?.closest(INBOX_ANCHOR_SELECTOR)
       ) {
+        const restoreFocus = shouldRestorePopoverFocus(
+          ref.current,
+          document.activeElement,
+        );
         closeRef.current();
+        if (restoreFocus) focusInboxAnchor();
       }
     };
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -827,10 +844,7 @@ export function InboxPopover({
         event.preventDefault();
         event.stopPropagation();
         closeRef.current();
-        const anchor = document.querySelector<HTMLElement>(
-          '[data-inbox-anchor]',
-        );
-        anchor?.focus();
+        focusInboxAnchor();
       }
     };
     window.addEventListener('mousedown', onMouseDown);
@@ -886,7 +900,7 @@ export function InboxPopover({
                     className="v22-inbox__item"
                     onClick={() => {
                       dispatch({ type: 'OPEN_SESSION', id: session.id });
-                      onClose();
+                      closeAndRestoreFocus();
                     }}
                   >
                     <span
@@ -967,7 +981,7 @@ export function InboxPopover({
                     className="v22-inbox__snoozed-title"
                     onClick={() => {
                       dispatch({ type: 'OPEN_SESSION', id: entry.session.id });
-                      onClose();
+                      closeAndRestoreFocus();
                     }}
                   >
                     {entry.session.title}

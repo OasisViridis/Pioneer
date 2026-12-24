@@ -253,6 +253,7 @@ export function SessionTabStrip({
     const shortcut = (event: globalThis.KeyboardEvent): void => {
       if (shouldIgnoreComposerShortcut(event) || isInputTarget(event.target))
         return;
+      if (document.querySelector('[role="dialog"], dialog[open]')) return;
       if (!event.altKey || event.ctrlKey || event.metaKey) return;
       if (!event.shiftKey && event.code === 'KeyW') {
         const activeTabId = state.activeTabId;
