@@ -1,5 +1,6 @@
 import {
   Fragment,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -13,6 +14,11 @@ import type {
   Session,
 } from '../../shared/contracts/session-workspace';
 import { fitDockPanels, visibleDockPanels } from '../../shared/docking';
+import {
+  INSPECTOR_MENU_WIDTH_PX,
+  shouldAlignInspectorMenuEnd,
+} from '../state/inspector-menu';
+import { shouldCloseOverlayOnEscape } from '../state/keyboard-guards';
 import type { SessionWorkspaceAction } from '../state/session-workspace-reducer';
 import { PanelMenu } from './PanelMenu';
 import { Modal } from './Modal';
@@ -68,7 +74,10 @@ export function DockSurface({
 }): React.JSX.Element {
   const dock = session.dock;
   const root = useRef<HTMLDivElement>(null);
+  const inspectorBarRef = useRef<HTMLElement>(null);
   const launcherRef = useRef<HTMLDivElement>(null);
+  const launcherButtonRef = useRef<HTMLButtonElement>(null);
+  const launcherMenuRef = useRef<HTMLDivElement>(null);
   const [bounds, setBounds] = useState({ width: 1200, height: 600 });
   const [dragging, setDragging] = useState<DockPanelId | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -79,6 +88,34 @@ export function DockSurface({
   const [expanded, setExpanded] = useState<DockPanelId | null>(null);
   const [focusRequest, setFocusRequest] = useState<DockPanelId | null>(null);
   const [launcherOpen, setLauncherOpen] = useState(false);
+  const [launcherAlignEnd, setLauncherAlignEnd] = useState(false);
+
+  const updateLauncherAlignment = useCallback((): void => {
+    const launcher = launcherRef.current;
+    if (!launcher) return;
+    const launcherRect = launcher.getBoundingClientRect();
+    const barRect = inspectorBarRef.current?.getBoundingClientRect();
+    const clipContainer =
+      launcher.closest('.session-host') ?? launcher.closest('.app-content');
+    const clipRect = clipContainer?.getBoundingClientRect();
+    const measuredMenuWidth =
+      launcherMenuRef.current?.getBoundingClientRect().width ?? 0;
+    const menuWidth =
+      measuredMenuWidth > 0 ? measuredMenuWidth : INSPECTOR_MENU_WIDTH_PX;
+    setLauncherAlignEnd(
+      shouldAlignInspectorMenuEnd({
+        launcherLeft: launcherRect.left,
+        launcherRight: launcherRect.right,
+        barLeft: barRect ? barRect.left : 0,
+        barRight: barRect ? barRect.right : window.innerWidth,
+        clipLeft: clipRect ? Math.max(0, clipRect.left) : 0,
+        clipRight: clipRect
+          ? Math.min(window.innerWidth, clipRect.right)
+          : window.innerWidth,
+        menuWidth,
+      }),
+    );
+  }, []);
 
   useEffect(() => {
     const element = root.current;
@@ -95,30 +132,6 @@ export function DockSurface({
       observer.disconnect();
     };
   }, []);
-
-  useEffect(() => {
-    if (!launcherOpen) return;
-    const onPointerDown = (event: PointerEvent): void => {
-      if (
-        event.target instanceof Node &&
-        !launcherRef.current?.contains(event.target)
-      ) {
-        setLauncherOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setLauncherOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [launcherOpen]);
 
   const all = visibleDockPanels(dock);
   // With the V22 284px left sidebar, a 1024px desktop window leaves ~720px for
@@ -157,6 +170,60 @@ export function DockSurface({
   const inspectorColumnPanels = columns[inspectorColumn].filter(
     (panel): panel is PanelId => panel !== 'conversation',
   );
+  const hasInspectorChrome =
+    !compact && !effectiveCollapsed && inspectorColumnPanels.length > 0;
+  const [prevHasInspectorChrome, setPrevHasInspectorChrome] =
+    useState(hasInspectorChrome);
+  if (prevHasInspectorChrome !== hasInspectorChrome) {
+    setPrevHasInspectorChrome(hasInspectorChrome);
+    if (!hasInspectorChrome && launcherOpen) {
+      setLauncherOpen(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!launcherOpen) return;
+    const onPointerDown = (event: PointerEvent): void => {
+      if (
+        event.target instanceof Node &&
+        !launcherRef.current?.contains(event.target)
+      ) {
+        setLauncherOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (shouldCloseOverlayOnEscape(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        setLauncherOpen(false);
+        launcherButtonRef.current?.focus();
+      }
+    };
+    const onResize = (): void => {
+      updateLauncherAlignment();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('resize', onResize);
+    const resizeObserver = new ResizeObserver(() => {
+      updateLauncherAlignment();
+    });
+    if (inspectorBarRef.current) {
+      resizeObserver.observe(inspectorBarRef.current);
+    }
+    if (launcherRef.current) {
+      resizeObserver.observe(launcherRef.current);
+    }
+    if (root.current) {
+      resizeObserver.observe(root.current);
+    }
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('resize', onResize);
+      resizeObserver.disconnect();
+    };
+  }, [launcherOpen, updateLauncherAlignment]);
   const openOptionalPanels = all.filter(
     (panel): panel is PanelId => panel !== 'conversation',
   );
@@ -474,55 +541,58 @@ export function DockSurface({
               ) : null}
               {showInspectorChrome ? (
                 <div className="v22-inspector-col">
-                  <header className="v22-inspector-bar">
-                    <div
-                      role="tablist"
-                      aria-label="检查器面板"
-                      className="v22-inspector-tabs"
-                    >
-                      {inspectorColumnPanels.map((panel) => {
-                        const selected = panel === currentActivePanel;
-                        const meta = INSPECTOR_SURFACE_META[panel];
-                        return (
-                          <div
-                            key={panel}
-                            className={
-                              'v22-inspector-tab' +
-                              (selected ? ' v22-inspector-tab--active' : '')
-                            }
-                          >
-                            <button
-                              type="button"
-                              role="tab"
-                              aria-selected={selected}
-                              className="v22-inspector-tab__btn"
-                              onClick={() => {
-                                focusDockedPanel(panel);
-                              }}
+                  <header ref={inspectorBarRef} className="v22-inspector-bar">
+                    <div className="v22-inspector-tabs-wrap">
+                      <div
+                        role="tablist"
+                        aria-label="检查器面板"
+                        className="v22-inspector-tabs"
+                      >
+                        {inspectorColumnPanels.map((panel) => {
+                          const selected = panel === currentActivePanel;
+                          const meta = INSPECTOR_SURFACE_META[panel];
+                          return (
+                            <div
+                              key={panel}
+                              className={
+                                'v22-inspector-tab' +
+                                (selected ? ' v22-inspector-tab--active' : '')
+                              }
                             >
-                              <V22Icon name={meta.icon} size={12} />
-                              <span>{meta.label}</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="v22-inspector-tab__close"
-                              aria-label={`关闭 ${meta.label}`}
-                              disabled={all.length === 1}
-                              onClick={() => {
-                                dispatch({
-                                  type: 'TOGGLE_PANEL',
-                                  id: session.id,
-                                  panel,
-                                });
-                              }}
-                            >
-                              <V22Icon name="x" size={9} />
-                            </button>
-                          </div>
-                        );
-                      })}
+                              <button
+                                type="button"
+                                role="tab"
+                                aria-selected={selected}
+                                className="v22-inspector-tab__btn"
+                                onClick={() => {
+                                  focusDockedPanel(panel);
+                                }}
+                              >
+                                <V22Icon name={meta.icon} size={12} />
+                                <span>{meta.label}</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="v22-inspector-tab__close"
+                                aria-label={`关闭 ${meta.label}`}
+                                disabled={all.length === 1}
+                                onClick={() => {
+                                  dispatch({
+                                    type: 'TOGGLE_PANEL',
+                                    id: session.id,
+                                    panel,
+                                  });
+                                }}
+                              >
+                                <V22Icon name="x" size={9} />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
                       <div ref={launcherRef} className="v22-inspector-add">
                         <button
+                          ref={launcherButtonRef}
                           type="button"
                           className={
                             'v22-icon-btn v22-icon-btn--sm' +
@@ -533,6 +603,9 @@ export function DockSurface({
                           aria-haspopup="menu"
                           aria-expanded={launcherOpen}
                           onClick={() => {
+                            if (!launcherOpen) {
+                              updateLauncherAlignment();
+                            }
                             setLauncherOpen((open) => !open);
                           }}
                         >
@@ -540,9 +613,15 @@ export function DockSurface({
                         </button>
                         {launcherOpen ? (
                           <div
+                            ref={launcherMenuRef}
                             role="menu"
                             aria-label="检查器面板列表"
-                            className="v22-inspector-menu"
+                            className={
+                              'v22-inspector-menu' +
+                              (launcherAlignEnd
+                                ? ' v22-inspector-menu--end'
+                                : '')
+                            }
                           >
                             {INSPECTOR_SURFACE_ORDER.map((panel) => {
                               const open = !dock.hidden.includes(panel);

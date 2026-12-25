@@ -148,7 +148,7 @@
         "exportName": "DockSurface",
         "path": "apps/desktop/src/renderer/components/DockSurface.tsx",
         "commit": null,
-        "blob": "7e26428f56c99f6564be62ddadc2388cc4e26fc9",
+        "blob": "c12d7301ac35135e5cbc96ce1ce73bc3f27e4b1e",
         "inAcceptedMain": true,
         "mainBlob": "74dcbed5af0ca5f7935cd09360386d5b83129802",
         "props": {
@@ -489,7 +489,7 @@
     "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "1f7a65958d2360fe35fadae7640c6220bf8a4103",
     "apps/desktop/src/renderer/components/Conversation.tsx": "b47b2cbd01504597c82836b6f5e46f4f98ec61ba",
     "apps/desktop/src/renderer/styles/app.css": "663141e831cc54af5d2d895914cfa1519880fef1",
-    "apps/desktop/src/renderer/styles/session-workbench.css": "fb864e2ad8ba0b6a556d930c98feae7aae1ae334",
+    "apps/desktop/src/renderer/styles/session-workbench.css": "601e022f0e6006305207be49e3b898729c355418",
     "tests/e2e/design-mappings.e2e.spec.ts": "cf9f4673fcc9e7fd7888dde8848e4bb47a5efade",
     "tests/e2e/p2-run.e2e.spec.ts": "f7959bc19ddca28437450386a4177eaf61b5f56d",
     "tests/e2e/design-decoration.e2e.spec.ts": "683c128ad836ad2854b9ba559bc34c6d6b60befb"

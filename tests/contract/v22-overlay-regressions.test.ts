@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createPaletteThemeCommands } from '../../apps/desktop/src/renderer/state/command-palette';
 import {
+  INSPECTOR_MENU_WIDTH_PX,
+  shouldAlignInspectorMenuEnd,
+} from '../../apps/desktop/src/renderer/state/inspector-menu';
+import {
   resolveSessionTabShortcut,
   shouldCloseOverlayOnEscape,
   type SessionTabShortcutEvent,
@@ -241,5 +245,85 @@ describe('RevealResult review key', () => {
       resultReviewKey({ ...base, projectId: 'project:beta' }, 'README.md'),
     ).not.toBe(key);
     expect(resultReviewKey({ ...base }, 'src/app.ts')).not.toBe(key);
+  });
+});
+
+describe('V22 inspector menu alignment helper', () => {
+  it('stays left-aligned when the menu fits inside both the bar and clip bounds', () => {
+    expect(
+      shouldAlignInspectorMenuEnd({
+        launcherLeft: 380,
+        launcherRight: 406,
+        barLeft: 296,
+        barRight: 718,
+        clipLeft: 284,
+        clipRight: 1024,
+      }),
+    ).toBe(false);
+  });
+
+  it('right-aligns when multiple tabs push the trigger near the bar right edge', () => {
+    expect(
+      shouldAlignInspectorMenuEnd({
+        launcherLeft: 610,
+        launcherRight: 636,
+        barLeft: 296,
+        barRight: 718,
+        clipLeft: 284,
+        clipRight: 1024,
+      }),
+    ).toBe(true);
+  });
+
+  it('right-aligns in a narrow right-column inspector to avoid clipping against viewport/session-host', () => {
+    // 260px right-column inspector: barLeft=752, barRight=1012, clip=[284, 1024].
+    // launcherRight - 196 = 748 < barLeft + 8 (760), yet 748 >= clipLeft + 8 (292).
+    expect(
+      shouldAlignInspectorMenuEnd({
+        launcherLeft: 918,
+        launcherRight: 944,
+        barLeft: 752,
+        barRight: 1012,
+        clipLeft: 284,
+        clipRight: 1024,
+        menuWidth: INSPECTOR_MENU_WIDTH_PX,
+      }),
+    ).toBe(true);
+  });
+
+  it('stays left-aligned in a narrow left-column inspector when flipping would cross barLeft but clipRight has room', () => {
+    expect(
+      shouldAlignInspectorMenuEnd({
+        launcherLeft: 390,
+        launcherRight: 416,
+        barLeft: 296,
+        barRight: 556,
+        clipLeft: 284,
+        clipRight: 1024,
+      }),
+    ).toBe(false);
+  });
+
+  it('picks the roomier side when an extreme viewport cannot fit either direction cleanly', () => {
+    expect(
+      shouldAlignInspectorMenuEnd({
+        launcherLeft: 140,
+        launcherRight: 166,
+        barLeft: 10,
+        barRight: 170,
+        clipLeft: 0,
+        clipRight: 180,
+      }),
+    ).toBe(true);
+    expect(
+      shouldAlignInspectorMenuEnd({
+        launcherLeft: 20,
+        launcherRight: 46,
+        barLeft: 10,
+        barRight: 170,
+        clipLeft: 0,
+        clipRight: 180,
+      }),
+    ).toBe(false);
   });
 });
