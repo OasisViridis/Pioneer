@@ -142,10 +142,63 @@ test('V22 inspector Ctrl+I, maximize, split Diff and 1024x768 two-column layout 
       page.locator('.dock-panel[data-panel-id="conversation"]'),
     ).toBeVisible();
 
-    // Add a panel via the V22 inspector + menu, then collapse/expand via Ctrl+I.
-    await page
-      .getByRole('button', { name: '添加检查器面板', exact: true })
-      .click();
+    // Add a panel via the V22 inspector + menu, verifying the dropdown is not
+    // clipped by the horizontally scrollable tablist or viewport edges.
+    const addPanelButton = page.getByRole('button', {
+      name: '添加检查器面板',
+      exact: true,
+    });
+    const inspectorMenu = page.getByRole('menu', { name: '检查器面板列表' });
+    const assertInspectorMenuUnclipped = async (): Promise<void> => {
+      await expect(inspectorMenu).toBeVisible();
+      await expect(page.locator('[role="tablist"] [role="menu"]')).toHaveCount(
+        0,
+      );
+      const geometry = await page.evaluate(() => {
+        const menu = document.querySelector<HTMLElement>('.v22-inspector-menu');
+        const bar = document.querySelector<HTMLElement>('.v22-inspector-bar');
+        const lastItem = menu?.querySelector<HTMLElement>(
+          '.v22-inspector-menu__item:last-of-type',
+        );
+        if (!menu || !bar || !lastItem) {
+          return null;
+        }
+        const menuRect = menu.getBoundingClientRect();
+        const barRect = bar.getBoundingClientRect();
+        const itemRect = lastItem.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          itemRect.left + itemRect.width / 2,
+          itemRect.top + itemRect.height / 2,
+        );
+        return {
+          menuLeft: menuRect.left,
+          menuRight: menuRect.right,
+          menuHeight: menuRect.height,
+          menuBottom: menuRect.bottom,
+          barBottom: barRect.bottom,
+          itemBottom: itemRect.bottom,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+          lastItemHitInsideMenu: hit ? menu.contains(hit) : false,
+        };
+      });
+      expect(geometry).not.toBeNull();
+      expect(geometry?.menuHeight).toBeGreaterThan(120);
+      expect(geometry?.menuBottom).toBeGreaterThan(
+        (geometry?.barBottom ?? 0) + 100,
+      );
+      expect(geometry?.itemBottom).toBeLessThanOrEqual(
+        geometry?.viewportHeight ?? 0,
+      );
+      expect(geometry?.menuLeft).toBeGreaterThanOrEqual(0);
+      expect(geometry?.menuRight).toBeLessThanOrEqual(
+        geometry?.viewportWidth ?? 0,
+      );
+      expect(geometry?.lastItemHitInsideMenu).toBe(true);
+    };
+
+    await addPanelButton.click();
+    await assertInspectorMenuUnclipped();
     await page
       .getByRole('menuitemcheckbox', { name: '运行日志', exact: true })
       .click();
@@ -157,6 +210,23 @@ test('V22 inspector Ctrl+I, maximize, split Diff and 1024x768 two-column layout 
     await expect(diffPanel).toHaveCount(0);
     await page.keyboard.press('Control+i');
     await expect(diffPanel).toBeVisible();
+
+    // Open additional panels so the + button sits near the right side of the
+    // inspector bar and verify the menu stays unclipped inside the viewport.
+    for (const label of ['预览', '上下文', '能力与授权']) {
+      await addPanelButton.click();
+      await assertInspectorMenuUnclipped();
+      await page
+        .getByRole('menuitemcheckbox', { name: label, exact: true })
+        .click();
+    }
+    await addPanelButton.click();
+    await assertInspectorMenuUnclipped();
+    await page.keyboard.press('Escape');
+    await expect(inspectorMenu).toBeHidden();
+    await expect(
+      page.locator('.dock-panel[data-panel-id="capabilities"]'),
+    ).toBeVisible();
   } finally {
     await app.close();
     expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);

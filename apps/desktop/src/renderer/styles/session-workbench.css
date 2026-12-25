@@ -352,8 +352,15 @@
   background: var(--pioneer-surface);
   border-radius: var(--pioneer-radius-12) var(--pioneer-radius-12) 0 0;
 }
-.v22-inspector-tabs {
+.v22-inspector-tabs-wrap {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.v22-inspector-tabs {
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -435,6 +442,10 @@
   box-shadow:
     0 0 0 1px var(--pioneer-border),
     0 18px 40px -16px rgb(37 44 59 / 35%);
+}
+.v22-inspector-menu--end {
+  left: auto;
+  right: 0;
 }
 .v22-inspector-menu__item {
   width: 100%;
