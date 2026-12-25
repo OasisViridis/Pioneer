@@ -149,7 +149,9 @@ test('V22 inspector Ctrl+I, maximize, split Diff and 1024x768 two-column layout 
       exact: true,
     });
     const inspectorMenu = page.getByRole('menu', { name: '检查器面板列表' });
-    const assertInspectorMenuUnclipped = async (): Promise<void> => {
+    const assertInspectorMenuUnclipped = async (options?: {
+      expectEndAlign?: boolean;
+    }): Promise<void> => {
       await expect(inspectorMenu).toBeVisible();
       await expect(page.locator('[role="tablist"] [role="menu"]')).toHaveCount(
         0,
@@ -157,6 +159,9 @@ test('V22 inspector Ctrl+I, maximize, split Diff and 1024x768 two-column layout 
       const geometry = await page.evaluate(() => {
         const menu = document.querySelector<HTMLElement>('.v22-inspector-menu');
         const bar = document.querySelector<HTMLElement>('.v22-inspector-bar');
+        const clip =
+          menu?.closest<HTMLElement>('.session-host') ??
+          menu?.closest<HTMLElement>('.app-content');
         const lastItem = menu?.querySelector<HTMLElement>(
           '.v22-inspector-menu__item:last-of-type',
         );
@@ -165,6 +170,7 @@ test('V22 inspector Ctrl+I, maximize, split Diff and 1024x768 two-column layout 
         }
         const menuRect = menu.getBoundingClientRect();
         const barRect = bar.getBoundingClientRect();
+        const clipRect = clip?.getBoundingClientRect();
         const itemRect = lastItem.getBoundingClientRect();
         const hit = document.elementFromPoint(
           itemRect.left + itemRect.width / 2,
@@ -173,32 +179,49 @@ test('V22 inspector Ctrl+I, maximize, split Diff and 1024x768 two-column layout 
         return {
           menuLeft: menuRect.left,
           menuRight: menuRect.right,
+          menuWidth: menuRect.width,
           menuHeight: menuRect.height,
           menuBottom: menuRect.bottom,
+          barLeft: barRect.left,
+          barRight: barRect.right,
           barBottom: barRect.bottom,
+          clipLeft: clipRect ? Math.max(0, clipRect.left) : 0,
+          clipRight: clipRect
+            ? Math.min(window.innerWidth, clipRect.right)
+            : window.innerWidth,
+          clipBottom: clipRect
+            ? Math.min(window.innerHeight, clipRect.bottom)
+            : window.innerHeight,
           itemBottom: itemRect.bottom,
           viewportWidth: window.innerWidth,
           viewportHeight: window.innerHeight,
+          hasEndAlign: menu.classList.contains('v22-inspector-menu--end'),
           lastItemHitInsideMenu: hit ? menu.contains(hit) : false,
         };
       });
       expect(geometry).not.toBeNull();
+      expect(geometry?.menuWidth).toBeLessThanOrEqual(197);
       expect(geometry?.menuHeight).toBeGreaterThan(120);
       expect(geometry?.menuBottom).toBeGreaterThan(
         (geometry?.barBottom ?? 0) + 100,
       );
       expect(geometry?.itemBottom).toBeLessThanOrEqual(
-        geometry?.viewportHeight ?? 0,
+        geometry?.clipBottom ?? 0,
       );
-      expect(geometry?.menuLeft).toBeGreaterThanOrEqual(0);
+      expect(geometry?.menuLeft).toBeGreaterThanOrEqual(
+        (geometry?.clipLeft ?? 0) - 1,
+      );
       expect(geometry?.menuRight).toBeLessThanOrEqual(
-        geometry?.viewportWidth ?? 0,
+        (geometry?.clipRight ?? 0) + 1,
       );
       expect(geometry?.lastItemHitInsideMenu).toBe(true);
+      if (options?.expectEndAlign !== undefined) {
+        expect(geometry?.hasEndAlign).toBe(options.expectEndAlign);
+      }
     };
 
     await addPanelButton.click();
-    await assertInspectorMenuUnclipped();
+    await assertInspectorMenuUnclipped({ expectEndAlign: false });
     await page
       .getByRole('menuitemcheckbox', { name: '运行日志', exact: true })
       .click();
@@ -206,13 +229,19 @@ test('V22 inspector Ctrl+I, maximize, split Diff and 1024x768 two-column layout 
       page.locator('.dock-panel[data-panel-id="runlog"]'),
     ).toBeVisible();
 
+    // Collapsing the inspector with Ctrl+I while the menu is open must reset
+    // menu state so reopening does not pop the menu back up automatically.
+    await addPanelButton.click();
+    await assertInspectorMenuUnclipped();
     await page.keyboard.press('Control+i');
     await expect(diffPanel).toHaveCount(0);
+    await expect(inspectorMenu).toHaveCount(0);
     await page.keyboard.press('Control+i');
     await expect(diffPanel).toBeVisible();
+    await expect(inspectorMenu).toHaveCount(0);
 
     // Open additional panels so the + button sits near the right side of the
-    // inspector bar and verify the menu stays unclipped inside the viewport.
+    // inspector bar and verify the menu right-aligns cleanly inside bounds.
     for (const label of ['预览', '上下文', '能力与授权']) {
       await addPanelButton.click();
       await assertInspectorMenuUnclipped();
@@ -221,12 +250,33 @@ test('V22 inspector Ctrl+I, maximize, split Diff and 1024x768 two-column layout 
         .click();
     }
     await addPanelButton.click();
-    await assertInspectorMenuUnclipped();
+    await assertInspectorMenuUnclipped({ expectEndAlign: true });
     await page.keyboard.press('Escape');
     await expect(inspectorMenu).toBeHidden();
+    await expect(addPanelButton).toBeFocused();
     await expect(
       page.locator('.dock-panel[data-panel-id="capabilities"]'),
     ).toBeVisible();
+
+    // Move a panel to the right column first, then move conversation to the
+    // left column so the inspector bar sits in the narrow right column (~282px
+    // at 1024x768), and verify the menu flips to --end instead of overflowing
+    // the right viewport/session-host edge.
+    await page.locator('summary[aria-label="能力面板菜单"]').click();
+    await page
+      .locator('.dock-panel[data-panel-id="capabilities"] .panel-menu')
+      .getByRole('button', { name: '移至右侧', exact: true })
+      .click();
+    await page.locator('summary[aria-label="会话面板菜单"]').click();
+    await page
+      .locator('.dock-panel[data-panel-id="conversation"] .panel-menu')
+      .getByRole('button', { name: '移至左侧', exact: true })
+      .click();
+    await addPanelButton.click();
+    await assertInspectorMenuUnclipped({ expectEndAlign: true });
+    await page.keyboard.press('Escape');
+    await expect(inspectorMenu).toBeHidden();
+    await expect(addPanelButton).toBeFocused();
   } finally {
     await app.close();
     expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
