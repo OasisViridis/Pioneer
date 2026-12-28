@@ -1,0 +1,4 @@
+{
+  "extends": "../../tsconfig.t3.json",
+  "include": ["src", "stories", "benchmarks"]
+}

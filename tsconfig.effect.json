@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnostics": false,
+        "namespaceImportPackages": [
+          "@effect/platform-node",
+          "effect"
+        ],
+        "effectFn": [
+          "span",
+          "inferred-span",
+          "suggested-span"
+        ]
+      }
+    ]
+  }
+}

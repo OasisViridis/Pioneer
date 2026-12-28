@@ -19,6 +19,8 @@
     "format:check": "prettier --check apps/desktop tests/contract tests/e2e tests/helpers package.json pnpm-workspace.yaml eslint.config.mjs vitest.config.ts design tools/design-*.mjs tests/design-sync tools/experiments tests/experiments",
     "lint": "eslint apps/desktop/src apps/desktop/design tests/contract tests/e2e tools/experiments tests/experiments *.config.*",
     "typecheck": "pnpm --filter @pioneer/desktop typecheck",
+    "typecheck:server": "pnpm --filter @pioneer/server typecheck",
+    "smoke:server": "pnpm --filter @pioneer/server smoke",
     "package:smoke": "pnpm --filter @pioneer/desktop build",
     "verify:repository": "node --test tests/repository/normalization.test.mjs",
     "prepare": "node -e \"try { require('child_process').execSync('git config core.hooksPath .githooks'); } catch {}\"",
@@ -47,6 +49,7 @@
     "test:exhibition": "playwright test --config tests/e2e/playwright.exhibition.config.ts"
   },
   "devDependencies": {
+    "@effect/tsgo": "0.76.2",
     "@eslint/compat": "2.1.1",
     "@playwright/test": "1.62.1",
     "@types/node": "24.13.3",
