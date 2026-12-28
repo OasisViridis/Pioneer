@@ -44,9 +44,9 @@
 
 ---
 
-## 四、当前与后续任务骨架（M4 已归档，M5–M6 开放项，截至 2026-12-25）
+## 四、当前与后续任务骨架（M4 已归档，M5–M6 开放项，截至 2026-12-28）
 
-M5 工程打磨已合入：#156–#158、#160–#162、#164–#165、#168–#170 经 PR #159 / #163 / #166 / #173 / #175；#171 经 PR #181；另已合并 PR #174（实现 #167 的冷启动首帧防闪屏与 Neutral Obsidian Palette C）、PR #176、PR #178、PR #179（`forced-colors.css` 高对比度层、200% DPI CSS 修正与 [#172 空白人工 QA 模板](docs/testing/issue172-windows-manual-qa.md)）与 PR #180。以下按 [V22 工程迁移矩阵](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md) 推进仍开放事项：
+M5 工程打磨已合入：#156–#158、#160–#162、#164–#165、#168–#170 经 PR #159 / #163 / #166 / #173 / #175；#171 经 PR #181；另已合并 PR #174（实现 #167 的冷启动首帧防闪屏与 Neutral Obsidian Palette C）、PR #176、PR #178、PR #179（`forced-colors.css` 高对比度层、200% DPI CSS 修正与 [#172 空白人工 QA 模板](docs/testing/issue172-windows-manual-qa.md)）、PR #180 与 PR #182。以下按 [V22 工程迁移矩阵](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md) 推进仍开放事项：
 
 ### M4 已完成并归档（2026-12-15）
 

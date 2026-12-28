@@ -1,7 +1,7 @@
 # ADR-0003 · 三轨执行后端与自有客制化 Pi 微内核架构
 
-- Status: accepted
-- Date: 2026-12-25
+- Status: accepted (partially amends [ADR-0001](0001-exhibition-offline-demo-mode.md) Engineering Build runtime scope)
+- Date: 2026-12-25 (confirmed 2026-12-28)
 
 ## Context
 
@@ -25,6 +25,7 @@ Pioneer 将执行体系明确拆分为 **Control Plane（宿主控制面）** �
 
 ## Consequences
 
+- 部分修订 [ADR-0001](0001-exhibition-offline-demo-mode.md) 中 Engineering Build“所有调用与读写均由单一 Pi Harness 承载”的旧表述，继续保留其展览构建与工程构建编译期隔离原则。
 - `GLOSSARY.md` 中的 `Harness` 术语收窄为 Pioneer 自有内置运行层，控制面与外部驱动语义清晰分离。
 - 启动期单一全局 `adapterKind` 装配模式需重构为多驱动注册表与统一事件/能力契约，用户在输入器模型选择界面即可选用不同驱动下的模型。
 - 引入外部原生 CLI 与 ACP 进程后，进程隔离、凭据边界、自动审核与跨文件回滚等横切问题需在后续独立 ADR 中明确拍板。
