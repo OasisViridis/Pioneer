@@ -276,11 +276,14 @@ export const App = ({
   );
 
   const createSession = useCallback(
-    (project: ProjectSummary, draft?: string): void => {
+    (project: ProjectSummary, draft?: string, onCreated?: () => void): void => {
       void pioneerStore
         .createThread(project, {
           initialDraft: draft,
           autoSend: Boolean(draft?.trim()),
+        })
+        .then(() => {
+          onCreated?.();
         })
         .catch((error: unknown) => {
           pushToast(
@@ -501,7 +504,9 @@ export const App = ({
               onOpenTab={(tabId) => {
                 dispatch({ type: 'ACTIVATE_TAB', tabId });
               }}
-              onCreateSession={createSession}
+              onCreateSession={(project, onCreated) => {
+                createSession(project, undefined, onCreated);
+              }}
               onOpenInspectorPanel={openInspectorPanel}
               onToggleInspector={toggleInspectorFromPalette}
               currentTheme={settings.preferences.theme}

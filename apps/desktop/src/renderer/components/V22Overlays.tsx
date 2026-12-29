@@ -176,7 +176,7 @@ export function CommandPalette({
   onNavForward: () => void;
   onOpenSession: (id: SessionId) => void;
   onOpenTab: (tabId: 'library' | 'settings') => void;
-  onCreateSession: (project: ProjectSummary) => void;
+  onCreateSession: (project: ProjectSummary, onCreated?: () => void) => void;
   onOpenInspectorPanel: (sessionId: SessionId, panel: PanelId) => void;
   onToggleInspector: (sessionId: SessionId) => void;
   currentTheme?: ThemePreference;
@@ -274,7 +274,7 @@ function CommandPaletteDialog({
   onNavForward: () => void;
   onOpenSession: (id: SessionId) => void;
   onOpenTab: (tabId: 'library' | 'settings') => void;
-  onCreateSession: (project: ProjectSummary) => void;
+  onCreateSession: (project: ProjectSummary, onCreated?: () => void) => void;
   onOpenInspectorPanel: (sessionId: SessionId, panel: PanelId) => void;
   onToggleInspector: (sessionId: SessionId) => void;
   currentTheme?: ThemePreference;
@@ -524,9 +524,10 @@ function CommandPaletteDialog({
         keywords: [project.name, ...project.technologies, '新建'],
         icon: isReadOnly ? 'lock' : 'compose',
         execute: () => {
-          onCreateSession(project);
-          onToast(`已在 ${project.name} 新建线程`, 'ok');
           onClose(true);
+          onCreateSession(project, () => {
+            onToast(`已在 ${project.name} 新建线程`, 'ok');
+          });
         },
       });
     }

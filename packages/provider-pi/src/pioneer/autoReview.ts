@@ -90,33 +90,77 @@ export const SAFE_READ_ONLY_TOOLS = new Set<string>([
   "tool_search",
 ]);
 
-const SENSITIVE_BASENAME_PATTERNS: ReadonlyArray<RegExp> = [
-  /^\.env(?:\..+)?$/i,
-  /\.(?:pem|key|p12|pfx|jks|keystore)$/i,
-  /^id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?$/i,
-  /^credentials(?:\.[^/\\]+)?$/i,
-  /^secrets?(?:\.[^/\\]+)?$/i,
-  /^(?:server-owner|auth)\.sqlite(?:-(?:wal|shm|journal))?$/i,
-  /^pioneer-theme\.json$/i,
+const SENSITIVE_BASENAME_SOURCES: ReadonlyArray<string> = [
+  "^\\.env(?:\\..+)?$",
+  "\\.(?:pem|key|p12|pfx|jks|keystore)$",
+  "^id_(?:rsa|dsa|ecdsa|ed25519)(?:\\.pub)?$",
+  "^credentials(?:\\.[^/\\\\]+)?$",
+  "^secrets?(?:\\.[^/\\\\]+)?$",
+  "^(?:server-owner|auth)\\.sqlite(?:-(?:wal|shm|journal))?$",
+  "^pioneer-theme\\.json$",
 ];
 
-const SENSITIVE_PATH_SEGMENT_PATTERNS: ReadonlyArray<RegExp> = [
-  /(?:^|[/\\])\.ssh(?:[/\\]|$)/i,
-  /(?:^|[/\\])\.aws(?:[/\\]|$)/i,
-  /(?:^|[/\\])\.gnupg(?:[/\\]|$)/i,
+const SENSITIVE_PATH_SEGMENT_SOURCES: ReadonlyArray<string> = [
+  "(?:^|[/\\\\])\\.ssh(?:[/\\\\]|$)",
+  "(?:^|[/\\\\])\\.aws(?:[/\\\\]|$)",
+  "(?:^|[/\\\\])\\.gnupg(?:[/\\\\]|$)",
 ];
+
+const HIGH_RISK_SHELL_SPECS: ReadonlyArray<{
+  readonly label: string;
+  readonly source: string;
+}> = [
+  {
+    label: "recursive-delete",
+    source: "\\brm\\s+-[a-z]*r[a-z]*f\\b|\\brm\\s+-[a-z]*f[a-z]*r\\b",
+  },
+  {
+    label: "windows-force-delete",
+    source:
+      "\\b(?:del\\s+\\/[fsq]|rmdir\\s+\\/s|remove-item\\b[^\\n]*-recurse[^\\n]*-force)",
+  },
+  {
+    label: "git-destructive",
+    source:
+      "\\bgit\\s+(?:push\\s+(?:--force|-f)\\b|reset\\s+--hard\\b|clean\\s+-[a-z]*f)",
+  },
+  {
+    label: "pipe-to-shell",
+    source:
+      "\\b(?:curl|wget|irm|invoke-webrequest)\\b[^\\n|]*\\|\\s*(?:sh|bash|zsh|pwsh|powershell|iex|invoke-expression)\\b",
+  },
+  {
+    label: "system-destructive",
+    source:
+      "\\b(?:mkfs|dd\\s+if=|format\\s+[a-z]:|shutdown\\b|reg\\s+delete\\b|chmod\\s+777\\b)",
+  },
+  {
+    label: "control-plane-token",
+    source: "\\bT3CODE_DEV_AUTH_TOKEN\\b|\\bPIONEER_SERVER_TOKEN\\b",
+  },
+];
+
+/** Canonical serializable ADR-0005 policy embedded into the live Pi MCP extension. */
+export const AUTO_REVIEW_POLICY_RULES = {
+  judgeTimeoutMs: AUTO_REVIEW_JUDGE_TIMEOUT_MS,
+  sensitiveBasenameSources: SENSITIVE_BASENAME_SOURCES,
+  sensitivePathSegmentSources: SENSITIVE_PATH_SEGMENT_SOURCES,
+  highRiskShellSpecs: HIGH_RISK_SHELL_SPECS,
+} as const;
+
+const SENSITIVE_BASENAME_PATTERNS: ReadonlyArray<RegExp> =
+  SENSITIVE_BASENAME_SOURCES.map((source) => new RegExp(source, "i"));
+
+const SENSITIVE_PATH_SEGMENT_PATTERNS: ReadonlyArray<RegExp> =
+  SENSITIVE_PATH_SEGMENT_SOURCES.map((source) => new RegExp(source, "i"));
 
 const HIGH_RISK_SHELL_PATTERNS: ReadonlyArray<{
   readonly label: string;
   readonly pattern: RegExp;
-}> = [
-  { label: "recursive-delete", pattern: /\brm\s+-[a-z]*r[a-z]*f\b|\brm\s+-[a-z]*f[a-z]*r\b/i },
-  { label: "windows-force-delete", pattern: /\b(?:del\s+\/[fsq]|rmdir\s+\/s|remove-item\b[^\n]*-recurse[^\n]*-force)/i },
-  { label: "git-destructive", pattern: /\bgit\s+(?:push\s+(?:--force|-f)\b|reset\s+--hard\b|clean\s+-[a-z]*f)/i },
-  { label: "pipe-to-shell", pattern: /\b(?:curl|wget|irm|invoke-webrequest)\b[^\n|]*\|\s*(?:sh|bash|zsh|pwsh|powershell|iex|invoke-expression)\b/i },
-  { label: "system-destructive", pattern: /\b(?:mkfs|dd\s+if=|format\s+[a-z]:|shutdown\b|reg\s+delete\b|chmod\s+777\b)/i },
-  { label: "control-plane-token", pattern: /\bT3CODE_DEV_AUTH_TOKEN\b|\bPIONEER_SERVER_TOKEN\b/i },
-];
+}> = HIGH_RISK_SHELL_SPECS.map((spec) => ({
+  label: spec.label,
+  pattern: new RegExp(spec.source, "i"),
+}));
 
 function extractCandidatePaths(args: Record<string, unknown>): string[] {
   const paths: string[] = [];

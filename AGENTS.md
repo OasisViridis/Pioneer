@@ -7,7 +7,7 @@
 
 - **项目名**：Pioneer（模块化智能体交互系统）
 - **正式毕业设计题目**：`基于TypeScript的模块化智能体交互系统设计与实现`（用户于 2026-10-08 按导师意见确认）。后续新材料按 [选题收敛说明](选题收敛说明.md) 与 [填表基准](docs/academic/2026-10-08-topic-and-form-baseline.md) 起稿；旧表/旧演示名称不覆盖新题，个人资料只读本地私密档案，不外传。
-- **项目目标**：实现模块化智能体交互系统，践行「一切皆 UI」哲学，分两条主线推进。交互层保留 V22 布局（左侧栏、工作区首页、线程、右侧检查器、底部真实终端、命令面板与收件箱），同时支持 Electron 桌面端（`apps/desktop`）与同源 Web SPA（`apps/web`）。控制平面与 Harness 层复用裁剪后的 T3 Code MIT 核心底座（`apps/server` 与 `packages/*`，见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)），承担 SQLite 事件溯源、多驱动调度（Pi / Claude Code / Codex / ACP）、Git 检查点/Worktree、ConPTY 终端与配对认证，并在 `@t3tools/provider-pi` 与 `apps/server` 上叠加 Pioneer 自研三槽可定制 Pi 微内核、ADR-0005 Pre-Tool Auto-Review 与受护 `GuardedJjVcsDriver`。
+- **项目目标**：实现模块化智能体交互系统，践行「一切皆 UI」哲学，分两条主线推进。交互层保留 V22 布局（左侧栏、工作区首页、线程、右侧检查器、底部真实终端、命令面板与收件箱），同时支持 Electron 桌面端（`apps/desktop`）与同源 Web SPA（`apps/web`）。控制平面与 Harness 层复用裁剪后的 T3 Code MIT 核心底座（`apps/server` 与 `packages/*`，见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)），承担 SQLite 事件溯源、多驱动调度（Pi / Claude Code / Codex / ACP）、Git 检查点/Worktree、ConPTY 终端与配对认证；在其上已在线接入 ADR-0005 Pre-Tool Auto-Review（`packages/provider-pi/src/server/mcpExtension.ts` + `mcpInjection.ts`）与受护 `GuardedJjVcsDriver`（`apps/server/src/vcs/VcsDriverRegistry.ts`），并提供经契约与冻结实验验证的三槽可定制 Pi 微内核与 `m5a/v1` 导出库模块（`@t3tools/provider-pi/pioneer`）。
 - **当前设计基线**：[Pioneer V22](docs/design/pioneer-v22/README.md)（2026-12-15 正式采纳 2026-12-08 定稿展览 Demo 为全新视觉与交互基线，直接取代 v5）。完整规范体系位于 `docs/design/pioneer-v22/`：视觉与组件规范 [DESIGN-SYSTEM.md](docs/design/pioneer-v22/DESIGN-SYSTEM.md)（含丁香灰紫印章 `#B4A6BF` 与对比度审计）、交互与功能规格 [PRODUCT-SPEC.md](docs/design/pioneer-v22/PRODUCT-SPEC.md)、屏幕清单 [SCREEN-MAP.md](docs/design/pioneer-v22/SCREEN-MAP.md)、工程迁移矩阵 [IMPLEMENTATION-MATRIX.md](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md)、参考 Token [design-tokens.json](docs/design/pioneer-v22/design-tokens.json) / [design-tokens.css](docs/design/pioneer-v22/design-tokens.css)、完整性清单 [manifest.json](docs/design/pioneer-v22/manifest.json) 与 11 张 1440×900 权威截图 `docs/design/pioneer-v22/screenshots/`；源码参照为 [apps/desktop/src/renderer/exhibition](apps/desktop/src/renderer/exhibition/) 与 `exhibition-make.css`。`docs/design/pioneer-v22/reference/v22-review-orchestration.png` 仅作局部单组件概念参考；12-05 展板目录 `docs/exhibition/boards/` 仅作历史归档（其截图早于 12-08 印章换色，不再作视觉参考）。v5、F9/`925:3`、Hazel v3.2 与 Wonderwall 旧规范只作历史证据，不得再作为当前基线交差。设计基线是目标，不是工程实现证据；模拟执行器、Git、终端、验收/交付与托盘不得写成已实现；生产 token 仍以 `design/tokens/pioneer.tokens.json` 为准。
 - **默认分支 / 书签**：`main`
 - **版本控制基线**：
@@ -19,7 +19,7 @@
   ```
 - **质量门禁 (Quality Gates)**：
   - **Repository Normalization**：`pnpm verify:repository`，校验文档中无绝对 file 协议链接，规范化 210 原型必须限定为 Prototype Tests 声明与路径引用。
-  - **Contract Tests**：`pnpm test:contract`，验证桌面壳 IPC、安全边界、V22 工作台与覆盖层状态、3 槽 Pi 微内核 + ADR-0005 Auto-Review + 冻结 `m5a/v1` 导出兼容，以及针对真实 `jj` CLI 的 `GuardedJjVcsDriver`。
+  - **Contract Tests**：`pnpm test:contract`，验证桌面壳 IPC、安全边界、V22 工作台与覆盖层状态、`@t3tools/provider-pi/pioneer` 3 槽微内核库 + `m5a/v1` 导出兼容、在线 `mcpInjection`/`mcpExtension` ADR-0005 Auto-Review 接缝，以及 `GuardedJjVcsDriver` 护栏（本机安装 `jj` 时同步执行真实 `jj` CLI 检查点捕获/对比/回滚）。
   - **Prototype Tests**：`pnpm test:prototype`，冻结 M1 Prototype Tests 为 210/210；这是模拟器和探针证据，不是 Electron proof。
   - **Server Live Smoke**：`pnpm smoke:server`，启动真实 `@pioneer/server`，验证 401 鉴权、RFC 8693 Bearer 换票、WS RPC 快照、SQLite 持久化、Git 探测与 ConPTY 终端。
   - **Real E2E**：`pnpm test:e2e`，构建 `@pioneer/web` 与 `@pioneer/desktop` 后由 Playwright 启动真实 Electron（`--bootstrap-fd 0` `DesktopBackendBootstrap`）对接实时 `@pioneer/server`，验证深色首帧、V22 交互、配对码与 Web 静态托管、ConPTY 终端及跨重启 SQLite 持久化。

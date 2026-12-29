@@ -43,6 +43,14 @@ export function TerminalDrawer({
   const logRef = useRef<HTMLPreElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const isRunningRef = useRef(false);
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.();
+      resizeCleanupRef.current = null;
+    };
+  }, []);
   const pendingWritesRef = useRef<string[]>([]);
 
   const cwd = session.worktreePath ?? session.project.absolutePath;
@@ -182,7 +190,10 @@ export function TerminalDrawer({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       document.body.style.cursor = '';
+      resizeCleanupRef.current = null;
     };
+    resizeCleanupRef.current?.();
+    resizeCleanupRef.current = onUp;
     document.body.style.cursor = 'row-resize';
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -295,7 +306,7 @@ export function TerminalDrawer({
               setCommand(history[next] ?? '');
             } else if (event.key === 'ArrowDown') {
               event.preventDefault();
-              const next = historyIndex - 1;
+              const next = Math.max(-1, historyIndex - 1);
               setHistoryIndex(next);
               setCommand(next < 0 ? '' : (history[next] ?? ''));
             } else if (event.key === 'Escape') {

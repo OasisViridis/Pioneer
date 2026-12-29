@@ -351,3 +351,40 @@ describe('m5a/v1 capture exporter compatibility with frozen tools/experiments', 
     }
   });
 });
+
+describe('Live @t3tools/provider-pi ADR-0005 Auto-Review runtime seam', () => {
+  it('preserves runtimeMode=auto in buildPiRpcLaunch, embeds canonical policy, and enforces Tier 1 + live HTTP judge in mcpExtension', () => {
+    const stdout = execFileSync(
+      process.execPath,
+      ['packages/provider-pi/src/server/auto-review-seam.smoke.ts'],
+      { encoding: 'utf8', timeout: 30_000 },
+    );
+    const lines = stdout
+      .trim()
+      .split(/\r?\n/)
+      .filter((line) => line.trim().startsWith('{'));
+    const raw = lines[lines.length - 1];
+    expect(raw).toBeDefined();
+    const result = JSON.parse(raw ?? '{}') as {
+      preservedAutoMode: boolean;
+      embeddedPolicyOk: boolean;
+      fullAccessBlockedEnv: boolean;
+      autoEditsBlockedPem: boolean;
+      fullAccessBlockedEscape: boolean;
+      autoUnconfiguredFailedClosed: boolean;
+      judgeLowAllowed: boolean;
+      judgeHighBlocked: boolean;
+    };
+
+    expect(result).toEqual({
+      preservedAutoMode: true,
+      embeddedPolicyOk: true,
+      fullAccessBlockedEnv: true,
+      autoEditsBlockedPem: true,
+      fullAccessBlockedEscape: true,
+      autoUnconfiguredFailedClosed: true,
+      judgeLowAllowed: true,
+      judgeHighBlocked: true,
+    });
+  });
+});

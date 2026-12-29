@@ -289,6 +289,7 @@ interface ActiveStream {
   payload: Record<string, unknown>;
   onChunk: (value: unknown) => void;
   onError?: (error: Error) => void;
+  sentOnSocket: WebSocket | null;
 }
 
 function formatRpcError(exit: unknown): string {
@@ -522,6 +523,8 @@ export class PioneerServerClient {
       }, 12_000);
 
       for (const [id, stream] of this.streams) {
+        if (stream.sentOnSocket === socket) continue;
+        stream.sentOnSocket = socket;
         socket.send(
           JSON.stringify({
             _tag: 'Request',
@@ -626,15 +629,20 @@ export class PioneerServerClient {
         },
         reject,
       });
-      socket.send(
-        JSON.stringify({
-          _tag: 'Request',
-          id,
-          tag,
-          payload,
-          headers: [],
-        }),
-      );
+      try {
+        socket.send(
+          JSON.stringify({
+            _tag: 'Request',
+            id,
+            tag,
+            payload,
+            headers: [],
+          }),
+        );
+      } catch (error) {
+        this.pending.delete(id);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
     });
   }
 
@@ -650,12 +658,15 @@ export class PioneerServerClient {
       payload,
       onChunk,
       onError,
+      sentOnSocket: null,
     };
     this.streams.set(id, entry);
 
     void this.ensureSocket()
       .then((socket) => {
-        if (!this.streams.has(id)) return;
+        const active = this.streams.get(id);
+        if (active === undefined || active.sentOnSocket === socket) return;
+        active.sentOnSocket = socket;
         socket.send(
           JSON.stringify({
             _tag: 'Request',
@@ -667,6 +678,7 @@ export class PioneerServerClient {
         );
       })
       .catch((error: unknown) => {
+        this.streams.delete(id);
         onError?.(error instanceof Error ? error : new Error(String(error)));
       });
 

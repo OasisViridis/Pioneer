@@ -358,11 +358,36 @@ export function createM5aReadOnlyToolRegistry(): DefaultToolSkillRegistry {
     async (args, ctx) => {
       const query = typeof args.query === "string" ? args.query : "";
       if (!query) return { status: "rejected", code: "INVALID_TOOL_REQUEST" };
+      const collectWorkspaceFiles = async (
+        dir: string,
+        prefix = "",
+        depth = 0,
+        out: string[] = [],
+      ): Promise<string[]> => {
+        if (depth > 4 || out.length >= 200) return out;
+        try {
+          const entries = await NodeFSP.readdir(dir, { withFileTypes: true });
+          for (const entry of entries) {
+            if (out.length >= 200) break;
+            if (entry.name === ".git" || entry.name === "node_modules") continue;
+            const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+            const full = NodePath.join(dir, entry.name);
+            if (entry.isDirectory()) {
+              await collectWorkspaceFiles(full, rel, depth + 1, out);
+            } else if (entry.isFile()) {
+              out.push(rel);
+            }
+          }
+        } catch {
+          // Ignore unreadable directories.
+        }
+        return out;
+      };
       const targets =
         ctx.allowedRelativePaths !== undefined &&
         ctx.allowedRelativePaths.size > 0
           ? [...ctx.allowedRelativePaths]
-          : [];
+          : await collectWorkspaceFiles(ctx.workspaceRoot);
       const matches: string[] = [];
       for (const rel of targets) {
         const full = NodePath.resolve(ctx.workspaceRoot, rel);
@@ -495,9 +520,11 @@ export class PioneerPiMicrokernel {
         result: {
           status: "rejected",
           code:
-            verdict.origin === "workspace_read_only"
-              ? "TOOL_NOT_ALLOWED"
-              : "SENSITIVE_PATH",
+            verdict.decision === "require_approval"
+              ? "APPROVAL_REQUIRED"
+              : verdict.origin === "workspace_read_only"
+                ? "TOOL_NOT_ALLOWED"
+                : "SENSITIVE_PATH",
         },
       };
     }

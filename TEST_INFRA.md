@@ -6,7 +6,7 @@
 
 | Level | Scope and evidence boundary | Command |
 | --- | --- | --- |
-| **Contract Tests** | Deterministic TypeScript suites covering desktop shell IPC (`apps/desktop/src/main/shell-ipc.ts`), window lifecycle/controls/background/restore bounds, security hardening, forced-colors and 200% DPI guards, V22 workbench/overlay/permission-card/triage state, exhibition build & demo engine, the 3-slot customizable Pi microkernel (`ContextAssembler`, `ToolSkillRegistry`, `PreToolHook` + ADR-0005 Auto-Review + frozen `m5a/v1` capture export), and live `GuardedJjVcsDriver` against the `jj` CLI. | `pnpm test:contract` |
+| **Contract Tests** | Deterministic TypeScript suites covering desktop shell IPC (`apps/desktop/src/main/shell-ipc.ts`), window lifecycle/controls/background/restore bounds, security hardening, forced-colors and 200% DPI guards, V22 workbench/overlay/permission-card/triage state, exhibition build & demo engine, the `@t3tools/provider-pi/pioneer` 3-slot microkernel + `m5a/v1` capture export library, the live `mcpInjection`/`mcpExtension` ADR-0005 Auto-Review runtime seam, and `GuardedJjVcsDriver` (verifies `initRepository` refusal + Git-only non-detection everywhere, plus live `jj` op capture/diff/restore when `jj` CLI is installed locally). | `pnpm test:contract` |
 | **Prototype Tests** | The frozen M1 simulator: the moved 210-case suite plus static and adversarial probes. It verifies historical prototype behavior only, not an Electron product. | Executable now: `pnpm test:prototype`. |
 | **Server Live Smoke** | Boots the real `@pioneer/server` process (`apps/server/smoke.ts`) over loopback HTTP/WS with SQLite `statev2.sqlite`, verifying 401 rejection, RFC 8693 Bearer token exchange, WS auth ticket minting, shell snapshot RPC, Git VCS probing, and live PTY terminal creation. | `pnpm smoke:server` |
 | **Real E2E** | Builds `@pioneer/web` and `@pioneer/desktop`, then Playwright launches the real Electron process chain (`--bootstrap-fd 0` `DesktopBackendBootstrap`) against a live `@pioneer/server`. Covers dark-theme cold start, offline fonts, design mappings/decoration, V22 inspector/overlays, window lifecycle, pairing-code minting, `@pioneer/web` static HTTP serving, workspace file preview, runtime mode switching (`/自动审查` / `/完全访问`), real ConPTY bottom terminal (`Ctrl+J`), and cross-restart SQLite thread persistence. E2E windows render transparently off-taskbar unless `PIONEER_E2E_SHOW_WINDOW=1` is set. | `pnpm test:e2e` |
@@ -22,7 +22,7 @@ The primary gate is `pnpm check`. It runs, in order: `design:check`; `format:che
 ## Retired legacy suites
 
 - **Legacy Packaged Acceptance (`prepare-acceptance-run.mjs`)**: Retired when the legacy pre-replatform desktop IPC/run-journal layer was replaced by `@pioneer/server` (T3 Code MIT core). Historical M4/M5 notes remain under `docs/testing/`.
-- **Pre-replatform Visual Regression (`design-visual.e2e.spec.ts`)**: Retired with the legacy IPC harness; the historical PR #175 light-theme PNGs stay archived in `tests/e2e/visual-baselines/` until fresh V22 + `@pioneer/server` baselines are captured and reviewed.
+- **Pre-replatform Visual Regression (`design-visual.e2e.spec.ts`)**: Intentionally retired with the legacy IPC harness (there is currently no automated pixel-diff gate); historical PR #175 light-theme PNGs stay archived in `tests/e2e/visual-baselines/` until fresh V22 + `@pioneer/server` baselines are captured and reviewed.
 
 ## Evidence boundaries
 

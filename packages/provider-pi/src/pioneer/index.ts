@@ -1,5 +1,6 @@
 export {
   AUTO_REVIEW_JUDGE_TIMEOUT_MS,
+  AUTO_REVIEW_POLICY_RULES,
   SAFE_READ_ONLY_TOOLS,
   buildPermissionCardFacts,
   composePreToolHooks,

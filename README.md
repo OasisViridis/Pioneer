@@ -4,7 +4,7 @@
 
 > **基于TypeScript的模块化智能体交互系统设计与实现**（毕业设计课题）
 
-Pioneer 是一个基于 TypeScript 的模块化智能体交互系统，桌面外壳位于 [apps/desktop](apps/desktop/)，独立控制平面服务端位于 `apps/server/`，同源 Web 端位于 `apps/web/`。界面延续 V22 书封工作区首页、左侧分拣栏、线程对话流、右侧检查器与底部真实终端；后端复用裁剪后的 T3 Code MIT 核心底座（SQLite 事件溯源、多驱动调度、Git 检查点与 ConPTY 终端），并叠加 Pioneer 自研三槽可定制 Pi 微内核、ADR-0005 Pre-Tool Auto-Review 与受护 `GuardedJjVcsDriver`。
+Pioneer 是一个基于 TypeScript 的模块化智能体交互系统，桌面外壳位于 [apps/desktop](apps/desktop/)，独立控制平面服务端位于 `apps/server/`，同源 Web 端位于 `apps/web/`。界面延续 V22 书封工作区首页、左侧分拣栏、线程对话流、右侧检查器与底部真实终端；后端复用裁剪后的 T3 Code MIT 核心底座（SQLite 事件溯源、多驱动调度、Git 检查点与 ConPTY 终端），在线接入 ADR-0005 Pre-Tool Auto-Review 与受护 `GuardedJjVcsDriver`，并在 `@t3tools/provider-pi/pioneer` 提供经契约测试与冻结实验管线验证的三槽可定制 Pi 微内核及 `m5a/v1` 导出库。
 
 ## 导航入口
 
@@ -23,7 +23,7 @@ Pioneer 是一个基于 TypeScript 的模块化智能体交互系统，桌面外
 | 桌面外壳与打包 | Electron 44 · Electron Forge · Webpack（`--bootstrap-fd 0` 启动 `@pioneer/server`） |
 | 控制平面与持久化 | `@pioneer/server`（Effect 4 · Node.js 24 SQLite · WebSocket RPC · ConPTY） |
 | 前端界面（桌面 + Web） | React 19 · TypeScript 6 · Vite（`@pioneer/web`）· Style Dictionary V22 Tokens |
-| 智能体驱动与扩展 | Pi 3 槽可定制微内核 + ADR-0005 Auto-Review；多驱动接入 Claude Code / Codex / ACP；可选 `GuardedJjVcsDriver` |
+| 智能体驱动与扩展 | 在线 ADR-0005 Auto-Review（Pi 扩展）+ 可选 `GuardedJjVcsDriver`；多驱动支持 Claude Code / Codex / Pi / ACP；`@t3tools/provider-pi/pioneer` 3 槽微内核与 `m5a/v1` 导出库 |
 
 ## 快速开始
 

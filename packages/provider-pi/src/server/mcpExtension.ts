@@ -634,24 +634,59 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       );
   };
 
-  const AUTO_REVIEW_SENSITIVE_PATH_RE =
-    /(?:^|[/\\])(?:\.(?:ssh|aws|gnupg)(?:[/\\]|$)|(?:\.env(?:\..+)?|[^/\\]+\.(?:pem|key|p12|pfx)|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|credentials(?:\.[^/\\]+)?|secrets?(?:\.[^/\\]+)?|(?:server-owner|auth)\.sqlite(?:-(?:wal|shm|journal))?)$)/i;
-  const AUTO_REVIEW_HIGH_RISK_CMD_RE =
-    /\b(?:rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|del\s+\/[fsq]|rmdir\s+\/s|remove-item\b[^\n]*-recurse[^\n]*-force|git\s+push\s+(?:--force|-f)\b|git\s+reset\s+--hard\b|mkfs|dd\s+if=|chmod\s+777\b|T3CODE_DEV_AUTH_TOKEN)\b|\b(?:curl|wget|irm)\b[^\n|]*\|\s*(?:sh|bash|zsh|pwsh|powershell|iex)\b/i;
+  const AUTO_REVIEW_SENSITIVE_BASENAMES =
+    piMcpConfig.AUTO_REVIEW_POLICY.sensitiveBasenameSources.map((src) => new RegExp(src, "i"));
+  const AUTO_REVIEW_SENSITIVE_SEGMENTS =
+    piMcpConfig.AUTO_REVIEW_POLICY.sensitivePathSegmentSources.map((src) => new RegExp(src, "i"));
+  const AUTO_REVIEW_HIGH_RISK_COMMANDS =
+    piMcpConfig.AUTO_REVIEW_POLICY.highRiskShellSpecs.map((spec) => ({
+      label: spec.label,
+      pattern: new RegExp(spec.source, "i"),
+    }));
 
-  const autoReviewFlagReason = (toolName: string, input: unknown): string | null => {
+  const isPathInsideWorkspace = (workspaceRoot: string, rawTarget: string): boolean => {
+    const resolvedRoot = NodePath.resolve(workspaceRoot);
+    const resolvedTarget = NodePath.isAbsolute(rawTarget)
+      ? NodePath.resolve(rawTarget)
+      : NodePath.resolve(resolvedRoot, rawTarget);
+    const rel = NodePath.relative(resolvedRoot, resolvedTarget);
+    if (rel === "") return true;
+    return !rel.startsWith("..") && !NodePath.isAbsolute(rel);
+  };
+
+  const autoReviewFlagReason = (toolName: string, input: unknown, cwd: string): string | null => {
     if (typeof input === "object" && input !== null) {
       const rec = input as Record<string, unknown>;
-      for (const key of ["path", "file_path", "filePath", "target", "targetPath", "destination"]) {
+      for (const key of [
+        "path",
+        "file_path",
+        "filePath",
+        "target",
+        "targetPath",
+        "destination",
+        "cwd",
+      ]) {
         const val = rec[key];
-        if (typeof val === "string" && AUTO_REVIEW_SENSITIVE_PATH_RE.test(val.replaceAll("\\", "/"))) {
+        if (typeof val !== "string" || val.trim().length === 0) continue;
+        const normalized = val.trim().replaceAll("\\", "/");
+        const base = NodePath.basename(normalized);
+        if (
+          AUTO_REVIEW_SENSITIVE_BASENAMES.some((re) => re.test(base)) ||
+          AUTO_REVIEW_SENSITIVE_SEGMENTS.some((re) => re.test(normalized))
+        ) {
           return `ADR-0005 deterministic block: sensitive path (${val})`;
+        }
+        if (cwd.length > 0 && !isPathInsideWorkspace(cwd, val.trim())) {
+          return `ADR-0005 deterministic block: path outside workspace (${val})`;
         }
       }
       for (const key of ["command", "cmd", "script"]) {
         const val = rec[key];
-        if (typeof val === "string" && AUTO_REVIEW_HIGH_RISK_CMD_RE.test(val)) {
-          return `ADR-0005 deterministic block: high-risk command in ${toolName}`;
+        if (typeof val !== "string") continue;
+        for (const rule of AUTO_REVIEW_HIGH_RISK_COMMANDS) {
+          if (rule.pattern.test(val)) {
+            return `ADR-0005 deterministic block: high-risk command (${rule.label}) in ${toolName}`;
+          }
         }
       }
     }
@@ -668,7 +703,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     if (judgeUrl === undefined) {
       return { allow: false, reason: "Auto-Review judge unconfigured (fail-closed)" };
     }
-    const timeoutSignal = AbortSignal.timeout(3_000);
+    const timeoutSignal = AbortSignal.timeout(piMcpConfig.AUTO_REVIEW_POLICY.judgeTimeoutMs);
     const signal =
       parentSignal !== undefined ? AbortSignal.any([parentSignal, timeoutSignal]) : timeoutSignal;
     try {
@@ -705,20 +740,14 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
 
   pi.on("tool_call", async (event, ctx) => {
     const mode = runtimeMode();
-    if (mode === "full-access") return;
     const { toolName, input } = event;
     if (toolName === "tool_search" && hasBuiltinToolSearch()) return;
 
-    let reviewNote: string | null = null;
-    if (mode === "auto") {
-      // Sensitive paths and destructive commands must still require confirmation even on read tools.
-      const deterministicFlag = autoReviewFlagReason(toolName, input);
-      if (deterministicFlag !== null) {
-        reviewNote = deterministicFlag;
-      }
-    }
+    // ADR-0005 Tier 1 deterministic guard runs across every runtime mode before any auto-allow.
+    let reviewNote = autoReviewFlagReason(toolName, input, ctx.cwd);
 
     if (reviewNote === null) {
+      if (mode === "full-access") return;
       if (READ_ONLY_TOOLS.has(toolName) && isBuiltinTool(toolName)) return;
       if (isReadOnlyMcpTool(toolName)) return;
       if (
