@@ -7,7 +7,7 @@
 
 - **项目名**：Pioneer（模块化智能体交互系统）
 - **正式毕业设计题目**：`基于TypeScript的模块化智能体交互系统设计与实现`（用户于 2026-10-08 按导师意见确认）。后续新材料按 [选题收敛说明](选题收敛说明.md) 与 [填表基准](docs/academic/2026-10-08-topic-and-form-baseline.md) 起稿；旧表/旧演示名称不覆盖新题，个人资料只读本地私密档案，不外传。
-- **项目目标**：实现模块化智能体交互系统，践行「一切皆 UI」哲学，由两条主线构成——① 交互系统：左侧栏 + 工作区首页 + 线程 + 右侧检查器 + 终端/命令面板/收件箱（V22 形态）；② Harness 工程：轻量上下文、能力模块化、统一接入，复用 Pi Agent Harness 运行底座。
+- **项目目标**：实现模块化智能体交互系统，践行「一切皆 UI」哲学，分两条主线推进。交互层保留 V22 布局（左侧栏、工作区首页、线程、右侧检查器、底部真实终端、命令面板与收件箱），同时支持 Electron 桌面端（`apps/desktop`）与同源 Web SPA（`apps/web`）。控制平面与 Harness 层复用裁剪后的 T3 Code MIT 核心底座（`apps/server` 与 `packages/*`，见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)），承担 SQLite 事件溯源、多驱动调度（Pi / Claude Code / Codex / ACP）、Git 检查点/Worktree、ConPTY 终端与配对认证，并在 `@t3tools/provider-pi` 与 `apps/server` 上叠加 Pioneer 自研三槽可定制 Pi 微内核、ADR-0005 Pre-Tool Auto-Review 与受护 `GuardedJjVcsDriver`。
 - **当前设计基线**：[Pioneer V22](docs/design/pioneer-v22/README.md)（2026-12-15 正式采纳 2026-12-08 定稿展览 Demo 为全新视觉与交互基线，直接取代 v5）。完整规范体系位于 `docs/design/pioneer-v22/`：视觉与组件规范 [DESIGN-SYSTEM.md](docs/design/pioneer-v22/DESIGN-SYSTEM.md)（含丁香灰紫印章 `#B4A6BF` 与对比度审计）、交互与功能规格 [PRODUCT-SPEC.md](docs/design/pioneer-v22/PRODUCT-SPEC.md)、屏幕清单 [SCREEN-MAP.md](docs/design/pioneer-v22/SCREEN-MAP.md)、工程迁移矩阵 [IMPLEMENTATION-MATRIX.md](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md)、参考 Token [design-tokens.json](docs/design/pioneer-v22/design-tokens.json) / [design-tokens.css](docs/design/pioneer-v22/design-tokens.css)、完整性清单 [manifest.json](docs/design/pioneer-v22/manifest.json) 与 11 张 1440×900 权威截图 `docs/design/pioneer-v22/screenshots/`；源码参照为 [apps/desktop/src/renderer/exhibition](apps/desktop/src/renderer/exhibition/) 与 `exhibition-make.css`。`docs/design/pioneer-v22/reference/v22-review-orchestration.png` 仅作局部单组件概念参考；12-05 展板目录 `docs/exhibition/boards/` 仅作历史归档（其截图早于 12-08 印章换色，不再作视觉参考）。v5、F9/`925:3`、Hazel v3.2 与 Wonderwall 旧规范只作历史证据，不得再作为当前基线交差。设计基线是目标，不是工程实现证据；模拟执行器、Git、终端、验收/交付与托盘不得写成已实现；生产 token 仍以 `design/tokens/pioneer.tokens.json` 为准。
 - **默认分支 / 书签**：`main`
 - **版本控制基线**：
@@ -19,12 +19,12 @@
   ```
 - **质量门禁 (Quality Gates)**：
   - **Repository Normalization**：`pnpm verify:repository`，校验文档中无绝对 file 协议链接，规范化 210 原型必须限定为 Prototype Tests 声明与路径引用。
-  - **Contract Tests**：`pnpm test:contract`，验证共享契约、路径、扫描器、IPC、安全边界、设置存储、Tabs reducer 与 renderer 状态投影。
+  - **Contract Tests**：`pnpm test:contract`，验证桌面壳 IPC、安全边界、V22 工作台与覆盖层状态、3 槽 Pi 微内核 + ADR-0005 Auto-Review + 冻结 `m5a/v1` 导出兼容，以及针对真实 `jj` CLI 的 `GuardedJjVcsDriver`。
   - **Prototype Tests**：`pnpm test:prototype`，冻结 M1 Prototype Tests 为 210/210；这是模拟器和探针证据，不是 Electron proof。
-  - **Real E2E**：`pnpm test:e2e`，由 Playwright 启动真实 Electron，跨越 main → preload → renderer，并校验 fixture 不变性。
-  - **Visual Regression**：`pnpm test:visual`，在独立 Windows job 用真实 Electron 截图与经审阅的 1440/900/640 基线比较；失败上传 expected/actual/diff 和 trace。它不在 `pnpm check` 内，不替代行为、授权、停止或隔离验证。
-  - **Packaged Acceptance**：`pnpm acceptance:packaged`，重新打包后启动 `@pioneer-desktop.exe`，经 `PIONEER_ACCEPTANCE=1` 双重开关跑通一次只读运行并留下启动报告、journal、截图与日志。它不并入 `pnpm check`（打包耗时），证据层级与 Real E2E 分开记录。
-  - `pnpm check` 依次执行 design:check、格式、lint、类型检查、Contract / Prototype / Real E2E 三层测试与最终 package smoke；Visual Regression 在 `quality.yml` 的独立 Windows job 运行；Packaged Acceptance 单独运行。M4 已完成，M5 继续以该门禁作为主线质量基线。
+  - **Server Live Smoke**：`pnpm smoke:server`，启动真实 `@pioneer/server`，验证 401 鉴权、RFC 8693 Bearer 换票、WS RPC 快照、SQLite 持久化、Git 探测与 ConPTY 终端。
+  - **Real E2E**：`pnpm test:e2e`，构建 `@pioneer/web` 与 `@pioneer/desktop` 后由 Playwright 启动真实 Electron（`--bootstrap-fd 0` `DesktopBackendBootstrap`）对接实时 `@pioneer/server`，验证深色首帧、V22 交互、配对码与 Web 静态托管、ConPTY 终端及跨重启 SQLite 持久化。
+  - **Experiment Tooling & Exhibition Isolation**：`pnpm test:experiments`（冻结 M5-A 实验工具链 44 项）与 `pnpm exhibition:verify`（工程/展览双构建隔离校验）。
+  - `pnpm check` 依次执行 `design:check`、格式、lint、desktop/web/server/provider-pi 类型检查、Contract / Prototype / Server Live Smoke / Real E2E 与最终 `package:smoke`。旧版 IPC 打包验收与重构前视觉基线已随架构迁移退役，详见 [TEST_INFRA.md](TEST_INFRA.md)。
 - **工作流规范**：
   - 采用 TheMasterplan 单一交付责任人机制，子代理可协助编码与调研，但主交付责任人统管最终 Diff 审阅、VCS 提交与人类交接；
   - 已有 `.jj` 的工作副本优先使用 `jj`；当前 Git-only 副本使用 Git，保留继承的未跟踪候选，不切分支覆盖或整包提交；
@@ -50,8 +50,8 @@
 
 ## 测试真相与里程碑边界
 
-- [`TEST_INFRA.md`](TEST_INFRA.md) 是 Contract Tests、Prototype Tests、Real E2E、Visual Regression 与 Packaged Acceptance 的验证分类和命令边界。
-- `pnpm test:contract`、`pnpm test:prototype`、`pnpm test:e2e`、`pnpm test:visual` 与 `pnpm acceptance:packaged` 都是可执行的真实命令，证据层级不可混用。
+- [`TEST_INFRA.md`](TEST_INFRA.md) 是 Contract Tests、Prototype Tests、Server Live Smoke、Real E2E、Experiment Tooling 与 Exhibition Isolation 的验证分类和命令边界。
+- `pnpm test:contract`、`pnpm test:prototype`、`pnpm smoke:server`、`pnpm test:e2e`、`pnpm test:experiments` 与 `pnpm exhibition:verify` 都是可执行的真实命令，证据层级不可混用。
 - 文档格式与词汇边界由 `pnpm verify:repository` 机械校验（严禁绝对路径链接，210 声明必须限定为 Prototype Tests）。修改文档后应优先运行此项验证。
 - 原生目录选择器不在确定性 E2E fixture seam 内；没有穿越 Electron main → preload → renderer 的真实流程，不能宣称 Real E2E。
 - 原生目录选择器不属于确定性 E2E seam；M2 的人工验收证据已完成并保存在 `docs/testing/m2-native-picker-smoke.md`，后续 fixture seam 仍不得冒充该类人工证据。

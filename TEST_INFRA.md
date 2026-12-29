@@ -4,50 +4,52 @@
 
 ## Test levels
 
-| Level                   | Scope and evidence boundary                                                                                                                                                                                                                                                                                                                                                                                     | Command                                |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| **Contract Tests**      | Deterministic TypeScript units for shared contracts, normalized paths, scanner behavior, IPC/sender validation, settings write scope and theme migration, runtime configuration, session state v9 and triage/navigation migration, tab invariants, renderer state projections, live inspector/overlay state, runtime diagnostics/redaction, dark-theme startup/native background, security hardening, forced-colors and 200% DPI guards, and the experiment capture export pipeline.                                                                                                                                                                                                                                                     | `pnpm test:contract`                   |
-| **Prototype Tests**     | The frozen M1 simulator: the moved 210-case suite plus static and adversarial probes. It verifies historical prototype behavior only, not an Electron product.                                                                                                                                                                                                                                                  | Executable now: `pnpm test:prototype`. |
-| **Real E2E**            | Playwright launches the real Electron process chain, crosses main → preload → renderer, and exercises the V22 engineering shell (284px sidebar, book-cover Home, thread workbench, inline permission card and 5-panel inspector), Settings, session state v9 persistence/lifecycle, command palette/inbox overlays, dark-theme cold-start first-paint, and read-only plus single-file `edit_file` approval/result-review flows against committed fixtures, verifying fixture immutability after close. E2E windows render fully transparent, stay out of the taskbar, and are never activated so a local gate run does not interrupt the desktop; PIONEER_E2E_SHOW_WINDOW=1 opts in to watching the run.                                                                                                                                                                                                     | `pnpm test:e2e`                        |
-| **Visual Regression**   | Playwright renders the real Electron app at 1440/900/640 and compares reviewed Windows PNG baselines with `updateSnapshots: none`. Current reviewed baselines are 4 light-theme PNGs refreshed in PR #175: `conversation-1440/900/640.png` plus `long-text-focus-reduced-motion.png`; dark-theme baselines remain open in #167. The environment snapshot records OS build, Electron/Chromium, font hashes, DPR, locale, fixed time, reduced motion and color scheme; the runner image is provenance only because GitHub-hosted `windows-2025` image versions roll forward. It runs in a separate Windows CI job and uploads expected/actual/diff plus a failure trace; it does not replace behavior, authorization, stop or isolation checks. | `pnpm test:visual`                     |
-| **Packaged Acceptance** | Packages `apps/desktop`, then launches the shipped `@pioneer-desktop.exe` through the doubly-gated acceptance seam (`PIONEER_ACCEPTANCE=1` in a packaged build only) and drives the real renderer over Chromium CDP. Proves startup, workspace scan, one completed read-only run with a real `read_file` result, one `accept` and one `terminal` journal record sharing a run id, and unchanged fixture hashes. | `pnpm acceptance:packaged`             |
-| **Experiment Tooling Tests** | Deterministic Node tests for the M5-A experiment pipeline under `tools/experiments`: capture export redaction/de-identification, dataset field invariants, missing-usage retention, failure/stop/timeout/tombstone/not-run classification, and freeze-manifest drift. It validates tooling only; it is not model behaviour and not experiment evidence. | `pnpm test:experiments` |
+| Level | Scope and evidence boundary | Command |
+| --- | --- | --- |
+| **Contract Tests** | Deterministic TypeScript suites covering desktop shell IPC (`apps/desktop/src/main/shell-ipc.ts`), window lifecycle/controls/background/restore bounds, security hardening, forced-colors and 200% DPI guards, V22 workbench/overlay/permission-card/triage state, exhibition build & demo engine, the 3-slot customizable Pi microkernel (`ContextAssembler`, `ToolSkillRegistry`, `PreToolHook` + ADR-0005 Auto-Review + frozen `m5a/v1` capture export), and live `GuardedJjVcsDriver` against the `jj` CLI. | `pnpm test:contract` |
+| **Prototype Tests** | The frozen M1 simulator: the moved 210-case suite plus static and adversarial probes. It verifies historical prototype behavior only, not an Electron product. | Executable now: `pnpm test:prototype`. |
+| **Server Live Smoke** | Boots the real `@pioneer/server` process (`apps/server/smoke.ts`) over loopback HTTP/WS with SQLite `statev2.sqlite`, verifying 401 rejection, RFC 8693 Bearer token exchange, WS auth ticket minting, shell snapshot RPC, Git VCS probing, and live PTY terminal creation. | `pnpm smoke:server` |
+| **Real E2E** | Builds `@pioneer/web` and `@pioneer/desktop`, then Playwright launches the real Electron process chain (`--bootstrap-fd 0` `DesktopBackendBootstrap`) against a live `@pioneer/server`. Covers dark-theme cold start, offline fonts, design mappings/decoration, V22 inspector/overlays, window lifecycle, pairing-code minting, `@pioneer/web` static HTTP serving, workspace file preview, runtime mode switching (`/自动审查` / `/完全访问`), real ConPTY bottom terminal (`Ctrl+J`), and cross-restart SQLite thread persistence. E2E windows render transparently off-taskbar unless `PIONEER_E2E_SHOW_WINDOW=1` is set. | `pnpm test:e2e` |
+| **Experiment Tooling Tests** | Deterministic Node tests for the frozen M5-A experiment pipeline under `tools/experiments`: capture export redaction/de-identification, dataset field invariants, missing-usage retention, failure/stop/timeout/tombstone/not-run classification, and freeze-manifest drift. Validates tooling only; not model behavior or experiment evidence. | `pnpm test:experiments` |
+| **Exhibition Build Isolation** | Verifies zero product marker leaks into exhibition builds and zero exhibition marker leaks into engineering builds. | `pnpm exhibition:verify` |
 
 ## Aggregate gate
 
-The primary gate is `pnpm check`. It runs, in order: design check; format check; strict lint; desktop typecheck; Contract Tests; frozen Prototype Tests; Real E2E (including its package build); and a final package smoke. The duplicate final build is intentional. M4 is **COMPLETE**; `pnpm check` continues as the primary quality gate for M5.
+The primary gate is `pnpm check`. It runs, in order: `design:check`; `format:check`; `lint`; `typecheck` (`@pioneer/desktop` + `@pioneer/web`); `typecheck:server` (`effect-tsgo`); `typecheck:provider-pi` (`effect-tsgo`); Contract Tests; frozen Prototype Tests; Server Live Smoke; Real E2E (including `@pioneer/web` and `@pioneer/desktop` builds); and a final package smoke.
 
-Visual Regression is deliberately outside `pnpm check` and runs as a second required job in `quality.yml`; the separate job keeps the pixel comparison on one Windows runner and uploads its diff artifacts. A green `pnpm check` alone does not claim the visual baseline passed.
+`pnpm verify:repository`, `pnpm test:experiments`, and `pnpm exhibition:verify` remain fast standalone gates and run alongside `pnpm check` in CI (`quality.yml`).
 
-Packaged Acceptance is deliberately outside `pnpm check` because it repackages the desktop app and starts the shipped executable; run it per milestone and on any change to the launch seam, packaging configuration, or run-layer main code.
+## Retired legacy suites
+
+- **Legacy Packaged Acceptance (`prepare-acceptance-run.mjs`)**: Retired when the legacy pre-replatform desktop IPC/run-journal layer was replaced by `@pioneer/server` (T3 Code MIT core). Historical M4/M5 notes remain under `docs/testing/`.
+- **Pre-replatform Visual Regression (`design-visual.e2e.spec.ts`)**: Retired with the legacy IPC harness; the historical PR #175 light-theme PNGs stay archived in `tests/e2e/visual-baselines/` until fresh V22 + `@pioneer/server` baselines are captured and reviewed.
 
 ## Evidence boundaries
 
 - The frozen M1 **Prototype Tests** result is **210/210 passed** and covers the historical 18-function simulator plus static/adversarial probes. It is not Electron proof.
-- The native directory picker is outside the deterministic E2E fixture seam; M2 manual acceptance evidence was completed in [`docs/testing/m2-native-picker-smoke.md`](docs/testing/m2-native-picker-smoke.md), and subsequent fixture seams must not pretend to substitute for manual verification.
-- No renderer mock can support a Real E2E claim: that claim requires the Electron main → preload → renderer flow against filesystem fixtures.
-- The V22 (and historical v5) interaction prototype and Make screenshots belong to no test-evidence layer; visual regression only accepts real Electron baselines.
-- Physical Windows 200% DPI, High Contrast (`forced-colors`), real Chinese IME, and dark-mode manual QA remain open in [#172](https://github.com/OasisViridis/Pioneer/issues/172). PR #179 added `forced-colors.css`, 200% DPI CSS guards, and the blank checklist [`docs/testing/issue172-windows-manual-qa.md`](docs/testing/issue172-windows-manual-qa.md); automated tests or CSS cannot substitute for physical Windows observation.
-- Packaged Acceptance is a packaged-artifact proof, not a provider proof: it uses the deterministic controlled adapter, so it does not show a real model provider working inside the shipped build. See [`docs/testing/issue53-packaged-acceptance.md`](docs/testing/issue53-packaged-acceptance.md) and [`docs/testing/issue13-real-provider.md`](docs/testing/issue13-real-provider.md).
-- Playwright's `_electron.launch` cannot attach to the shipped build because the `EnableNodeCliInspectArguments` fuse is off; the packaged acceptance spec therefore drives the renderer over CDP. The run journal carries the terminal state; the main-process startup report carries the launch facts, while the renderer is only asked what a person would see: the run status, the run-log panel and the tool result text.
-- The report's `channels` field and the spec's expectation both come from `acceptanceChannels()`, which reads the shared contract maps. Agreeing lists therefore prove the packaged asar carries the current channel table rather than a stale one; they do not prove a handler was registered or exercised at runtime.
+- The native directory picker is outside the deterministic E2E fixture seam; M2 manual acceptance evidence was completed in [`docs/testing/m2-native-picker-smoke.md`](docs/testing/m2-native-picker-smoke.md).
+- No renderer mock can support a Real E2E claim: that claim requires the real Electron main -> preload -> renderer + live `@pioneer/server` process chain.
+- The V22 (and historical v5) exhibition demo and Make screenshots belong to no test-evidence layer.
+- Physical Windows 200% DPI, High Contrast (`forced-colors`), real Chinese IME, and dark-mode manual QA remain open in [#172](https://github.com/OasisViridis/Pioneer/issues/172) ([`docs/testing/issue172-windows-manual-qa.md`](docs/testing/issue172-windows-manual-qa.md)); automated tests or CSS cannot substitute for physical Windows observation.
 - See [`TEST_READY.md`](TEST_READY.md) for the historical M1 readiness record, not a current product-runtime certification.
 
 ## Current commands
 
 ```powershell
-pnpm format:check     # Prettier check over current engineering sources
-pnpm lint             # strict type-aware TypeScript and React lint
-pnpm typecheck        # desktop TypeScript compiler check
-pnpm test:contract    # deterministic contract suites (contracts, v9 session/state, diagnostics, security, dark startup, capture export)
-pnpm test:prototype   # frozen M1 Prototype Tests and probes
-pnpm test:e2e         # real Electron Playwright flow (incl. dark-theme startup)
-pnpm test:visual      # reviewed Windows pixel baseline comparison (separate CI job; 4 light baselines, dark #167)
-pnpm design:visual:candidate  # capture candidate screenshots; never accepts a baseline
-pnpm test:experiments # M5-A experiment export/record/analysis/freeze tooling (not in pnpm check)
-pnpm experiment:export  # export a real run's journal/events into a de-identified M5-A capture directory
-pnpm acceptance:packaged  # packaged build + one read-only run (not in pnpm check)
-pnpm package:smoke    # final package build smoke
-pnpm check            # full authoritative gate in the order above
-pnpm check:m15        # retained M1.5 repository/prototype regression gate
+pnpm verify:repository  # documentation normalization and 210 Prototype Tests wording gate
+pnpm design:check       # 72 DTCG tokens, design types, assets, mappings, and design-sync tests
+pnpm format:check       # Prettier check over engineering sources and tests
+pnpm lint               # strict type-aware TypeScript and React lint
+pnpm typecheck          # @pioneer/desktop and @pioneer/web TypeScript compiler check
+pnpm typecheck:server   # @pioneer/server Effect/tsgo compiler check
+pnpm typecheck:provider-pi # @t3tools/provider-pi Effect/tsgo compiler check
+pnpm test:contract      # deterministic contract suites + 3-slot Pi microkernel + live GuardedJjVcsDriver
+pnpm test:prototype     # frozen M1 Prototype Tests (210 cases + adversarial probes)
+pnpm smoke:server       # live @pioneer/server HTTP/WS/SQLite/Git/PTY smoke check
+pnpm test:e2e           # build @pioneer/web + @pioneer/desktop and run real Electron Playwright E2E
+pnpm test:experiments   # frozen M5-A experiment export/dataset/analysis/freeze tooling tests
+pnpm exhibition:verify  # verify engineering vs exhibition build marker isolation
+pnpm package:smoke      # final Electron package build smoke
+pnpm check              # full aggregate quality gate in the order above
+pnpm check:m15          # retained M1.5 repository/prototype regression gate
 ```

@@ -2,7 +2,7 @@
 
 Pioneer incorporates and adapts pruned core runtime packages from T3 Code (`pingdotgg/t3code`, commit `ecbdded58f2653f4a8fb67b3cb418cabc9eca7b2`) under `apps/server`, `packages/*`, and `patches/` for its Effect-based control plane server, SQLite event-sourced orchestration, multi-driver runtime (Codex, Claude Code, Pi, ACP), Git checkpoint/worktree management, PTY terminal, and authenticated WebSocket RPC client runtime.
 
-Pioneer's V22 visual/interaction design system (`design/`, `apps/desktop/src/renderer/`, `apps/web/`), exhibition build isolation (`tools/exhibition/`), frozen `m5a/v1` harness comparison experiments (`tools/experiments/`, `docs/experiments/`), customizable 3-slot Pi microkernel, pre-tool Auto-Review policy, and optional `GuardedJjAdapter` are Pioneer's own work.
+Pioneer's V22 visual/interaction design system (`design/`, `apps/desktop/src/renderer/`, `apps/web/`), exhibition build isolation (`tools/exhibition/`), frozen `m5a/v1` harness comparison experiments (`tools/experiments/`, `docs/experiments/`), customizable 3-slot Pi microkernel, pre-tool Auto-Review policy, and optional `GuardedJjVcsDriver` are Pioneer's own work.
 
 ---
 
