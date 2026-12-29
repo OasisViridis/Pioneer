@@ -634,27 +634,119 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       );
   };
 
+  const AUTO_REVIEW_SENSITIVE_PATH_RE =
+    /(?:^|[/\\])(?:\.(?:ssh|aws|gnupg)(?:[/\\]|$)|(?:\.env(?:\..+)?|[^/\\]+\.(?:pem|key|p12|pfx)|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|credentials(?:\.[^/\\]+)?|secrets?(?:\.[^/\\]+)?|(?:server-owner|auth)\.sqlite(?:-(?:wal|shm|journal))?)$)/i;
+  const AUTO_REVIEW_HIGH_RISK_CMD_RE =
+    /\b(?:rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|del\s+\/[fsq]|rmdir\s+\/s|remove-item\b[^\n]*-recurse[^\n]*-force|git\s+push\s+(?:--force|-f)\b|git\s+reset\s+--hard\b|mkfs|dd\s+if=|chmod\s+777\b|T3CODE_DEV_AUTH_TOKEN)\b|\b(?:curl|wget|irm)\b[^\n|]*\|\s*(?:sh|bash|zsh|pwsh|powershell|iex)\b/i;
+
+  const autoReviewFlagReason = (toolName: string, input: unknown): string | null => {
+    if (typeof input === "object" && input !== null) {
+      const rec = input as Record<string, unknown>;
+      for (const key of ["path", "file_path", "filePath", "target", "targetPath", "destination"]) {
+        const val = rec[key];
+        if (typeof val === "string" && AUTO_REVIEW_SENSITIVE_PATH_RE.test(val.replaceAll("\\", "/"))) {
+          return `ADR-0005 deterministic block: sensitive path (${val})`;
+        }
+      }
+      for (const key of ["command", "cmd", "script"]) {
+        const val = rec[key];
+        if (typeof val === "string" && AUTO_REVIEW_HIGH_RISK_CMD_RE.test(val)) {
+          return `ADR-0005 deterministic block: high-risk command in ${toolName}`;
+        }
+      }
+    }
+    return null;
+  };
+
+  const evaluateAutoReviewJudge = async (
+    toolName: string,
+    input: unknown,
+    cwd: string,
+    parentSignal?: AbortSignal,
+  ): Promise<{ allow: boolean; reason: string }> => {
+    const judgeUrl = env("PIONEER_AUTO_REVIEW_JUDGE_URL");
+    if (judgeUrl === undefined) {
+      return { allow: false, reason: "Auto-Review judge unconfigured (fail-closed)" };
+    }
+    const timeoutSignal = AbortSignal.timeout(3_000);
+    const signal =
+      parentSignal !== undefined ? AbortSignal.any([parentSignal, timeoutSignal]) : timeoutSignal;
+    try {
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      const judgeToken = env("PIONEER_AUTO_REVIEW_JUDGE_TOKEN");
+      if (judgeToken !== undefined) headers.authorization = `Bearer ${judgeToken}`;
+      const response = await fetch(judgeUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ toolName, arguments: input, workspaceRoot: cwd }),
+        signal,
+      });
+      if (!response.ok) {
+        return { allow: false, reason: `Auto-Review judge HTTP ${response.status} (fail-closed)` };
+      }
+      const parsed = (await response.json()) as { risk?: unknown; reason?: unknown };
+      if (parsed.risk === "low") {
+        return {
+          allow: true,
+          reason: typeof parsed.reason === "string" ? parsed.reason : "low-risk",
+        };
+      }
+      return {
+        allow: false,
+        reason:
+          typeof parsed.reason === "string" && parsed.reason.length > 0
+            ? parsed.reason
+            : "Auto-Review judge flagged call as high-risk",
+      };
+    } catch {
+      return { allow: false, reason: "Auto-Review judge timed out (>3s) or errored (fail-closed)" };
+    }
+  };
+
   pi.on("tool_call", async (event, ctx) => {
     const mode = runtimeMode();
     if (mode === "full-access") return;
     const { toolName, input } = event;
     if (toolName === "tool_search" && hasBuiltinToolSearch()) return;
-    if (READ_ONLY_TOOLS.has(toolName) && isBuiltinTool(toolName)) return;
-    if (isReadOnlyMcpTool(toolName)) return;
-    if (
-      mode === "auto-accept-edits" &&
-      FILE_CHANGE_TOOLS.has(toolName) &&
-      isBuiltinTool(toolName) &&
-      (await isWorkspaceEdit(toolName, input, ctx.cwd))
-    )
-      return;
+
+    let reviewNote: string | null = null;
+    if (mode === "auto") {
+      // Sensitive paths and destructive commands must still require confirmation even on read tools.
+      const deterministicFlag = autoReviewFlagReason(toolName, input);
+      if (deterministicFlag !== null) {
+        reviewNote = deterministicFlag;
+      }
+    }
+
+    if (reviewNote === null) {
+      if (READ_ONLY_TOOLS.has(toolName) && isBuiltinTool(toolName)) return;
+      if (isReadOnlyMcpTool(toolName)) return;
+      if (
+        mode === "auto-accept-edits" &&
+        FILE_CHANGE_TOOLS.has(toolName) &&
+        isBuiltinTool(toolName) &&
+        (await isWorkspaceEdit(toolName, input, ctx.cwd))
+      )
+        return;
+
+      if (mode === "auto") {
+        const verdict = await evaluateAutoReviewJudge(toolName, input, ctx.cwd, ctx.signal);
+        if (verdict.allow) return;
+        reviewNote = verdict.reason;
+      }
+    }
+
+    const summary =
+      reviewNote !== null
+        ? `[Auto-Review] ${reviewNote}\n\n${toolInputSummary(event.input)}`
+        : toolInputSummary(event.input);
     const approved = await ctx.ui.confirm(
       `Allow ${event.toolName}?`,
-      toolInputSummary(event.input),
+      summary,
       ctx.signal === undefined ? {} : { signal: ctx.signal },
     );
     if (!approved) {
-      return { block: true, reason: `${event.toolName} was declined in T3 Code.` };
+      return { block: true, reason: `${event.toolName} was declined in Pioneer.` };
     }
   });
 

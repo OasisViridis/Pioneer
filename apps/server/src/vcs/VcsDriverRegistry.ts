@@ -14,6 +14,7 @@ import {
   VcsUnsupportedOperationError,
 } from "@t3tools/contracts/vcs";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
+import * as GuardedJjVcsDriver from "./GuardedJjVcsDriver.ts";
 import * as VcsProjectConfig from "./VcsProjectConfig.ts";
 import * as VcsDriver from "./VcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
@@ -68,8 +69,10 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const projectConfig = yield* VcsProjectConfig.VcsProjectConfig;
   const git = yield* GitVcsDriver.makeVcsDriver;
+  const jj = yield* GuardedJjVcsDriver.makeVcsDriver;
   const drivers: Partial<Record<VcsDriverKind, VcsDriver.VcsDriver["Service"]>> = {
     git,
+    jj,
   };
 
   const get: VcsDriverRegistry["Service"]["get"] = (kind) => {
@@ -150,6 +153,19 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => false),
   );
 
+  const hasJjEntry = Effect.fn("VcsDriverRegistry.hasJjEntry")(
+    function* (cwd: string) {
+      let folder = yield* fileSystem.realPath(cwd);
+      while (!(yield* fileSystem.exists(path.join(folder, ".jj")))) {
+        const parent = path.dirname(folder);
+        if (parent === folder) return false;
+        folder = parent;
+      }
+      return true;
+    },
+    Effect.orElseSucceed(() => false),
+  );
+
   // A null handle is a cached "not a repository"; a null entry is one that must not be cached.
   const detectionCache = yield* Cache.makeWith<
     string,
@@ -187,9 +203,19 @@ const make = Effect.gen(function* () {
       // Share cached Git probes across explicit checkpoint checks ("git") and project auto-detection.
       const key = detectionCacheKey(input.cwd, kind);
       const cached = yield* Cache.get(detectionCache, key);
-      if (cached === null) return null;
+      if (cached === null) {
+        if (requestedKind === "auto" && (yield* hasJjEntry(input.cwd))) {
+          return yield* detectWithDriver("jj", jj, input.cwd);
+        }
+        return null;
+      }
       if (cached.handle === null) {
-        if (yield* hasNoGitEntry(input.cwd)) return null;
+        if (yield* hasNoGitEntry(input.cwd)) {
+          if (requestedKind === "auto" && (yield* hasJjEntry(input.cwd))) {
+            return yield* detectWithDriver("jj", jj, input.cwd);
+          }
+          return null;
+        }
       } else {
         const disk = yield* readDiskState(input.cwd, cached.handle.repository);
         if (

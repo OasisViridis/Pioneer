@@ -7,7 +7,8 @@
     "./settings": "./src/settings.ts",
     "./server": "./src/server.ts",
     "./server/driver": "./src/server/driver.ts",
-    "./server/usage": "./src/server/usage.ts"
+    "./server/usage": "./src/server/usage.ts",
+    "./pioneer": "./src/pioneer/index.ts"
   },
   "dependencies": {
     "@t3tools/contracts": "workspace:*",
