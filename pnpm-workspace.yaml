@@ -2,6 +2,15 @@ packages:
   - 'apps/*'
   - 'packages/*'
 
+nodeLinker: hoisted
+
+minimumReleaseAgeExclude:
+  - '@vitest/coverage-v8@5.0.0'
+  - '@vitest/mocker@5.0.0'
+  - '@vitest/spy@5.0.0'
+  - 'electron@44.2.0'
+  - 'vitest@5.0.0'
+
 allowBuilds:
   '@google/genai': false
   bufferutil: false

@@ -9,14 +9,14 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import type { ProjectSummary } from '../../shared/contracts/catalog';
 import type {
+  ProjectSummary,
   Session,
   SessionId,
   SessionTabId,
   SessionTriageStatus,
   SessionWorkspaceState,
-} from '../../shared/contracts/session-workspace';
+} from '../../shared/contracts/workspace';
 import { matchesSearchTokens } from '../state/command-palette';
 import { shouldIgnoreComposerShortcut } from '../state/composer-commands';
 import { resolveSessionTabShortcut } from '../state/keyboard-guards';

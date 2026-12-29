@@ -1,23 +1,20 @@
 import type { Dispatch } from 'react';
-import type {
-  PanelId,
-  Session,
-} from '../../shared/contracts/session-workspace';
+import type { PanelId, Session } from '../../shared/contracts/workspace';
 import type { SessionWorkspaceAction } from '../state/session-workspace-reducer';
 import { AgentChanges } from './AgentChanges';
 import {
   RunCapabilitiesPanel,
   RunContextPanel,
   RunLogPanel,
+  WorkspaceFilesPanel,
 } from './RunDetailPanels';
-import { RunOutputs } from './RunOutputs';
 
 export const panelNames: Record<PanelId, string> = {
   context: '上下文',
   capabilities: '能力',
   runlog: '运行日志',
   diff: '改动',
-  outputs: '产物',
+  outputs: '文件',
 };
 
 export function WorkbenchPanel({
@@ -34,5 +31,5 @@ export function WorkbenchPanel({
     return <RunCapabilitiesPanel session={session} />;
   if (panel === 'runlog') return <RunLogPanel session={session} />;
   if (panel === 'diff') return <AgentChanges session={session} />;
-  return <RunOutputs session={session} dispatch={dispatch} />;
+  return <WorkspaceFilesPanel session={session} dispatch={dispatch} />;
 }

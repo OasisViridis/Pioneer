@@ -1,5 +1,5 @@
 import type { WindowState } from '../shared/window-state';
-import type { WebContentsLike } from './ipc';
+import type { IpcWebContentsLike } from './shell-ipc';
 
 export interface WindowBounds {
   x: number;
@@ -8,7 +8,7 @@ export interface WindowBounds {
   height: number;
 }
 export interface NativeWindowPort {
-  webContents: WebContentsLike;
+  webContents: IpcWebContentsLike;
   isDestroyed(): boolean;
   isFocused(): boolean;
   isMinimized(): boolean;

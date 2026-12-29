@@ -1,5 +1,3 @@
-import type { HarnessAdapterFactory } from './harness/adapter-seam';
-
 export interface LaunchWindowOptions {
   readonly width: number;
   readonly height: number;
@@ -9,7 +7,6 @@ export interface LaunchWindowOptions {
 
 export interface LaunchProfile {
   readonly window: LaunchWindowOptions;
-  readonly adapterFactory: HarnessAdapterFactory;
   readonly adapterLabel: string;
   readonly prepareData: () => void;
 }

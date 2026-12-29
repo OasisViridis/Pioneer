@@ -1,4 +1,4 @@
-import type { CloseDecision } from '../shared/contracts/session-ipc';
+export type CloseDecision = 'saved' | 'discard' | 'cancel' | 'failed';
 
 /** Waits for accepted main-process saves, including work queued before hydration. */
 export function createPendingSaveTracker() {

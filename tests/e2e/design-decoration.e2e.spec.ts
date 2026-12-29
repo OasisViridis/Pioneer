@@ -1,39 +1,21 @@
-import {
-  _electron as electron,
-  expect,
-  test,
-  type Locator,
-} from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import path from 'node:path';
-import type { PioneerDesktopApi } from '../../apps/desktop/src/shared/contracts/ipc';
-import {
-  initialSessionWorkspaceState,
-  sessionWorkspaceReducer,
-} from '../../apps/desktop/src/renderer/state/session-workspace-reducer';
-import {
-  SessionStateRecordSchema,
-  SESSION_STATE_VERSION,
-} from '../../apps/desktop/src/shared/session-state';
+import { readFile } from 'node:fs/promises';
+import type { PioneerDesktopBridge } from '../../apps/desktop/src/shared/contracts/desktop-bridge';
 import {
   captureFixtureHash,
   captureFixtureHashAfterClose,
 } from './fixture-integrity';
+import { closeDesktop, launchDesktop, libraryFixtureRoot } from './session-ui';
 
-const desktop = path.join(process.cwd(), 'apps/desktop');
-const root = path.join(process.cwd(), 'tests/fixtures/workspaces/library');
-const executablePath = createRequire(path.join(desktop, 'package.json'))(
-  'electron',
-) as string;
 interface Asset {
   file: string;
   sha256: string;
   size: number;
   intrinsicWidth: number | null;
 }
+
 const policy = JSON.parse(
   readFileSync('design/sync/asset-policy.json', 'utf8'),
 ) as {
@@ -64,78 +46,170 @@ async function displayedAsset(image: Locator, asset: Asset, size: number) {
       .update(await readFile(source))
       .digest('hex'),
   ).toBe(asset.sha256);
-  if (asset.intrinsicWidth !== null)
+  if (asset.intrinsicWidth !== null) {
     expect(
       await image.evaluate((node) => (node as HTMLImageElement).naturalWidth),
     ).toBe(asset.intrinsicWidth);
+  }
 }
 
 test('S1 decoration follows the current single-workspace pool, geometry and empty-state budget', async ({}, info) => {
-  test.setTimeout(60_000);
-  const before = await captureFixtureHash(root);
+  test.setTimeout(90_000);
+  const before = await captureFixtureHash(libraryFixtureRoot);
   const userData = info.outputPath('user-data');
-  await mkdir(userData, { recursive: true });
-  const launch = () =>
-    electron.launch({
-      executablePath,
-      args: [desktop],
-      env: {
-        ...process.env,
-        PIONEER_E2E: '1',
-        PIONEER_E2E_ROOT: root,
-        PIONEER_E2E_USER_DATA: userData,
-      },
-    });
-  let app = await launch();
+  let app = await launchDesktop(userData);
   try {
     let page = await app.firstWindow();
     await expect(
       page.getByRole('button', { name: '打开项目 alpha-app', exact: true }),
     ).toBeVisible();
-    const project = await page.evaluate(async () =>
-      (
-        await (
-          window as Window & { pioneer: PioneerDesktopApi }
-        ).pioneer.getCatalog()
-      ).projects.find((p) => p.name === 'alpha-app'),
-    );
-    if (!project) throw new Error('Missing real catalog fixture');
-    await app.close();
-    let state = initialSessionWorkspaceState;
-    for (let i = 0; i < policy.conversationPool.length; i++) {
-      const id = `session:${String.fromCharCode(48 + i)}` as const;
-      state = sessionWorkspaceReducer(state, {
-        type: 'CREATE_SESSION',
-        id,
-        project,
+
+    // Seed 11 real threads in @pioneer/server whose trailing ASCII char codes
+    // 65..75 ('A'..'K') span every remainder mod 11 cleanly.
+    const threadIds = await page.evaluate(async (count: number) => {
+      const bridge = (
+        window as unknown as { pioneerDesktop?: PioneerDesktopBridge }
+      ).pioneerDesktop;
+      if (bridge === undefined) throw new Error('Missing pioneerDesktop');
+      const conn = await bridge.getServerConnection();
+      const shellRes = await fetch(
+        `${conn.httpBaseUrl}/api/orchestration/shell`,
+        {
+          headers: {
+            Authorization: `Bearer ${conn.accessToken}`,
+            'x-t3-orchestration-protocol': '2',
+          },
+        },
+      );
+      const shell = (await shellRes.json()) as {
+        projects: { id: string; title: string }[];
+      };
+      const alpha = shell.projects.find((p) => p.title === 'alpha-app');
+      if (!alpha) throw new Error('Missing alpha-app project');
+
+      const ticketRes = await fetch(
+        `${conn.httpBaseUrl}/api/auth/websocket-ticket`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${conn.accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: '{}',
+        },
+      );
+      const { ticket } = (await ticketRes.json()) as { ticket: string };
+      const ws = new WebSocket(
+        `${conn.wsBaseUrl}/ws?orchestrationProtocol=2&wsTicket=${encodeURIComponent(ticket)}`,
+      );
+      await new Promise<void>((resolve, reject) => {
+        ws.addEventListener(
+          'open',
+          () => {
+            resolve();
+          },
+          { once: true },
+        );
+        ws.addEventListener(
+          'error',
+          () => {
+            reject(new Error('WS failed'));
+          },
+          { once: true },
+        );
       });
-      state = sessionWorkspaceReducer(state, {
-        type: 'RENAME_SESSION',
-        id,
-        title: `S1 theme ${String(i)}`,
-      });
-    }
-    const record = SessionStateRecordSchema.parse({
-      version: SESSION_STATE_VERSION,
-      state,
-    });
-    await writeFile(
-      path.join(userData, 'pioneer-session-state.json'),
-      JSON.stringify(record),
-    );
-    app = await launch();
-    page = await app.firstWindow();
+
+      const created: string[] = [];
+      for (let i = 0; i < count; i += 1) {
+        const suffix = String.fromCharCode(65 + i);
+        const threadId = `thr-deco-${suffix}`;
+        created.push(threadId);
+        const reqId = String(i + 1);
+        await new Promise<void>((resolve, reject) => {
+          const timer = window.setTimeout(() => {
+            ws.removeEventListener('message', onMsg);
+            reject(new Error(`Timed out creating thread ${threadId}`));
+          }, 10_000);
+          const onMsg = (event: MessageEvent): void => {
+            const parsed = JSON.parse(String(event.data)) as unknown;
+            const list = Array.isArray(parsed) ? parsed : [parsed];
+            for (const msg of list) {
+              const rec = msg as {
+                _tag?: string;
+                requestId?: string | number;
+                exit?: { _tag?: string; cause?: unknown };
+              };
+              if (rec._tag === 'Exit' && String(rec.requestId) === reqId) {
+                window.clearTimeout(timer);
+                ws.removeEventListener('message', onMsg);
+                if (rec.exit?._tag === 'Success') {
+                  resolve();
+                } else {
+                  reject(
+                    new Error(
+                      `thread.create failed for ${threadId}: ${JSON.stringify(rec.exit)}`,
+                    ),
+                  );
+                }
+                return;
+              }
+            }
+          };
+          ws.addEventListener('message', onMsg);
+          ws.send(
+            JSON.stringify({
+              _tag: 'Request',
+              id: reqId,
+              tag: 'orchestration.dispatchCommand',
+              payload: {
+                type: 'thread.create',
+                commandId: `cmd-deco-${suffix}`,
+                threadId,
+                projectId: alpha.id,
+                title: `S1 theme ${String(i)}`,
+                modelSelection: { instanceId: 'pi', model: 'default' },
+                runtimeMode: 'full-access',
+                interactionMode: 'default',
+                branch: null,
+                worktreePath: null,
+                createdBy: 'user',
+                creationSource: 'web',
+              },
+              headers: [],
+            }),
+          );
+        });
+      }
+      ws.close();
+
+      window.localStorage.setItem(
+        'pioneer.v22.ui-state.v1',
+        JSON.stringify({
+          openSessionIds: created,
+          activeTabId: created[0],
+          mruTabIds: [...created, 'library'],
+          readOnlyProjectIds: [],
+          closedSessionIds: [],
+          sessionUi: {},
+        }),
+      );
+      return created;
+    }, policy.conversationPool.length);
+
+    expect(threadIds).toHaveLength(11);
+    await page.reload();
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 1000),
     );
+
     const image = page.locator('.conversation-welcome .hazel-companion');
     const visited = new Set<string>();
-    for (let i = 0; i < policy.conversationPool.length; i++) {
+    for (let i = 0; i < policy.conversationPool.length; i += 1) {
       await page
         .getByRole('tab', { name: `S1 theme ${String(i)}`, exact: true })
         .click();
       const name =
-        policy.conversationPool[(48 + i) % policy.conversationPool.length];
+        policy.conversationPool[(65 + i) % policy.conversationPool.length];
       const asset = historical.assets.find((a) => a.file === name);
       if (!asset) throw new Error('Missing independent asset policy entry');
       await displayedAsset(image, asset, asset.size);
@@ -158,14 +232,16 @@ test('S1 decoration follows the current single-workspace pool, geometry and empt
       visited.add(asset.file);
     }
     expect(visited.size).toBe(11);
+
     const illustrationIndex = policy.conversationPool.findIndex(
       (file) => file === 'greendou-listening.png',
     );
     const sessionIndex = Array.from({ length: 11 }, (_, i) => i).find(
-      (i) => (48 + i) % 11 === illustrationIndex,
+      (i) => (65 + i) % 11 === illustrationIndex,
     );
-    if (sessionIndex === undefined)
+    if (sessionIndex === undefined) {
       throw new Error('Missing illustration fixture');
+    }
     await page
       .getByRole('tab', {
         name: `S1 theme ${String(sessionIndex)}`,
@@ -175,11 +251,11 @@ test('S1 decoration follows the current single-workspace pool, geometry and empt
     await page
       .getByRole('textbox', { name: '给 Agent 的消息' })
       .fill('装饰保持静态，本机草稿不丢失');
-    await expect(page.locator('.save-status')).toHaveText('已保存');
     const source = await image.getAttribute('src');
     await page.screenshot({ path: info.outputPath('s1-decoration-1440.png') });
-    await app.close();
-    app = await launch();
+
+    await closeDesktop(app);
+    app = await launchDesktop(userData);
     page = await app.firstWindow();
     await expect(page.locator('.hazel-companion')).toHaveAttribute(
       'src',
@@ -188,6 +264,7 @@ test('S1 decoration follows the current single-workspace pool, geometry and empt
     await expect(
       page.getByRole('textbox', { name: '给 Agent 的消息' }),
     ).toHaveValue('装饰保持静态，本机草稿不丢失');
+
     for (const width of [900, 640]) {
       await app.evaluate(
         ({ BrowserWindow }, value) =>
@@ -205,8 +282,7 @@ test('S1 decoration follows the current single-workspace pool, geometry and empt
         path: info.outputPath(`s1-decoration-${String(width)}.png`),
       });
     }
-    // With the V22 284px left sidebar open, 1120px leaves 836px (>=760px) so
-    // two-column docking is active while resizing still narrows conversation.
+
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0]?.setContentSize(1120, 1000),
     );
@@ -222,13 +298,6 @@ test('S1 decoration follows the current single-workspace pool, geometry and empt
       .first()
       .click();
     await expect(page.locator('.hazel-companion')).toBeVisible();
-    await page.getByRole('button', { name: '保存到会话', exact: true }).click();
-    await expect(page.locator('.message-list li')).toHaveCount(1);
-    await expect(page.locator('.hazel-companion')).toHaveCount(0);
-    await page.getByRole('tab', { name: 'S1 theme 0', exact: true }).click();
-    if (sessionIndex === 0)
-      await page.getByRole('tab', { name: 'S1 theme 1', exact: true }).click();
-    await expect(page.locator('.hazel-companion')).toHaveCount(1);
     await expect(
       page.getByRole('button', { name: '澄清任务', exact: true }),
     ).toHaveCount(0);
@@ -236,10 +305,7 @@ test('S1 decoration follows the current single-workspace pool, geometry and empt
       page.getByRole('heading', { name: '意图摘要', exact: true }),
     ).toHaveCount(0);
   } finally {
-    try {
-      await app.close();
-    } finally {
-      expect(await captureFixtureHashAfterClose(root)).toBe(before);
-    }
+    await closeDesktop(app);
+    expect(await captureFixtureHashAfterClose(libraryFixtureRoot)).toBe(before);
   }
 });

@@ -10,7 +10,7 @@ import ribbonOutline from '../assets/hazel/ribbon-outline.svg';
 import cherryPair from '../assets/hazel/cherry-pair.svg';
 import paperFold from '../assets/hazel/silver-paper-fold.svg';
 import jellyOutline from '../assets/hazel/jelly-outline.svg';
-import type { SessionId } from '../../shared/contracts/session-workspace';
+import type { SessionId } from '../../shared/contracts/workspace';
 
 const companions = {
   quiet: jellyCompanion,

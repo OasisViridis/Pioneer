@@ -1,36 +1,15 @@
-import {
-  _electron as electron,
-  expect,
-  test,
-  type ElectronApplication,
-} from '@playwright/test';
+import { expect, test, type ElectronApplication } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 
-import {
-  DEFAULT_SETTINGS_PREFERENCES,
-  type ThemePreference,
-} from '../../apps/desktop/src/shared/contracts/settings';
+import type { ThemePreference } from '../../apps/desktop/src/shared/contracts/settings';
 import {
   captureFixtureHash,
   captureFixtureHashAfterClose,
 } from './fixture-integrity';
+import { closeDesktop, launchDesktop, libraryFixtureRoot } from './session-ui';
 
-const repositoryRoot = process.cwd();
-const desktopDir = path.join(repositoryRoot, 'apps', 'desktop');
-const fixtureRoot = path.join(
-  repositoryRoot,
-  'tests',
-  'fixtures',
-  'workspaces',
-  'library',
-);
-const settingsFileName = 'pioneer-settings.json';
-const electronExecutablePath = createRequire(
-  path.join(desktopDir, 'package.json'),
-)('electron') as string;
-
+const themeFileName = 'pioneer-theme.json';
 const DARK_BG_HEX = '#111113';
 const LIGHT_BG_HEX = '#f6f5f1';
 const DARK_BG_RGB = 'rgb(17, 17, 19)';
@@ -45,70 +24,33 @@ interface ThemeProbeRecord {
   frameBackgrounds: string[];
 }
 
-function launch(userDataDir: string): Promise<ElectronApplication> {
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    PIONEER_E2E: '1',
-    PIONEER_E2E_ROOT: fixtureRoot,
-    PIONEER_E2E_USER_DATA: userDataDir,
-  };
-  delete env.ELECTRON_RUN_AS_NODE;
-  return electron.launch({
-    executablePath: electronExecutablePath,
-    args: [desktopDir],
-    env: Object.fromEntries(
-      Object.entries(env).filter(
-        (entry): entry is [string, string] => entry[1] !== undefined,
-      ),
-    ),
-  });
-}
-
-async function seedThemeSettings(
+async function seedThemePreference(
   userDataDir: string,
   theme: ThemePreference,
 ): Promise<void> {
   await mkdir(userDataDir, { recursive: true });
   await writeFile(
-    path.join(userDataDir, settingsFileName),
-    JSON.stringify({
-      rootPath: fixtureRoot,
-      preferences: {
-        ...DEFAULT_SETTINGS_PREFERENCES,
-        theme,
-      },
-    }),
+    path.join(userDataDir, themeFileName),
+    `${JSON.stringify({ theme })}\n`,
     'utf8',
   );
 }
 
-async function closeApplication(
-  application: ElectronApplication | null,
-): Promise<void> {
-  if (application === null) return;
-  try {
-    await application.close();
-  } catch {
-    application.process().kill();
-  }
-}
-
 test('cold start with saved dark theme sets dark native background and dark DOM before first paint with zero light flash', async ({}, testInfo) => {
-  const beforeHash = await captureFixtureHash(fixtureRoot);
+  const beforeHash = await captureFixtureHash(libraryFixtureRoot);
   const userDataDir = testInfo.outputPath('user-data');
-  await seedThemeSettings(userDataDir, 'dark');
+  await seedThemePreference(userDataDir, 'dark');
 
-  let application: ElectronApplication | null = await launch(userDataDir);
+  let application: ElectronApplication | null =
+    await launchDesktop(userDataDir);
   try {
     const page = await application.firstWindow();
 
-    // 1. Native BrowserWindow background color must be dark immediately on cold start.
     const nativeBackground = await application.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0]?.getBackgroundColor().toLowerCase(),
     );
     expect(nativeBackground).toBe(DARK_BG_HEX);
 
-    // 2. First window DOM must already be dark with matching colorScheme and computed canvas.
     const coldStartState = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme ?? null,
       colorScheme: document.documentElement.style.colorScheme,
@@ -121,8 +63,6 @@ test('cold start with saved dark theme sets dark native background and dark DOM 
       backgroundColor: DARK_BG_RGB,
     });
 
-    // 3. Install a pre-script document_start probe to prove zero light flash across
-    // HTML parse -> preload bootstrap -> stylesheet injection -> React mount -> async loadSettings().
     await page.addInitScript(() => {
       const record: ThemeProbeRecord = {
         initialTheme: null,
@@ -199,7 +139,6 @@ test('cold start with saved dark theme sets dark native background and dark DOM 
       page.getByRole('button', { name: '打开项目 alpha-app', exact: true }),
     ).toBeVisible();
 
-    // Confirm settings finished hydrating asynchronously to 'dark'.
     await page.getByRole('tab', { name: '设置', exact: true }).click();
     await expect(
       page
@@ -240,17 +179,20 @@ test('cold start with saved dark theme sets dark native background and dark DOM 
       expect(bg).toBe(DARK_BG_RGB);
     }
   } finally {
-    await closeApplication(application);
-    expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
+    await closeDesktop(application);
+    expect(await captureFixtureHashAfterClose(libraryFixtureRoot)).toBe(
+      beforeHash,
+    );
   }
 });
 
 test('cold start with saved light theme keeps light native background and light DOM untouched', async ({}, testInfo) => {
-  const beforeHash = await captureFixtureHash(fixtureRoot);
+  const beforeHash = await captureFixtureHash(libraryFixtureRoot);
   const userDataDir = testInfo.outputPath('user-data');
-  await seedThemeSettings(userDataDir, 'light');
+  await seedThemePreference(userDataDir, 'light');
 
-  let application: ElectronApplication | null = await launch(userDataDir);
+  let application: ElectronApplication | null =
+    await launchDesktop(userDataDir);
   try {
     const page = await application.firstWindow();
     const nativeBackground = await application.evaluate(({ BrowserWindow }) =>
@@ -272,17 +214,20 @@ test('cold start with saved light theme keeps light native background and light 
         backgroundColor: LIGHT_BG_RGB,
       });
   } finally {
-    await closeApplication(application);
-    expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
+    await closeDesktop(application);
+    expect(await captureFixtureHashAfterClose(libraryFixtureRoot)).toBe(
+      beforeHash,
+    );
   }
 });
 
 test('cold start with saved system theme honors nativeTheme and tracks live OS color-scheme changes', async ({}, testInfo) => {
-  const beforeHash = await captureFixtureHash(fixtureRoot);
+  const beforeHash = await captureFixtureHash(libraryFixtureRoot);
   const userDataDir = testInfo.outputPath('user-data');
-  await seedThemeSettings(userDataDir, 'system');
+  await seedThemePreference(userDataDir, 'system');
 
-  let application: ElectronApplication | null = await launch(userDataDir);
+  let application: ElectronApplication | null =
+    await launchDesktop(userDataDir);
   try {
     const page = await application.firstWindow();
     const nativeFacts = await application.evaluate(
@@ -304,7 +249,6 @@ test('cold start with saved system theme honors nativeTheme and tracks live OS c
       expectedInitialTheme,
     );
 
-    // Wait for settings hydration, then verify live OS color-scheme tracking works both ways.
     await page.getByRole('tab', { name: '设置', exact: true }).click();
     await expect(
       page
@@ -344,7 +288,9 @@ test('cold start with saved system theme honors nativeTheme and tracks live OS c
 
     await page.emulateMedia({ colorScheme: null });
   } finally {
-    await closeApplication(application);
-    expect(await captureFixtureHashAfterClose(fixtureRoot)).toBe(beforeHash);
+    await closeDesktop(application);
+    expect(await captureFixtureHashAfterClose(libraryFixtureRoot)).toBe(
+      beforeHash,
+    );
   }
 });

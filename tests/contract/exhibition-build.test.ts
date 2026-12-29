@@ -11,7 +11,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { createExhibitionLaunchProfile } from '../../apps/desktop/src/main/exhibition/profile';
-import { scanWorkspace } from '../../apps/desktop/src/main/catalog/scanner';
 import {
   EXHIBITION_ADAPTER_LABEL,
   EXHIBITION_BUILD_MARKER,
@@ -25,10 +24,6 @@ import {
   writeExhibitionSeed,
 } from '../../apps/desktop/src/main/exhibition/seed-data';
 import { getLaunchProfile } from '../../apps/desktop/src/main/launch-profile';
-import {
-  SESSION_STATE_VERSION,
-  SessionStateRecordSchema,
-} from '../../apps/desktop/src/shared/session-state';
 
 const appDir = join(process.cwd(), 'apps', 'desktop');
 const readAppFile = (relativePath: string): string =>
@@ -84,11 +79,6 @@ describe('exhibition seed library', () => {
     expect(first.sessions.map((session) => session.title)).toEqual(
       EXHIBITION_SEED_SESSION_MARKERS,
     );
-    const record = SessionStateRecordSchema.parse({
-      version: SESSION_STATE_VERSION,
-      state: first,
-    });
-    expect(record.state.sessions).toHaveLength(3);
     expect(
       EXHIBITION_SEED_PROJECTS.map((project) => project.directory),
     ).toEqual(first.sessions.map((session) => session.project.name));
@@ -109,21 +99,20 @@ describe('exhibition seed library', () => {
       mkdirSync(userDataPath, { recursive: true });
       writeExhibitionSeed(userDataPath);
 
-      const settings = JSON.parse(
-        readFileSync(join(userDataPath, 'pioneer-settings.json'), 'utf8'),
-      ) as { rootPath: string };
       const record = JSON.parse(
-        readFileSync(join(userDataPath, 'pioneer-session-state.json'), 'utf8'),
-      ) as { version: number; state: { sessions: unknown[] } };
+        readFileSync(join(userDataPath, 'exhibition-seed.json'), 'utf8'),
+      ) as {
+        rootPath: string;
+        state: { sessions: { project: { id: string } }[] };
+      };
 
-      expect(settings.rootPath).toBe(
+      expect(record.rootPath).toBe(
         realpathSync.native(join(userDataPath, 'seed-workspace')),
       );
-      expect(record.version).toBe(SESSION_STATE_VERSION);
       expect(record.state.sessions).toHaveLength(3);
 
       writeFileSync(
-        join(userDataPath, 'pioneer-session-state.json'),
+        join(userDataPath, 'exhibition-seed.json'),
         '{corrupt',
         'utf8',
       );
@@ -135,9 +124,12 @@ describe('exhibition seed library', () => {
       writeExhibitionSeed(userDataPath);
 
       const restored = JSON.parse(
-        readFileSync(join(userDataPath, 'pioneer-session-state.json'), 'utf8'),
-      ) as { version: number };
-      expect(restored.version).toBe(SESSION_STATE_VERSION);
+        readFileSync(join(userDataPath, 'exhibition-seed.json'), 'utf8'),
+      ) as { rootPath: string; state: { sessions: unknown[] } };
+      expect(restored.rootPath).toBe(
+        realpathSync.native(join(userDataPath, 'seed-workspace')),
+      );
+      expect(restored.state.sessions).toHaveLength(3);
       expect(() =>
         readFileSync(
           join(
@@ -149,37 +141,6 @@ describe('exhibition seed library', () => {
           'utf8',
         ),
       ).toThrow();
-    } finally {
-      rmSync(container, { force: true, recursive: true });
-    }
-  });
-  it('keeps session project identity aligned with a real catalog scan', async () => {
-    const container = mkdtempSync(join(tmpdir(), 'pioneer-exhibition-scan-'));
-    try {
-      const userDataPath = join(container, 'profile');
-      mkdirSync(userDataPath, { recursive: true });
-      writeExhibitionSeed(userDataPath);
-      const workspaceRoot = join(userDataPath, 'seed-workspace');
-      const state = buildExhibitionSeedState(
-        realpathSync.native(workspaceRoot),
-      );
-      const catalog = await scanWorkspace(workspaceRoot);
-
-      expect(catalog.warnings).toEqual([]);
-
-      const catalogProjectIds = catalog.projects
-        .map((project) => project.id)
-        .sort();
-      expect(catalogProjectIds).toEqual(
-        state.sessions.map((session) => session.project.id).sort(),
-      );
-
-      const persisted = JSON.parse(
-        readFileSync(join(userDataPath, 'pioneer-session-state.json'), 'utf8'),
-      ) as { state: { sessions: { project: { id: string } }[] } };
-      expect(catalogProjectIds).toEqual(
-        persisted.state.sessions.map((session) => session.project.id).sort(),
-      );
     } finally {
       rmSync(container, { force: true, recursive: true });
     }

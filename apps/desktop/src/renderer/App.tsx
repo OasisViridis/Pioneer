@@ -1,7 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ProjectSummary } from '../shared/contracts/catalog';
-import type { PanelId, SessionId } from '../shared/contracts/session-workspace';
-import { Modal } from './components/Modal';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import type { ServerConnectionInfo } from '../shared/contracts/desktop-bridge';
+import type {
+  PanelId,
+  ProjectSummary,
+  SessionId,
+} from '../shared/contracts/workspace';
 import { ProjectLibrary } from './components/ProjectLibrary';
 import { SessionTabStrip } from './components/SessionTabStrip';
 import { SessionWorkbench } from './components/SessionWorkbench';
@@ -14,8 +24,6 @@ import {
   type V22Toast,
 } from './components/V22Overlays';
 import { V22Icon } from './components/V22Primitives';
-import { useCatalog } from './hooks/use-catalog';
-import { useSessionState } from './hooks/use-session-state';
 import { useSettings } from './hooks/use-settings';
 import { shouldIgnoreComposerShortcut } from './state/composer-commands';
 import { inspectorUiStore } from './state/inspector-ui-store';
@@ -31,7 +39,7 @@ import {
   type NavigationHistoryState,
   type NavigationTarget,
 } from './state/navigation-history';
-import { runViews } from './state/run-view-instance';
+import { pioneerStore } from './state/pioneer-store';
 import './styles/motion.css';
 
 function isTextInputElement(target: EventTarget | null): boolean {
@@ -45,16 +53,21 @@ function isTextInputElement(target: EventTarget | null): boolean {
   );
 }
 
-export const App = (): React.JSX.Element => {
-  const catalog = useCatalog();
-  const sessions = useSessionState(window.pioneer);
+export const App = ({
+  connection,
+}: {
+  connection?: ServerConnectionInfo;
+} = {}): React.JSX.Element => {
+  const snapshot = useSyncExternalStore(
+    pioneerStore.subscribe,
+    pioneerStore.getSnapshot,
+  );
   const settings = useSettings();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteSuppressRestore, setPaletteSuppressRestore] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [toasts, setToasts] = useState<V22Toast[]>([]);
-  const [, setRunTick] = useState(0);
   const [navHistory, setNavHistory] = useState<NavigationHistoryState>(() =>
     createNavigationHistory('library'),
   );
@@ -63,10 +76,8 @@ export const App = (): React.JSX.Element => {
   const toastTimersRef = useRef(new Map<string, number>());
 
   useEffect(() => {
-    return runViews.subscribe(() => {
-      setRunTick((tick) => tick + 1);
-    });
-  }, []);
+    void pioneerStore.bootstrap(connection);
+  }, [connection]);
 
   useEffect(() => {
     const timers = toastTimersRef.current;
@@ -107,11 +118,9 @@ export const App = (): React.JSX.Element => {
     [],
   );
 
-  const { state, dispatch } = sessions;
-
-  const inbox = buildPrioritizedInbox(state.sessions, (sessionId) =>
-    runViews.get(sessionId),
-  );
+  const state = snapshot.workspace;
+  const dispatch = pioneerStore.dispatch;
+  const inbox = buildPrioritizedInbox(state.sessions);
 
   const validNavTargets = useMemo(
     () =>
@@ -124,7 +133,7 @@ export const App = (): React.JSX.Element => {
   );
 
   useEffect(() => {
-    if (sessions.phase !== 'ready') {
+    if (snapshot.phase !== 'ready') {
       hydratedRef.current = false;
       return;
     }
@@ -146,18 +155,21 @@ export const App = (): React.JSX.Element => {
         state.activeTabId,
       ),
     );
-  }, [sessions.phase, state.activeTabId, validNavTargets]);
+  }, [snapshot.phase, state.activeTabId, validNavTargets]);
 
   const navigateToTarget = useCallback(
     (target: NavigationTarget): void => {
       if (target === state.activeTabId) return;
-      const dispatched =
+      if (
         target === 'library' ||
         target === 'settings' ||
         state.openSessionIds.includes(target)
-          ? dispatch({ type: 'ACTIVATE_TAB', tabId: target })
-          : dispatch({ type: 'OPEN_SESSION', id: target });
-      if (dispatched) navStepRef.current = true;
+      ) {
+        dispatch({ type: 'ACTIVATE_TAB', tabId: target });
+      } else {
+        dispatch({ type: 'OPEN_SESSION', id: target });
+      }
+      navStepRef.current = true;
     },
     [dispatch, state.activeTabId, state.openSessionIds],
   );
@@ -262,21 +274,22 @@ export const App = (): React.JSX.Element => {
   const active = state.sessions.find(
     (session) => session.id === state.activeTabId,
   );
-  const saveCopy =
-    sessions.saveStatus.status === 'error'
-      ? '保存失败'
-      : sessions.saveStatus.status === 'saving'
-        ? '保存中…'
-        : sessions.reloadHeld
-          ? '已保存，请重新刷新'
-          : '已保存';
+
   const createSession = useCallback(
     (project: ProjectSummary, draft?: string): void => {
-      const id = `session:${crypto.randomUUID()}` as const;
-      if (!dispatch({ type: 'CREATE_SESSION', id, project })) return;
-      if (draft?.trim()) dispatch({ type: 'UPDATE_DRAFT', id, value: draft });
+      void pioneerStore
+        .createThread(project, {
+          initialDraft: draft,
+          autoSend: Boolean(draft?.trim()),
+        })
+        .catch((error: unknown) => {
+          pushToast(
+            error instanceof Error ? error.message : '创建会话失败',
+            'warn',
+          );
+        });
     },
-    [dispatch],
+    [pushToast],
   );
 
   const openInspectorPanel = useCallback(
@@ -310,8 +323,8 @@ export const App = (): React.JSX.Element => {
 
   return (
     <main aria-label="Pioneer 工作区" className="app-shell session-shell">
-      <div className="app-content" inert={sessions.closePhase !== null}>
-        {sessions.phase === 'ready' ? (
+      <div className="app-content">
+        {snapshot.phase === 'ready' ? (
           <>
             <SessionTabStrip
               state={state}
@@ -324,7 +337,7 @@ export const App = (): React.JSX.Element => {
               canGoForward={canNavigateForward(navHistory)}
               onNavBack={handleNavBack}
               onNavForward={handleNavForward}
-              projects={catalog.result?.projects ?? []}
+              projects={snapshot.projects}
               readOnlyProjectIds={state.readOnlyProjectIds ?? []}
               pinnedProjectIds={state.pinnedProjectIds ?? []}
               onCreateSession={createSession}
@@ -366,7 +379,24 @@ export const App = (): React.JSX.Element => {
                   role="tabpanel"
                 >
                   <ProjectLibrary
-                    {...catalog}
+                    projects={snapshot.projects}
+                    busy={snapshot.busy}
+                    error={snapshot.error}
+                    onAddProject={async () => {
+                      const added =
+                        await pioneerStore.addProjectViaNativeDialog();
+                      if (added) {
+                        pushToast(`已添加工作区 ${added.name}`, 'ok');
+                      }
+                    }}
+                    onAddProjectPath={async (workspaceRoot, title) => {
+                      const added = await pioneerStore.addProject(
+                        workspaceRoot,
+                        title,
+                      );
+                      pushToast(`已添加工作区 ${added.name}`, 'ok');
+                    }}
+                    onRefresh={() => pioneerStore.refreshAll()}
                     openIds={state.openSessionIds}
                     onCreateSession={createSession}
                     onOpenSession={(id) => {
@@ -399,15 +429,7 @@ export const App = (): React.JSX.Element => {
                   id="panel-settings"
                   role="tabpanel"
                 >
-                  <SettingsView
-                    chooseRoot={catalog.chooseRoot}
-                    busy={catalog.busy}
-                    error={catalog.error}
-                    rootPath={catalog.result?.rootPath ?? null}
-                    settings={settings}
-                    stale={catalog.stale}
-                    warnings={catalog.result?.warnings ?? []}
-                  />
+                  <SettingsView settings={settings} />
                 </section>
               ) : active ? (
                 <section
@@ -427,35 +449,21 @@ export const App = (): React.JSX.Element => {
                       state.readOnlyProjectIds?.includes(active.project.id) ??
                       false
                     }
-                    onBranch={(sourceId, messageIndex) =>
-                      dispatch({
-                        type: 'BRANCH_FROM_MESSAGE',
-                        id: `session:${crypto.randomUUID()}`,
-                        sourceId,
-                        messageIndex,
-                      })
-                    }
+                    sendShortcut={settings.preferences.sendShortcut}
+                    onBranch={(sourceId) => {
+                      void pioneerStore.forkThread(sourceId);
+                      return true;
+                    }}
                     dispatch={dispatch}
-                    saveStatus={sessions.saveStatus}
                   />
                 </section>
               ) : null}
               <footer className="persistence-footer">
                 <span className="save-status" role="status">
-                  {saveCopy}
+                  {snapshot.connectionStatus === 'connected'
+                    ? '已连接 @pioneer/server'
+                    : '正在重连控制面…'}
                 </span>
-                {sessions.saveStatus.status === 'error' ? (
-                  <>
-                    <p role="alert">保存失败，内容仍在当前窗口中。</p>
-                    <button
-                      type="button"
-                      className="quiet-button"
-                      onClick={sessions.retry}
-                    >
-                      重试保存
-                    </button>
-                  </>
-                ) : null}
               </footer>
             </div>
             <InboxPopover
@@ -473,7 +481,7 @@ export const App = (): React.JSX.Element => {
               open={paletteOpen}
               suppressFocusRestore={paletteSuppressRestore}
               state={state}
-              projects={catalog.result?.projects ?? []}
+              projects={snapshot.projects}
               readOnlyProjectIds={state.readOnlyProjectIds ?? []}
               sidebarCollapsed={sidebarCollapsed}
               canGoBack={canNavigateBack(navHistory)}
@@ -496,74 +504,34 @@ export const App = (): React.JSX.Element => {
               onCreateSession={createSession}
               onOpenInspectorPanel={openInspectorPanel}
               onToggleInspector={toggleInspectorFromPalette}
-              currentTheme={settings.preferences?.theme ?? 'light'}
-              onSetTheme={
-                settings.preferences !== null
-                  ? (theme) => {
-                      settings.updatePreferences({ theme });
-                    }
-                  : undefined
-              }
+              currentTheme={settings.preferences.theme}
+              onSetTheme={(theme) => {
+                settings.updatePreferences({ theme });
+              }}
               onToast={pushToast}
             />
             <Toasts toasts={toasts} onDismiss={dismissToast} />
           </>
-        ) : sessions.phase === 'loading' ? (
+        ) : snapshot.phase === 'connecting' ? (
           <p className="empty-state" role="status">
-            正在加载会话…
+            正在连接 Pioneer 控制面服务…
           </p>
         ) : (
           <section className="empty-state recovery-state">
-            <h1>读取会话失败</h1>
-            <p>原文件未改动，可排查后重试。</p>
-            <p className="path-text">pioneer-session-state.json</p>
-            <p>{sessions.loadError}</p>
-            <button className="button" type="button" onClick={sessions.retry}>
-              重试
+            <h1>无法连接控制面服务</h1>
+            <p>{snapshot.error ?? '请确认 @pioneer/server 正在运行。'}</p>
+            <button
+              className="button button--primary"
+              type="button"
+              onClick={() => {
+                void pioneerStore.bootstrap(connection);
+              }}
+            >
+              重新连接
             </button>
           </section>
         )}
       </div>
-      {sessions.closePhase !== null ? (
-        <Modal
-          title="关闭前保存会话"
-          dismissible={false}
-          onClose={sessions.cancelClose}
-        >
-          <p>
-            {sessions.closePhase === 'saving'
-              ? '正在保存更改…'
-              : '当前更改尚未保存，重试后即可关闭。'}
-          </p>
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="button"
-              onClick={sessions.cancelClose}
-            >
-              继续使用
-            </button>
-            {sessions.closePhase === 'error' ? (
-              <>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={sessions.retryClose}
-                >
-                  重试保存并关闭
-                </button>
-                <button
-                  type="button"
-                  className="quiet-button"
-                  onClick={sessions.discardAndClose}
-                >
-                  直接关闭
-                </button>
-              </>
-            ) : null}
-          </div>
-        </Modal>
-      ) : null}
     </main>
   );
 };

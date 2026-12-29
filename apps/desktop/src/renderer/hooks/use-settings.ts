@@ -1,41 +1,24 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
-import { sanitizeDiagnosticText } from '../../shared/contracts/runtime-diagnostics';
 import {
+  DEFAULT_SETTINGS_PREFERENCES,
   resolveTheme,
+  SettingsPreferencesSchema,
   type ResolvedTheme,
   type SettingsPreferences,
-  type SettingsSnapshot,
   type ThemePreference,
 } from '../../shared/contracts/settings';
 
-export type SettingsPhase = 'loading' | 'ready' | 'error';
-export type SettingsSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
-export type SettingsResetStatus = 'idle' | 'resetting' | 'done' | 'error';
+const PREFERENCES_STORAGE_KEY = 'pioneer.v22.preferences.v1';
 
 export type { ResolvedTheme };
 
 export interface UseSettingsResult {
-  phase: SettingsPhase;
-  snapshot: SettingsSnapshot | null;
-  preferences: SettingsPreferences | null;
-  resolvedTheme: ResolvedTheme;
-  loadError: string | null;
-  saveStatus: SettingsSaveStatus;
-  saveError: string | null;
-  resetStatus: SettingsResetStatus;
-  resetError: string | null;
-  resetBackupPath: string | null;
-  updatePreferences: (patch: Partial<SettingsPreferences>) => void;
-  retryLoad: () => void;
-  retrySave: () => void;
-  resetPreferences: () => Promise<void>;
+  readonly preferences: SettingsPreferences;
+  readonly resolvedTheme: ResolvedTheme;
+  readonly saveStatus: 'idle' | 'saved';
+  readonly updatePreferences: (patch: Partial<SettingsPreferences>) => void;
+  readonly resetPreferences: () => void;
 }
 
 function readSystemPrefersDark(): boolean {
@@ -57,66 +40,73 @@ export function resolveEffectiveTheme(
   return resolveTheme(preference, systemPrefersDark);
 }
 
-function errorMessage(error: unknown, fallback: string): string {
-  if (!(error instanceof Error) || error.message.length === 0) return fallback;
-  return sanitizeDiagnosticText(error.message, [], fallback);
+function readStoredPreferences(): SettingsPreferences | null {
+  try {
+    const raw = window.localStorage.getItem(PREFERENCES_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = SettingsPreferencesSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
-/**
- * Loads real preferences over the narrow preload port and saves each change
- * serially. A failed save keeps the optimistic value visible and offers retry;
- * reset is queued behind pending saves so an old snapshot cannot resurrect.
- */
+function persistPreferences(next: SettingsPreferences): void {
+  try {
+    window.localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Non-fatal in private browsing contexts.
+  }
+}
+
 export function useSettings(): UseSettingsResult {
-  const [phase, setPhase] = useState<SettingsPhase>('loading');
-  const [snapshot, setSnapshot] = useState<SettingsSnapshot | null>(null);
-  const [preferences, setPreferences] = useState<SettingsPreferences | null>(
-    null,
-  );
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [saveStatus, setSaveStatus] = useState<SettingsSaveStatus>('idle');
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [resetStatus, setResetStatus] = useState<SettingsResetStatus>('idle');
-  const [resetError, setResetError] = useState<string | null>(null);
-  const [resetBackupPath, setResetBackupPath] = useState<string | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
-  const mounted = useRef(true);
-  const preferencesRef = useRef<SettingsPreferences | null>(null);
-  const saveChain = useRef<Promise<void>>(Promise.resolve());
-  const saveSequence = useRef(0);
-  const resetInFlight = useRef(false);
-
-  useEffect(() => {
-    mounted.current = true;
-    let current = true;
-    window.pioneer.settings
-      .loadSettings()
-      .then((loaded) => {
-        if (!current) return;
-        preferencesRef.current = loaded.preferences;
-        setSnapshot(loaded);
-        setPreferences(loaded.preferences);
-        setPhase('ready');
-      })
-      .catch((error: unknown) => {
-        if (!current) return;
-        setLoadError(errorMessage(error, '读取设置失败。'));
-        setPhase('error');
-      });
-    return () => {
-      current = false;
-      mounted.current = false;
-    };
-  }, [reloadToken]);
-
   const [initialDocumentTheme] = useState<ResolvedTheme>(
     readInitialDocumentTheme,
   );
-  const themePreference: ThemePreference | null = preferences?.theme ?? null;
+  const [storedInitial] = useState<SettingsPreferences | null>(() =>
+    readStoredPreferences(),
+  );
+  const [preferences, setPreferences] = useState<SettingsPreferences>(
+    () => storedInitial ?? DEFAULT_SETTINGS_PREFERENCES,
+  );
+  const [themeHydrated, setThemeHydrated] = useState<boolean>(
+    () => storedInitial !== null || !window.pioneerDesktop,
+  );
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saved'>('idle');
+
+  useEffect(() => {
+    if (themeHydrated || !window.pioneerDesktop) return;
+    let cancelled = false;
+    void window.pioneerDesktop
+      .getAppInfo()
+      .then((info) => {
+        if (cancelled) return;
+        const desktopTheme = info.themePreference;
+        if (desktopTheme !== undefined) {
+          setPreferences((current) => {
+            const next: SettingsPreferences = {
+              ...current,
+              theme: desktopTheme,
+            };
+            persistPreferences(next);
+            return next;
+          });
+        }
+        setThemeHydrated(true);
+      })
+      .catch(() => {
+        if (!cancelled) setThemeHydrated(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [themeHydrated]);
+
   const subscribeSystemTheme = useCallback(
     (onChange: () => void): (() => void) => {
       if (
-        themePreference !== 'system' ||
+        !themeHydrated ||
+        preferences.theme !== 'system' ||
         typeof window.matchMedia !== 'function'
       ) {
         return () => undefined;
@@ -127,15 +117,16 @@ export function useSettings(): UseSettingsResult {
         mediaQuery.removeEventListener('change', onChange);
       };
     },
-    [themePreference],
+    [preferences.theme, themeHydrated],
   );
+
   const systemPrefersDark = useSyncExternalStore(
     subscribeSystemTheme,
     readSystemPrefersDark,
     () => false,
   );
   const resolvedTheme = resolveEffectiveTheme(
-    themePreference,
+    themeHydrated ? preferences.theme : null,
     initialDocumentTheme,
     systemPrefersDark,
   );
@@ -146,102 +137,44 @@ export function useSettings(): UseSettingsResult {
   }, [resolvedTheme]);
 
   useEffect(() => {
-    if (preferences !== null) {
-      document.documentElement.dataset.motion = preferences.motion;
-    }
-  }, [preferences]);
-
-  const persist = useCallback((next: SettingsPreferences): void => {
-    const sequence = ++saveSequence.current;
-    setSaveStatus('saving');
-    setSaveError(null);
-    const run = async (): Promise<void> => {
-      const saved = await window.pioneer.settings.savePreferences(next);
-      if (!mounted.current || sequence !== saveSequence.current) return;
-      preferencesRef.current = saved.preferences;
-      setSnapshot(saved);
-      setPreferences(saved.preferences);
-      setSaveStatus('saved');
-    };
-    saveChain.current = saveChain.current
-      .then(run, run)
-      .catch((error: unknown) => {
-        if (!mounted.current || sequence !== saveSequence.current) return;
-        setSaveStatus('error');
-        setSaveError(errorMessage(error, '保存设置失败。'));
-      });
-  }, []);
+    document.documentElement.dataset.motion = preferences.motion;
+  }, [preferences.motion]);
 
   const updatePreferences = useCallback(
     (patch: Partial<SettingsPreferences>): void => {
-      const current = preferencesRef.current;
-      if (current === null) return;
-      const next = { ...current, ...patch };
-      preferencesRef.current = next;
-      setPreferences(next);
-      persist(next);
+      setThemeHydrated(true);
+      setPreferences((current) => {
+        const next: SettingsPreferences = { ...current, ...patch };
+        persistPreferences(next);
+        if (patch.theme !== undefined && window.pioneerDesktop) {
+          void window.pioneerDesktop
+            .setThemePreference(patch.theme)
+            .catch(() => undefined);
+        }
+        return next;
+      });
+      setSaveStatus('saved');
     },
-    [persist],
+    [],
   );
 
-  const retryLoad = useCallback((): void => {
-    setPhase('loading');
-    setLoadError(null);
-    setReloadToken((value) => value + 1);
-  }, []);
-
-  const retrySave = useCallback((): void => {
-    const current = preferencesRef.current;
-    if (current !== null) persist(current);
-  }, [persist]);
-
-  const resetPreferences = useCallback((): Promise<void> => {
-    if (resetInFlight.current) return Promise.resolve();
-    resetInFlight.current = true;
-    setResetStatus('resetting');
-    setResetError(null);
-    setResetBackupPath(null);
-    const run = async (): Promise<void> => {
-      const result = await window.pioneer.settings.resetSettings();
-      if (!mounted.current) return;
-      preferencesRef.current = result.snapshot.preferences;
-      setSnapshot(result.snapshot);
-      setPreferences(result.snapshot.preferences);
-      setResetBackupPath(result.backupPath);
-      setResetStatus('done');
-      setSaveStatus('saved');
-      setSaveError(null);
-    };
-    const result = saveChain.current.then(run, run);
-    saveChain.current = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    return result
-      .catch((error: unknown) => {
-        if (!mounted.current) return;
-        setResetStatus('error');
-        setResetError(errorMessage(error, '重置失败，请重试。'));
-      })
-      .finally(() => {
-        resetInFlight.current = false;
-      });
+  const resetPreferences = useCallback((): void => {
+    setThemeHydrated(true);
+    persistPreferences(DEFAULT_SETTINGS_PREFERENCES);
+    setPreferences(DEFAULT_SETTINGS_PREFERENCES);
+    if (window.pioneerDesktop) {
+      void window.pioneerDesktop
+        .setThemePreference(DEFAULT_SETTINGS_PREFERENCES.theme)
+        .catch(() => undefined);
+    }
+    setSaveStatus('saved');
   }, []);
 
   return {
-    phase,
-    snapshot,
     preferences,
     resolvedTheme,
-    loadError,
     saveStatus,
-    saveError,
-    resetStatus,
-    resetError,
-    resetBackupPath,
     updatePreferences,
-    retryLoad,
-    retrySave,
     resetPreferences,
   };
 }

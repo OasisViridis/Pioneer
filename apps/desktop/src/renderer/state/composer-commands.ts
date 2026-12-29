@@ -1,6 +1,7 @@
 import type { InspectorSurface } from './inspector-state';
+import type { RuntimeMode } from '../../shared/contracts/workspace';
 
-export type SlashCommandKind = 'panel' | 'permission' | 'thread';
+export type SlashCommandKind = 'panel' | 'permission' | 'thread' | 'terminal';
 
 export type ComposerSlashCommandId =
   | 'panel.diff'
@@ -9,11 +10,11 @@ export type ComposerSlashCommandId =
   | 'panel.logs'
   | 'panel.context'
   | 'panel.capabilities'
-  | 'permission.read_only'
-  | 'permission.workspace_write'
+  | 'terminal.toggle'
+  | 'permission.full_access'
+  | 'permission.auto'
+  | 'permission.approval_required'
   | 'thread.branch';
-
-export type EngineeringPermissionMode = 'read_only' | 'workspace_write';
 
 export interface SlashCommand {
   readonly id: ComposerSlashCommandId;
@@ -21,20 +22,9 @@ export interface SlashCommand {
   readonly label: string;
   readonly kind: SlashCommandKind;
   readonly surface?: InspectorSurface;
-  readonly permissionMode?: EngineeringPermissionMode;
-  readonly action?: 'branch';
+  readonly runtimeMode?: RuntimeMode;
+  readonly action?: 'branch' | 'terminal';
 }
-
-/**
- * Engineering build command palette. `/自动`, `/终端` and `/验收` from the
- * exhibition demo stay excluded: no auto-write, no shell execution and no
- * fabricated acceptance/deliver state machine.
- */
-export const ENGINEERING_EXCLUDED_SLASH_COMMANDS = [
-  '/自动',
-  '/终端',
-  '/验收',
-] as const;
 
 export const SLASH_COMMANDS: readonly SlashCommand[] = [
   {
@@ -47,14 +37,14 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
   {
     id: 'panel.preview',
     command: '/预览',
-    label: '打开产物预览',
+    label: '打开工作区文件预览',
     kind: 'panel',
     surface: 'preview',
   },
   {
     id: 'panel.outputs',
-    command: '/产物',
-    label: '打开产物预览',
+    command: '/文件',
+    label: '打开工作区文件列表',
     kind: 'panel',
     surface: 'preview',
   },
@@ -68,35 +58,49 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
   {
     id: 'panel.context',
     command: '/上下文',
-    label: '管理上下文文件',
+    label: '查看工作区与上下文用量',
     kind: 'panel',
     surface: 'context',
   },
   {
     id: 'panel.capabilities',
     command: '/能力',
-    label: '查看能力与授权',
+    label: '查看驱动与能力',
     kind: 'panel',
     surface: 'capabilities',
   },
   {
-    id: 'permission.read_only',
-    command: '/只读',
-    label: '权限切到只读',
-    kind: 'permission',
-    permissionMode: 'read_only',
+    id: 'terminal.toggle',
+    command: '/终端',
+    label: '展开或收起工作区终端 (Ctrl+J)',
+    kind: 'terminal',
+    action: 'terminal',
   },
   {
-    id: 'permission.workspace_write',
-    command: '/写入前询问',
-    label: '权限切到写入前询问',
+    id: 'permission.full_access',
+    command: '/完全访问',
+    label: '切到完全访问模式',
     kind: 'permission',
-    permissionMode: 'workspace_write',
+    runtimeMode: 'full-access',
+  },
+  {
+    id: 'permission.auto',
+    command: '/自动审查',
+    label: '切到自动审查模式',
+    kind: 'permission',
+    runtimeMode: 'auto',
+  },
+  {
+    id: 'permission.approval_required',
+    command: '/逐次询问',
+    label: '切到逐次询问模式',
+    kind: 'permission',
+    runtimeMode: 'approval-required',
   },
   {
     id: 'thread.branch',
     command: '/分叉',
-    label: '从最近消息分叉出新线程',
+    label: '从当前线程分叉出新线程',
     kind: 'thread',
     action: 'branch',
   },
@@ -127,13 +131,6 @@ export interface ContextRingUsage {
 }
 
 export const CONTEXT_RING_WARN_PERCENT = 80;
-
-export function isSlashCommandExcluded(input: string): boolean {
-  const token = input.trim().split(/\s+/)[0] ?? '';
-  return (ENGINEERING_EXCLUDED_SLASH_COMMANDS as readonly string[]).includes(
-    token,
-  );
-}
 
 export function filterSlashCommands(query: string): readonly SlashCommand[] {
   const normalized = query.trim();
@@ -209,15 +206,15 @@ export function applyMentionSelection(
 }
 
 export function computeContextRingUsage(
-  usedBytes: number,
-  budgetBytes: number,
+  used: number,
+  budget: number,
 ): ContextRingUsage {
-  const used = Number.isFinite(usedBytes) ? Math.max(0, usedBytes) : 0;
-  if (!Number.isFinite(budgetBytes) || budgetBytes <= 0) {
-    const full = used > 0;
+  const safeUsed = Number.isFinite(used) ? Math.max(0, used) : 0;
+  if (!Number.isFinite(budget) || budget <= 0) {
+    const full = safeUsed > 0;
     return { percent: full ? 100 : 0, warn: full };
   }
-  const raw = Math.min(100, Math.max(0, (used / budgetBytes) * 100));
+  const raw = Math.min(100, Math.max(0, (safeUsed / budget) * 100));
   const percent = Math.round(raw);
   return { percent, warn: percent >= CONTEXT_RING_WARN_PERCENT };
 }

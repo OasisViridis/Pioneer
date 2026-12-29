@@ -3,7 +3,7 @@ import type {
   SessionId,
   SessionTriageStatus,
   SessionWorkspaceState,
-} from '../../shared/contracts/session-workspace';
+} from '../../shared/contracts/workspace';
 import { isActivityTimestamp } from '../../shared/session-activity';
 
 export const SESSION_TRIAGE_STATUSES: readonly SessionTriageStatus[] = [

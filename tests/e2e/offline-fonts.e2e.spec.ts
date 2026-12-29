@@ -1,36 +1,32 @@
-import { _electron as electron, expect, test } from '@playwright/test';
-import { mkdir, readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   captureFixtureHash,
   captureFixtureHashAfterClose,
 } from './fixture-integrity';
+import {
+  closeDesktop,
+  desktopDir,
+  launchDesktop,
+  libraryFixtureRoot,
+} from './session-ui';
+
+const LOOPBACK_URL_RE = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i;
 
 test('packaged CJK fonts load locally at multiple weights without external requests', async ({}, info) => {
-  const root = path.join(process.cwd(), 'tests/fixtures/workspaces/library');
-  const before = await captureFixtureHash(root);
-  const desktop = path.join(process.cwd(), 'apps/desktop');
-  const userData = info.outputPath('user-data');
-  await mkdir(userData, { recursive: true });
-  const app = await electron.launch({
-    executablePath: createRequire(path.join(desktop, 'package.json'))(
-      'electron',
-    ) as string,
-    args: [desktop],
-    env: {
-      ...process.env,
-      PIONEER_E2E: '1',
-      PIONEER_E2E_ROOT: root,
-      PIONEER_E2E_USER_DATA: userData,
-    },
-  });
+  const before = await captureFixtureHash(libraryFixtureRoot);
+  const app = await launchDesktop(info.outputPath('user-data'));
   try {
     const page = await app.firstWindow();
     const external: string[] = [];
     await page.route(/^https?:/, (route) => {
-      external.push(route.request().url());
+      const url = route.request().url();
+      if (LOOPBACK_URL_RE.test(url)) {
+        return route.continue();
+      }
+      external.push(url);
       return route.abort();
     });
     await page.reload();
@@ -51,14 +47,14 @@ test('packaged CJK fonts load locally at multiple weights without external reque
     for (const family of ['NotoSansSC', 'NotoSerifSC']) {
       const packaged = await readFile(
         path.join(
-          desktop,
+          desktopDir,
           '.webpack/renderer/assets/font-licenses',
           family + '-OFL.txt',
         ),
       );
       const source = await readFile(
         path.join(
-          desktop,
+          desktopDir,
           'src/renderer/assets/fonts/licenses',
           family + '-OFL.txt',
         ),
@@ -68,7 +64,7 @@ test('packaged CJK fonts load locally at multiple weights without external reque
       );
     }
   } finally {
-    await app.close();
-    expect(await captureFixtureHashAfterClose(root)).toBe(before);
+    await closeDesktop(app);
+    expect(await captureFixtureHashAfterClose(libraryFixtureRoot)).toBe(before);
   }
 });

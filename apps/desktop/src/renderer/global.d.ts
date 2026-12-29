@@ -1,7 +1,7 @@
 declare module '*.css';
 
 interface Window {
-  pioneer: import('../shared/contracts/ipc').PioneerDesktopApi;
+  pioneerDesktop?: import('../shared/contracts/desktop-bridge').PioneerDesktopBridge;
 }
 
 declare module '*.png' {

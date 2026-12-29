@@ -1,7 +1,6 @@
 import { useId, type CSSProperties } from 'react';
 
-import type { ProjectSummary } from '../../shared/contracts/catalog';
-import type { Session } from '../../shared/contracts/session-workspace';
+import type { ProjectSummary, Session } from '../../shared/contracts/workspace';
 import {
   coverKindLabels,
   projectCoverKind,

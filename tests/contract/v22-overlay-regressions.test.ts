@@ -21,7 +21,6 @@ import {
   shouldRestoreInboxFocus,
   type InboxDismissReason,
 } from '../../apps/desktop/src/renderer/state/overlay-focus';
-import { resultReviewKey } from '../../apps/desktop/src/renderer/state/result-review';
 import type { ThemePreference } from '../../apps/desktop/src/shared/contracts/settings';
 
 describe('V22 overlay focus helpers', () => {
@@ -213,38 +212,6 @@ describe('CommandPalette theme commands', () => {
       expect(close.mock.calls.at(-1)).toEqual([]);
     }
     expect(close).toHaveBeenCalledTimes(commands.length);
-  });
-});
-
-describe('RevealResult review key', () => {
-  const base = {
-    sessionId: 'session:alpha',
-    projectId: 'project:alpha',
-    runId: 'run:1',
-    revision: 1,
-  } as const;
-
-  it('keeps the same key for the same run identity and path', () => {
-    expect(resultReviewKey({ ...base }, 'README.md')).toBe(
-      resultReviewKey({ ...base }, 'README.md'),
-    );
-  });
-
-  it('changes the key when the run identity or path changes', () => {
-    const key = resultReviewKey({ ...base }, 'README.md');
-    expect(resultReviewKey({ ...base, runId: 'run:2' }, 'README.md')).not.toBe(
-      key,
-    );
-    expect(resultReviewKey({ ...base, revision: 2 }, 'README.md')).not.toBe(
-      key,
-    );
-    expect(
-      resultReviewKey({ ...base, sessionId: 'session:beta' }, 'README.md'),
-    ).not.toBe(key);
-    expect(
-      resultReviewKey({ ...base, projectId: 'project:beta' }, 'README.md'),
-    ).not.toBe(key);
-    expect(resultReviewKey({ ...base }, 'src/app.ts')).not.toBe(key);
   });
 });
 

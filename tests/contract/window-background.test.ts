@@ -205,13 +205,13 @@ describe('preload initial theme bootstrap', () => {
     ).toBe(false);
   });
 
-  it('bootstraps initial theme in preload/index.ts before exposing pioneer', async () => {
+  it('bootstraps initial theme in preload/index.ts before exposing pioneerDesktop', async () => {
     const source = await readFile(preloadIndexPath, 'utf8');
     const bootstrapIndex = source.indexOf(
       'bootstrapInitialTheme(process.argv)',
     );
     const exposeIndex = source.indexOf(
-      "contextBridge.exposeInMainWorld('pioneer', api)",
+      "contextBridge.exposeInMainWorld('pioneerDesktop', bridge)",
     );
     expect(bootstrapIndex).toBeGreaterThan(-1);
     expect(exposeIndex).toBeGreaterThan(bootstrapIndex);

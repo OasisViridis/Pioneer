@@ -2,10 +2,11 @@ import type {
   DockColumn,
   DockLayout,
   DockPanelId,
-  Layout,
   PanelId,
   Session,
-} from './contracts/session-workspace';
+} from './contracts/workspace';
+
+export type Layout = 'focus' | 'review' | 'delivery';
 
 export const DOCK_PANELS: readonly DockPanelId[] = [
   'conversation',

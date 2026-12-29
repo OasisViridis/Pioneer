@@ -1,0 +1,139 @@
+.v22-terminal {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--hazel-term, #151a23);
+  color: var(--hazel-term-text, #e6e8eb);
+  border-top: 1px solid rgba(0, 0, 0, 0.45);
+  min-height: 140px;
+}
+
+.v22-terminal__resize {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  cursor: row-resize;
+  z-index: 5;
+}
+
+.v22-terminal__resize:hover::after,
+.v22-terminal__resize:focus-visible::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.v22-terminal__header {
+  flex: 0 0 auto;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+}
+
+.v22-terminal__icon,
+.v22-terminal__meta {
+  color: var(--hazel-term-muted, #9aa3ad);
+}
+
+.v22-terminal__title {
+  font-weight: 600;
+  color: var(--hazel-term-text, #e6e8eb);
+}
+
+.v22-terminal__action,
+.v22-terminal__close,
+.v22-terminal__run {
+  border: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: #d5d9de;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.v22-terminal__action:hover,
+.v22-terminal__close:hover,
+.v22-terminal__run:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.v22-terminal__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: transparent;
+}
+
+.v22-terminal__log {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  font-family: var(--pioneer-font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #d5d9de;
+}
+
+.v22-terminal__placeholder {
+  color: var(--hazel-term-muted, #9aa3ad);
+}
+
+.v22-terminal__error {
+  color: #f5b5b5;
+}
+
+.v22-terminal__form {
+  flex: 0 0 auto;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.v22-terminal__prompt {
+  font-family: var(--pioneer-font-mono);
+  font-size: 12.5px;
+  color: #9fd8b0;
+}
+
+.v22-terminal__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font-family: var(--pioneer-font-mono);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.v22-terminal__input::placeholder {
+  color: #8b94a0;
+}
+
+.v22-terminal__run:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

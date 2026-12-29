@@ -10,7 +10,7 @@ import {
   initialSessionWorkspaceState,
   sessionWorkspaceReducer,
 } from '../../apps/desktop/src/renderer/state/session-workspace-reducer';
-import type { ProjectSummary } from '../../apps/desktop/src/shared/contracts/catalog';
+import type { ProjectSummary } from '../../apps/desktop/src/shared/contracts/workspace';
 const project: ProjectSummary = {
   id: 'project',
   name: 'Project',

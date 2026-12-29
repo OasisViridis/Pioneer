@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   PACKAGED_CONTENT_SECURITY_POLICY,
   contentSecurityPolicy,
+  isAllowedRedirectUrl,
   isPackagedRendererUrl,
   secureMainWindow,
 } from '../../apps/desktop/src/main/security';
@@ -23,11 +24,22 @@ type HeadersReceivedHandler = (
 
 function createFakeWindow() {
   const navigateHandlers: WillNavigateHandler[] = [];
+  const redirectHandlers: WillNavigateHandler[] = [];
+  const webviewHandlers: ((event: { preventDefault: () => void }) => void)[] =
+    [];
   let openHandler: WindowOpenHandler | null = null;
   let headersHandler: HeadersReceivedHandler | null = null;
   const webContents = {
     on: (event: string, handler: WillNavigateHandler) => {
-      if (event === 'will-navigate') navigateHandlers.push(handler);
+      if (event === 'will-navigate') {
+        navigateHandlers.push(handler);
+      } else if (event === 'will-redirect') {
+        redirectHandlers.push(handler);
+      } else if (event === 'will-attach-webview') {
+        webviewHandlers.push((e) => {
+          handler(e, '');
+        });
+      }
     },
     setWindowOpenHandler: (handler: WindowOpenHandler) => {
       openHandler = handler;
@@ -56,6 +68,31 @@ function createFakeWindow() {
       }
       return prevented;
     },
+    redirect(targetUrl: string): boolean {
+      let prevented = false;
+      for (const handler of redirectHandlers) {
+        handler(
+          {
+            preventDefault: () => {
+              prevented = true;
+            },
+          },
+          targetUrl,
+        );
+      }
+      return prevented;
+    },
+    attachWebview(): boolean {
+      let prevented = false;
+      for (const handler of webviewHandlers) {
+        handler({
+          preventDefault: () => {
+            prevented = true;
+          },
+        });
+      }
+      return prevented;
+    },
     open(details: { url: string }): { action: string } {
       if (openHandler === null) throw new Error('Missing open handler');
       return openHandler(details);
@@ -77,7 +114,7 @@ const preloadPath = fileURLToPath(
 );
 
 describe('desktop security delivery', () => {
-  it('injects an in-document CSP only into production renderer output and retains an exact Forge origin only in development', async () => {
+  it('injects loopback-scoped CSP into packaged renderer output and retains exact Forge origin in development', async () => {
     const [rendererHtml, rendererWebpack] = await Promise.all([
       readFile(rendererHtmlPath, 'utf8'),
       readFile(rendererWebpackPath, 'utf8'),
@@ -85,7 +122,14 @@ describe('desktop security delivery', () => {
     expect(rendererHtml).not.toContain('Content-Security-Policy');
     expect(rendererWebpack).toContain('PackagedCspMetaPlugin');
     expect(rendererWebpack).toContain(PACKAGED_CONTENT_SECURITY_POLICY);
-    expect(PACKAGED_CONTENT_SECURITY_POLICY).not.toMatch(/localhost|ws:|\*/);
+    expect(PACKAGED_CONTENT_SECURITY_POLICY).toContain('http://127.0.0.1:*');
+    expect(PACKAGED_CONTENT_SECURITY_POLICY).toContain('ws://127.0.0.1:*');
+    expect(PACKAGED_CONTENT_SECURITY_POLICY).toContain("object-src 'none'");
+    expect(PACKAGED_CONTENT_SECURITY_POLICY).toContain("base-uri 'none'");
+    expect(PACKAGED_CONTENT_SECURITY_POLICY).toContain(
+      "frame-ancestors 'none'",
+    );
+    expect(PACKAGED_CONTENT_SECURITY_POLICY).not.toContain('https:');
     expect(contentSecurityPolicy('file:///C:/Pioneer/index.html')).toBe(
       PACKAGED_CONTENT_SECURITY_POLICY,
     );
@@ -95,28 +139,30 @@ describe('desktop security delivery', () => {
     expect(
       contentSecurityPolicy('http://localhost:3017/main_window'),
     ).toContain('ws://localhost:3017');
-    expect(
-      contentSecurityPolicy('http://localhost:3017/main_window'),
-    ).not.toContain('*');
     expect(isPackagedRendererUrl('file:///C:/Pioneer/index.html')).toBe(true);
     expect(isPackagedRendererUrl('http://localhost:3017/main_window')).toBe(
       false,
     );
   });
 
-  it('keeps preload to the three declared fixed-channel invokes and publishes only pioneer', async () => {
+  it('keeps preload to the five thin shell invokes and publishes only pioneerDesktop', async () => {
     const source = await readFile(preloadPath, 'utf8');
-    expect(source.match(/ipcRenderer\.invoke/g) ?? []).toHaveLength(3);
-    expect(source).toContain("contextBridge.exposeInMainWorld('pioneer', api)");
+    expect(source.match(/ipcRenderer\.invoke/g) ?? []).toHaveLength(5);
+    expect(source).toContain(
+      "contextBridge.exposeInMainWorld('pioneerDesktop', bridge)",
+    );
     expect(source).not.toMatch(/ipcRenderer\.(send|on|once|removeListener)/);
-    expect(source).toContain('getCatalog:');
-    expect(source).toContain('rescan:');
-    expect(source).toContain('selectRoot:');
+    expect(source).toContain('getServerConnection:');
+    expect(source).toContain('selectDirectory:');
+    expect(source).toContain('revealPath:');
+    expect(source).toContain('setThemePreference:');
+    expect(source).toContain('getAppInfo:');
+    expect(source).toContain('createWindowApi(ipcRenderer)');
   });
 });
 
 describe('main window hardening', () => {
-  it('blocks foreign origins and lookalike paths while allowing the exact entry URL', () => {
+  it('blocks foreign origins, redirects, webviews and lookalike paths while allowing the exact entry URL', () => {
     const entryUrl = 'http://localhost:3017/main_window';
     const fake = createFakeWindow();
     secureMainWindow(fake.window, entryUrl);
@@ -127,6 +173,9 @@ describe('main window hardening', () => {
     expect(fake.navigate('http://localhost:30170/main_window')).toBe(true);
     expect(fake.navigate('http://localhost:3017/main_window/extra')).toBe(true);
     expect(fake.navigate(`${entryUrl}?query=1`)).toBe(true);
+    expect(fake.redirect('http://evil.example/main_window')).toBe(true);
+    expect(isAllowedRedirectUrl(`${entryUrl}/`, entryUrl)).toBe(true);
+    expect(fake.attachWebview()).toBe(true);
   });
 
   it('denies every window open request', () => {

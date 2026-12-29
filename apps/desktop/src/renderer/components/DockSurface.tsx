@@ -12,7 +12,7 @@ import type {
   DockPanelId,
   PanelId,
   Session,
-} from '../../shared/contracts/session-workspace';
+} from '../../shared/contracts/workspace';
 import { fitDockPanels, visibleDockPanels } from '../../shared/docking';
 import {
   INSPECTOR_MENU_WIDTH_PX,
