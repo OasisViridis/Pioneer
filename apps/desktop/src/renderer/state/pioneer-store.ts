@@ -918,6 +918,7 @@ export class PioneerStore {
       }
       this.threadEventLogId.set(threadId, options.eventLogId);
     }
+    let preserveLiveMessages = false;
     if (typeof options?.snapshotSequence === 'number') {
       const prevSnapshotSeq = this.threadSnapshotSeq.get(threadId) ?? -1;
       if (options.snapshotSequence < prevSnapshotSeq) {
@@ -925,7 +926,7 @@ export class PioneerStore {
       }
       const prevLiveSeq = this.threadLiveSeq.get(threadId) ?? -1;
       if (options.source === 'http' && options.snapshotSequence < prevLiveSeq) {
-        return false;
+        preserveLiveMessages = true;
       }
       this.threadSnapshotSeq.set(threadId, options.snapshotSequence);
       if (options.source === 'ws' && options.snapshotSequence > prevLiveSeq) {
@@ -942,14 +943,38 @@ export class PioneerStore {
       provider?.displayName ?? projection.thread.providerInstanceId;
     const workspaceRoot = project?.absolutePath ?? '';
 
-    const messages: ThreadMessageItem[] = projection.messages.map((msg) => ({
-      id: msg.id,
-      role: msg.role,
-      text: msg.text,
-      streaming: msg.streaming,
-      createdAt: msg.createdAt,
-      updatedAt: msg.updatedAt,
-    }));
+    const projectedMessages: ThreadMessageItem[] = projection.messages.map(
+      (msg) => ({
+        id: msg.id,
+        role: msg.role,
+        text: msg.text,
+        streaming: msg.streaming,
+        createdAt: msg.createdAt,
+        updatedAt: msg.updatedAt,
+      }),
+    );
+    let messages: ThreadMessageItem[] = projectedMessages;
+    if (preserveLiveMessages) {
+      const prevById = new Map(prev.messages.map((msg) => [msg.id, msg]));
+      const seenIds = new Set<string>();
+      messages = projectedMessages.map((msg) => {
+        seenIds.add(msg.id);
+        const existing = prevById.get(msg.id);
+        if (
+          existing !== undefined &&
+          existing.text.length > msg.text.length &&
+          existing.text.startsWith(msg.text)
+        ) {
+          return existing;
+        }
+        return msg;
+      });
+      for (const existing of prev.messages) {
+        if (!seenIds.has(existing.id) && existing.streaming) {
+          messages.push(existing);
+        }
+      }
+    }
     const toolItems = extractToolItems(projection);
     const runtimeRequests = projection.runtimeRequests.map((req) =>
       mapRuntimeRequest(req, providerLabel, workspaceRoot),
@@ -1055,6 +1080,18 @@ export class PioneerStore {
       ];
       this.detailMap.set(threadId, { ...current, messages: nextMessages });
       this.emit();
+      return;
+    }
+    if (item.kind === 'text-delta' && item.target === 'turn-item') {
+      if (typeof item.sequence === 'number') {
+        const prevLive = this.threadLiveSeq.get(threadId) ?? -1;
+        if (item.sequence > prevLive) {
+          this.threadLiveSeq.set(threadId, item.sequence);
+        }
+      }
+      if (item.done === true) {
+        this.resyncThreadProjection(threadId);
+      }
       return;
     }
     if (item.kind === 'event') {

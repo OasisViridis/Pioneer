@@ -714,6 +714,134 @@ describe('PioneerStore state, ordering, preferences, and rollback regressions', 
     expect(store.getThreadDetail('thr-a').vcsStatus).toBeNull();
     expect(store.getThreadDetail('thr-b').vcsStatus?.branch).toBe('branch-b');
   });
+
+  it('applies runtimeRequests from HTTP resync even when text-deltas arrive mid-fetch, without truncating streamed text', async () => {
+    const store = new PioneerStore();
+    let resolveEventResync!: (snapshot: WireThreadDetailSnapshot) => void;
+    let streamHandler!: (item: WireThreadStreamItem) => void;
+
+    vi.spyOn(store.client, 'fetchThreadProjection')
+      .mockResolvedValueOnce({
+        snapshotSequence: 5,
+        projection: makeProjection('thr-1', [
+          {
+            id: 'm1',
+            threadId: 'thr-1',
+            runId: 'run-1',
+            role: 'assistant',
+            text: 'Hello',
+            streaming: true,
+            createdAt: '2027-01-01T00:00:00.000Z',
+            updatedAt: '2027-01-01T00:00:00.000Z',
+          },
+        ]),
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise<WireThreadDetailSnapshot>((resolve) => {
+            resolveEventResync = resolve;
+          }),
+      );
+    vi.spyOn(store.client, 'subscribeThread').mockImplementation(
+      (_threadId, onItem) => {
+        streamHandler = onItem;
+        return () => undefined;
+      },
+    );
+
+    store.focusThread('thr-1');
+    await flushMicrotasks();
+
+    // Event M triggers HTTP resync; while it is in flight, text-delta N > M extends message text.
+    streamHandler({
+      kind: 'event',
+      sequence: 6,
+      event: { type: 'runtime.requested' },
+    });
+    streamHandler({
+      kind: 'text-delta',
+      sequence: 7,
+      target: 'message',
+      id: 'm1',
+      offset: 5,
+      chunk: ' streaming',
+    });
+    expect(store.getThreadDetail('thr-1').messages[0]?.text).toBe(
+      'Hello streaming',
+    );
+
+    // HTTP resync returns snapshotSequence 6 (< liveSeq 7) containing the pending permission request.
+    const projWithReq = makeProjection('thr-1', [
+      {
+        id: 'm1',
+        threadId: 'thr-1',
+        runId: 'run-1',
+        role: 'assistant',
+        text: 'Hello',
+        streaming: true,
+        createdAt: '2027-01-01T00:00:00.000Z',
+        updatedAt: '2027-01-01T00:00:00.000Z',
+      },
+    ]);
+    projWithReq.runtimeRequests = [
+      {
+        id: 'req-1',
+        nodeId: 'node-1',
+        kind: 'command',
+        status: 'pending',
+        createdAt: '2027-01-01T00:00:01.000Z',
+        resolvedAt: null,
+      },
+    ];
+    resolveEventResync({ snapshotSequence: 6, projection: projWithReq });
+    await flushMicrotasks();
+
+    const detail = store.getThreadDetail('thr-1');
+    expect(detail.runtimeRequests).toHaveLength(1);
+    expect(detail.runtimeRequests[0]?.id).toBe('req-1');
+    expect(detail.messages[0]?.text).toBe('Hello streaming');
+  });
+
+  it('closes active WebSocket when HTTP call hits 401 auth expiry so reconnect mints a fresh socket', async () => {
+    const client = new PioneerServerClient();
+    const expiredCalls: AuthExpiredError[] = [];
+    client.onAuthExpired((err) => expiredCalls.push(err));
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ticket: 't-1' }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(new Response('unauthorized', { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ticket: 't-2' }), { status: 200 }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const connectP = client.connect(TEST_CONN);
+    await flushMicrotasks();
+    const ws1 = FakeWebSocket.instances[0];
+    expect(ws1).toBeDefined();
+    ws1?.open();
+    await connectP;
+
+    await expect(client.fetchShellSnapshot()).rejects.toBeInstanceOf(
+      AuthExpiredError,
+    );
+    expect(ws1?.readyState).toBe(FakeWebSocket.CLOSED);
+    expect(expiredCalls).toHaveLength(1);
+    expect(client.getStatus()).toBe('disconnected');
+
+    // Subsequent connect opens a new socket rather than reusing ws1.
+    const reconnectP = client.connect(TEST_CONN);
+    await flushMicrotasks();
+    const ws2 = FakeWebSocket.instances[1];
+    expect(ws2).toBeDefined();
+    ws2?.open();
+    await reconnectP;
+    expect(client.getStatus()).toBe('connected');
+    client.disconnect();
+  });
 });
 
 describe('PermissionCard optional overrides (R8)', () => {

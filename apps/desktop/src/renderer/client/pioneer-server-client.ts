@@ -502,9 +502,20 @@ export class PioneerServerClient {
 
   private raiseAuthExpired(message?: string): AuthExpiredError {
     const error = new AuthExpiredError(message);
-    if (this.reconnectTimer !== null) {
-      globalThis.clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
+    this.connectEpoch += 1;
+    this.connectPromise = null;
+    this.clearTimers();
+    this.rejectAllPending(error);
+    for (const stream of this.streams.values()) {
+      stream.sentOnSocket = null;
+    }
+    const oldSocket = this.detachActiveSocket();
+    if (oldSocket !== null) {
+      try {
+        oldSocket.close();
+      } catch {
+        // Ignore close errors.
+      }
     }
     this.setStatus('disconnected');
     this.notifyAuthExpired(error);
