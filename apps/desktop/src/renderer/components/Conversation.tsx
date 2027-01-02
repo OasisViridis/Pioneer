@@ -73,6 +73,41 @@ function isEditableElement(target: EventTarget | null): boolean {
   );
 }
 
+function runtimeRequestCopy(kind: string): {
+  titleOverride?: string;
+  messageOverride?: string;
+} {
+  switch (kind) {
+    case 'command':
+      return {
+        titleOverride: '允许执行该命令？',
+        messageOverride: '仅本次命令执行有效，拒绝后可继续对话',
+      };
+    case 'file-change':
+      return {
+        titleOverride: '允许修改该文件？',
+        messageOverride: '仅本次文件修改有效，拒绝后可继续对话',
+      };
+    case 'permission':
+      return {
+        titleOverride: '允许此次操作？',
+        messageOverride: '仅本次请求有效，拒绝后可继续对话',
+      };
+    case 'mcp-elicitation':
+      return {
+        titleOverride: '允许调用外部工具？',
+        messageOverride: '仅本次工具调用有效，拒绝后可继续对话',
+      };
+    case 'user_input':
+      return {
+        titleOverride: '等待你的确认',
+        messageOverride: '请确认下方信息后继续对话',
+      };
+    default:
+      return {};
+  }
+}
+
 export function Conversation({
   session,
   dispatch,
@@ -174,18 +209,22 @@ export function Conversation({
       const lower = event.key.toLowerCase();
       if (lower === 'y') {
         event.preventDefault();
-        void pioneerStore.respondToRuntimeRequest(
-          session.id,
-          pendingRequest.id,
-          'accept',
-        );
+        void pioneerStore
+          .respondToRuntimeRequest(session.id, pendingRequest.id, 'accept')
+          .catch((error: unknown) => {
+            setComposerNotice(
+              error instanceof Error ? error.message : '提交权限决策失败',
+            );
+          });
       } else if (lower === 'n') {
         event.preventDefault();
-        void pioneerStore.respondToRuntimeRequest(
-          session.id,
-          pendingRequest.id,
-          'decline',
-        );
+        void pioneerStore
+          .respondToRuntimeRequest(session.id, pendingRequest.id, 'decline')
+          .catch((error: unknown) => {
+            setComposerNotice(
+              error instanceof Error ? error.message : '提交权限决策失败',
+            );
+          });
       } else if (event.key === 'Escape') {
         event.preventDefault();
         composerInputRef.current?.focus();
@@ -336,7 +375,13 @@ export function Conversation({
         setDraft('');
         return;
       }
-      void pioneerStore.setRuntimeMode(session.id, command.runtimeMode);
+      void pioneerStore
+        .setRuntimeMode(session.id, command.runtimeMode)
+        .catch((error: unknown) => {
+          setComposerNotice(
+            error instanceof Error ? error.message : '切换运行权限模式失败',
+          );
+        });
       setDraft('');
       return;
     }
@@ -374,6 +419,7 @@ export function Conversation({
   const currentProvider = appSnapshot.providers.find(
     (provider) => provider.instanceId === session.providerInstanceId,
   );
+  const supportedRuntimeModes = currentProvider?.supportedRuntimeModes;
   const modelLabel =
     currentProvider?.models.find(
       (model) => model.slug === session.modelSelection.model,
@@ -569,19 +615,36 @@ export function Conversation({
                       recipient={pendingRequest.recipient}
                       expiry={pendingRequest.expiry}
                       state="Awaiting"
+                      {...runtimeRequestCopy(pendingRequest.kind)}
                       onAction={(action) => {
                         if (action === 'approve') {
-                          void pioneerStore.respondToRuntimeRequest(
-                            session.id,
-                            pendingRequest.id,
-                            'accept',
-                          );
+                          void pioneerStore
+                            .respondToRuntimeRequest(
+                              session.id,
+                              pendingRequest.id,
+                              'accept',
+                            )
+                            .catch((error: unknown) => {
+                              setComposerNotice(
+                                error instanceof Error
+                                  ? error.message
+                                  : '提交权限决策失败',
+                              );
+                            });
                         } else if (action === 'deny') {
-                          void pioneerStore.respondToRuntimeRequest(
-                            session.id,
-                            pendingRequest.id,
-                            'decline',
-                          );
+                          void pioneerStore
+                            .respondToRuntimeRequest(
+                              session.id,
+                              pendingRequest.id,
+                              'decline',
+                            )
+                            .catch((error: unknown) => {
+                              setComposerNotice(
+                                error instanceof Error
+                                  ? error.message
+                                  : '提交权限决策失败',
+                              );
+                            });
                         }
                       }}
                     />
@@ -828,13 +891,18 @@ export function Conversation({
                               aria-checked={selected}
                               className="v22-composer-menu__item"
                               onClick={() => {
-                                void pioneerStore.setModelSelection(
-                                  session.id,
-                                  {
+                                void pioneerStore
+                                  .setModelSelection(session.id, {
                                     instanceId: provider.instanceId,
                                     model: model.slug,
-                                  },
-                                );
+                                  })
+                                  .catch((error: unknown) => {
+                                    setComposerNotice(
+                                      error instanceof Error
+                                        ? error.message
+                                        : '切换模型失败',
+                                    );
+                                  });
                                 setOpenMenu(null);
                               }}
                             >
@@ -884,30 +952,52 @@ export function Conversation({
                     aria-label="选择运行权限模式"
                     className="v22-composer-menu"
                   >
-                    {RUNTIME_MODE_OPTIONS.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={session.runtimeMode === option.value}
-                        className="v22-composer-menu__item"
-                        onClick={() => {
-                          void pioneerStore.setRuntimeMode(
-                            session.id,
-                            option.value,
-                          );
-                          setOpenMenu(null);
-                        }}
-                      >
-                        <span>
-                          <strong>{option.label}</strong>
-                          <small> · {option.detail}</small>
-                        </span>
-                        {session.runtimeMode === option.value ? (
-                          <V22Icon name="check" size={12} />
-                        ) : null}
-                      </button>
-                    ))}
+                    {RUNTIME_MODE_OPTIONS.map((option) => {
+                      const supported =
+                        supportedRuntimeModes === undefined ||
+                        supportedRuntimeModes.length === 0 ||
+                        supportedRuntimeModes.includes(option.value);
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={session.runtimeMode === option.value}
+                          disabled={!supported}
+                          title={
+                            supported ? option.detail : '当前驱动不支持此模式'
+                          }
+                          className="v22-composer-menu__item"
+                          onClick={() => {
+                            if (!supported) return;
+                            void pioneerStore
+                              .setRuntimeMode(session.id, option.value)
+                              .catch((error: unknown) => {
+                                setComposerNotice(
+                                  error instanceof Error
+                                    ? error.message
+                                    : '切换运行权限模式失败',
+                                );
+                              });
+                            setOpenMenu(null);
+                          }}
+                        >
+                          <span>
+                            <strong>{option.label}</strong>
+                            <small>
+                              {' '}
+                              ·{' '}
+                              {supported
+                                ? option.detail
+                                : '当前驱动不支持此模式'}
+                            </small>
+                          </span>
+                          {session.runtimeMode === option.value ? (
+                            <V22Icon name="check" size={12} />
+                          ) : null}
+                        </button>
+                      );
+                    })}
                   </div>
                 ) : null}
               </div>
@@ -954,7 +1044,15 @@ export function Conversation({
                   type="button"
                   className="button v22-stop-btn"
                   onClick={() => {
-                    void pioneerStore.stopThread(session.id);
+                    void pioneerStore
+                      .stopThread(session.id)
+                      .catch((error: unknown) => {
+                        setComposerNotice(
+                          error instanceof Error
+                            ? error.message
+                            : '停止运行失败',
+                        );
+                      });
                   }}
                 >
                   停止

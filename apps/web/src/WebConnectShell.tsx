@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { ServerConnectionInfo } from '../../desktop/src/shared/contracts/desktop-bridge';
 import { App } from '../../desktop/src/renderer/App';
 import { authenticateWithBootstrapToken } from '../../desktop/src/renderer/client/pioneer-server-client';
 import { V22Mark } from '../../desktop/src/renderer/components/V22Primitives';
+import { pioneerStore } from '../../desktop/src/renderer/state/pioneer-store';
 
 const SESSION_CONN_KEY = 'pioneer.web.connection.v1';
 
@@ -40,6 +41,14 @@ function saveConnection(connection: ServerConnectionInfo): void {
   }
 }
 
+function clearSavedConnection(): void {
+  try {
+    window.sessionStorage.removeItem(SESSION_CONN_KEY);
+  } catch {
+    // Non-fatal in private tabs.
+  }
+}
+
 function readTokenFromHash(): string | null {
   const hash = window.location.hash.replace(/^#/, '');
   if (!hash) return null;
@@ -56,6 +65,21 @@ export function WebConnectShell(): React.JSX.Element {
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleResetConnection = useCallback((reason?: string): void => {
+    clearSavedConnection();
+    pioneerStore.resetConnection();
+    setConnection(null);
+    setToken('');
+    setError(reason ?? '令牌已过期或失效，请重新输入配对码');
+  }, []);
+
+  useEffect(() => {
+    if (connection === null) return;
+    return pioneerStore.client.onAuthExpired((authError) => {
+      handleResetConnection(authError.message);
+    });
+  }, [connection, handleResetConnection]);
 
   useEffect(() => {
     if (connection !== null) return;
@@ -78,7 +102,9 @@ export function WebConnectShell(): React.JSX.Element {
   }, [connection]);
 
   if (connection !== null) {
-    return <App connection={connection} />;
+    return (
+      <App connection={connection} onResetConnection={handleResetConnection} />
+    );
   }
 
   const handleSubmit = async (

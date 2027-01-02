@@ -40,29 +40,41 @@ export function TerminalDrawer({
   const [command, setCommand] = useState('');
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
+  const [attachNonce, setAttachNonce] = useState(0);
   const logRef = useRef<HTMLPreElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const isRunningRef = useRef(false);
+  const statusRef = useRef<'connecting' | 'running' | 'exited' | 'error'>(
+    'connecting',
+  );
   const resizeCleanupRef = useRef<(() => void) | null>(null);
+  const pendingWritesRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   useEffect(() => {
     return () => {
       resizeCleanupRef.current?.();
       resizeCleanupRef.current = null;
+      pendingWritesRef.current = [];
     };
   }, []);
-  const pendingWritesRef = useRef<string[]>([]);
 
   const cwd = session.worktreePath ?? session.project.absolutePath;
   const effectiveStatus = cwd ? status : 'error';
   const effectiveError = cwd ? errorText : '工作区路径为空，无法启动终端。';
 
   useEffect(() => {
+    pendingWritesRef.current = [];
     inputRef.current?.focus({ preventScroll: true });
-  }, [session.id]);
+  }, [cwd, session.id]);
 
   useEffect(() => {
     if (!cwd) return;
+    isRunningRef.current = false;
+    statusRef.current = 'connecting';
 
     const flushPendingWrites = (): void => {
       if (!isRunningRef.current || pendingWritesRef.current.length === 0) {
@@ -98,13 +110,15 @@ export function TerminalDrawer({
                 ? 'error'
                 : 'running';
           isRunningRef.current = nextStatus === 'running';
+          statusRef.current = nextStatus;
           setStatus(nextStatus);
-          if (event.snapshot.error) setErrorText(event.snapshot.error);
+          setErrorText(event.snapshot.error ?? null);
           flushPendingWrites();
           return;
         }
         if (event.type === 'output' && typeof event.data === 'string') {
           isRunningRef.current = true;
+          statusRef.current = 'running';
           setStatus('running');
           setOutput((prev) => appendBounded(prev, stripAnsi(event.data ?? '')));
           flushPendingWrites();
@@ -116,17 +130,20 @@ export function TerminalDrawer({
         }
         if (event.type === 'exited') {
           isRunningRef.current = false;
+          statusRef.current = 'exited';
           setStatus('exited');
           return;
         }
-        if (event.type === 'error' && event.message) {
+        if (event.type === 'error') {
           isRunningRef.current = false;
+          statusRef.current = 'error';
           setStatus('error');
-          setErrorText(event.message);
+          setErrorText(event.message ?? '终端连接异常');
         }
       },
       (error) => {
         isRunningRef.current = false;
+        statusRef.current = 'error';
         setStatus('error');
         setErrorText(error.message);
       },
@@ -134,10 +151,9 @@ export function TerminalDrawer({
 
     return () => {
       isRunningRef.current = false;
-      pendingWritesRef.current = [];
       unsubscribe();
     };
-  }, [cwd, session.id]);
+  }, [attachNonce, cwd, session.id]);
 
   useEffect(() => {
     const el = logRef.current;
@@ -146,6 +162,15 @@ export function TerminalDrawer({
     }
   }, [output]);
 
+  const restartTerminal = (): void => {
+    if (!cwd) return;
+    isRunningRef.current = false;
+    statusRef.current = 'connecting';
+    setStatus('connecting');
+    setErrorText(null);
+    setAttachNonce((current) => current + 1);
+  };
+
   const sendCommand = (raw: string): void => {
     const text = raw.trimEnd();
     if (!text) return;
@@ -153,7 +178,11 @@ export function TerminalDrawer({
     setHistoryIndex(-1);
     setCommand('');
     if (!isRunningRef.current) {
+      if (!cwd) return;
       pendingWritesRef.current.push(text);
+      if (statusRef.current === 'exited' || statusRef.current === 'error') {
+        restartTerminal();
+      }
       return;
     }
     void pioneerStore.client
@@ -233,6 +262,17 @@ export function TerminalDrawer({
                 : '异常'}
         </span>
         <span className="v22-spacer" />
+        {cwd &&
+        (effectiveStatus === 'exited' || effectiveStatus === 'error') ? (
+          <button
+            type="button"
+            className="v22-terminal__action"
+            onClick={restartTerminal}
+            title="重新启动终端会话"
+          >
+            重启终端
+          </button>
+        ) : null}
         <button
           type="button"
           className="v22-terminal__action"

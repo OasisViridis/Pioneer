@@ -31,6 +31,7 @@ import {
 } from '../../shared/docking';
 import type { ServerConnectionInfo } from '../../shared/contracts/desktop-bridge';
 import {
+  isAuthExpiredError,
   PioneerServerClient,
   type WireProjectShell,
   type WireRuntimeRequest,
@@ -43,6 +44,7 @@ import {
 import type { SessionWorkspaceAction } from './session-workspace-reducer';
 
 const UI_STORAGE_KEY = 'pioneer.v22.ui-state.v1';
+const PREFERENCES_STORAGE_KEY = 'pioneer.v22.preferences.v1';
 
 interface PersistedSessionUi {
   dock?: DockLayout;
@@ -69,21 +71,36 @@ const DEFAULT_PERSISTED_UI: PersistedUiState = {
   sessionUi: {},
 };
 
+function shouldRestoreTabs(): boolean {
+  try {
+    const raw = window.localStorage.getItem(PREFERENCES_STORAGE_KEY);
+    if (!raw) return true;
+    const parsed = JSON.parse(raw) as { restoreTabs?: unknown };
+    return typeof parsed.restoreTabs === 'boolean' ? parsed.restoreTabs : true;
+  } catch {
+    return true;
+  }
+}
+
 function loadUiState(): PersistedUiState {
   try {
     const raw = window.localStorage.getItem(UI_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_PERSISTED_UI, sessionUi: {} };
     const parsed = JSON.parse(raw) as Partial<PersistedUiState>;
+    const restoreTabs = shouldRestoreTabs();
     return {
-      openSessionIds: Array.isArray(parsed.openSessionIds)
-        ? parsed.openSessionIds
-        : [],
+      openSessionIds:
+        restoreTabs && Array.isArray(parsed.openSessionIds)
+          ? parsed.openSessionIds
+          : [],
       activeTabId:
-        typeof parsed.activeTabId === 'string'
+        restoreTabs && typeof parsed.activeTabId === 'string'
           ? parsed.activeTabId
           : LIBRARY_TAB_ID,
       mruTabIds:
-        Array.isArray(parsed.mruTabIds) && parsed.mruTabIds.length > 0
+        restoreTabs &&
+        Array.isArray(parsed.mruTabIds) &&
+        parsed.mruTabIds.length > 0
           ? parsed.mruTabIds
           : [LIBRARY_TAB_ID],
       readOnlyProjectIds: Array.isArray(parsed.readOnlyProjectIds)
@@ -321,8 +338,13 @@ const EMPTY_THREAD_DETAIL = (threadId: SessionId): LiveThreadDetail => ({
   runCount: 0,
 });
 
+export interface PioneerToastEvent {
+  readonly text: string;
+  readonly tone: 'neutral' | 'ok' | 'warn';
+}
+
 export class PioneerStore {
-  readonly client = new PioneerServerClient();
+  readonly client: PioneerServerClient;
 
   private phase: PioneerAppSnapshot['phase'] = 'connecting';
   private connectionStatus: PioneerAppSnapshot['connectionStatus'] =
@@ -333,19 +355,103 @@ export class PioneerStore {
   private projectMap = new Map<string, ProjectSummary>();
   private threadMap = new Map<SessionId, WireThreadShell>();
   private detailMap = new Map<SessionId, LiveThreadDetail>();
+  private emptyDetailCache = new Map<SessionId, LiveThreadDetail>();
+  private shellEventLogId: string | null = null;
+  private lastShellSnapshotSeq = -1;
+  private lastShellLiveSeq = -1;
+  private threadEventLogId = new Map<SessionId, string>();
+  private threadSnapshotSeq = new Map<SessionId, number>();
+  private threadLiveSeq = new Map<SessionId, number>();
+  private threadFetchGen = new Map<SessionId, number>();
+  private vcsFetchGen = new Map<SessionId, number>();
   private uiState: PersistedUiState = loadUiState();
 
   private unsubShell: (() => void) | null = null;
   private activeThreadSubId: SessionId | null = null;
   private unsubThread: (() => void) | null = null;
+  private bootstrapPromise: Promise<void> | null = null;
+  private bootstrapKey: string | null = null;
+  private bootstrapEpoch = 0;
   private listeners = new Set<() => void>();
+  private toastListeners = new Set<(toast: PioneerToastEvent) => void>();
   private cachedSnapshot: PioneerAppSnapshot | null = null;
 
-  constructor() {
+  constructor(client?: PioneerServerClient) {
+    this.client = client ?? new PioneerServerClient();
     this.client.onStatusChange((status) => {
       this.connectionStatus = status;
       this.emit();
     });
+    this.client.onAuthExpired((error) => {
+      this.unsubShell?.();
+      this.unsubShell = null;
+      this.unsubThread?.();
+      this.unsubThread = null;
+      this.activeThreadSubId = null;
+      this.bootstrapEpoch += 1;
+      this.bootstrapPromise = null;
+      this.bootstrapKey = null;
+      this.error = error.message;
+      this.phase = 'auth-required';
+      this.emit();
+    });
+  }
+
+  onToast(listener: (toast: PioneerToastEvent) => void): () => void {
+    this.toastListeners.add(listener);
+    return () => {
+      this.toastListeners.delete(listener);
+    };
+  }
+
+  private pushToast(
+    text: string,
+    tone: PioneerToastEvent['tone'] = 'neutral',
+  ): void {
+    for (const listener of this.toastListeners) {
+      listener({ text, tone });
+    }
+  }
+
+  private getEmptyDetail(threadId: SessionId): LiveThreadDetail {
+    let cached = this.emptyDetailCache.get(threadId);
+    if (cached === undefined) {
+      cached = EMPTY_THREAD_DETAIL(threadId);
+      this.emptyDetailCache.set(threadId, cached);
+    }
+    return cached;
+  }
+
+  private clearSubscriptions(): void {
+    this.unsubShell?.();
+    this.unsubShell = null;
+    this.unsubThread?.();
+    this.unsubThread = null;
+    this.activeThreadSubId = null;
+  }
+
+  private resetSequenceState(): void {
+    this.shellEventLogId = null;
+    this.lastShellSnapshotSeq = -1;
+    this.lastShellLiveSeq = -1;
+    this.threadEventLogId.clear();
+    this.threadSnapshotSeq.clear();
+    this.threadLiveSeq.clear();
+    this.threadFetchGen.clear();
+    this.vcsFetchGen.clear();
+  }
+
+  resetConnection(): void {
+    this.bootstrapEpoch += 1;
+    this.bootstrapPromise = null;
+    this.bootstrapKey = null;
+    this.clearSubscriptions();
+    this.resetSequenceState();
+    this.client.disconnect();
+    this.phase = 'auth-required';
+    this.error = null;
+    this.busy = false;
+    this.emit();
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -482,47 +588,135 @@ export class PioneerStore {
   };
 
   getThreadDetail = (threadId: SessionId): LiveThreadDetail => {
-    return this.detailMap.get(threadId) ?? EMPTY_THREAD_DETAIL(threadId);
+    return this.detailMap.get(threadId) ?? this.getEmptyDetail(threadId);
   };
 
   async bootstrap(explicitConnection?: ServerConnectionInfo): Promise<void> {
+    const requestedKey =
+      explicitConnection !== undefined
+        ? `${explicitConnection.httpBaseUrl}|${explicitConnection.accessToken}`
+        : '__desktop__';
+    if (this.bootstrapPromise !== null && this.bootstrapKey === requestedKey) {
+      return this.bootstrapPromise;
+    }
+
+    const epoch = this.bootstrapEpoch + 1;
+    this.bootstrapEpoch = epoch;
+    this.bootstrapKey = requestedKey;
+    this.clearSubscriptions();
     this.phase = 'connecting';
     this.error = null;
     this.emit();
 
-    try {
-      const connection =
-        explicitConnection ??
-        (window.pioneerDesktop
-          ? await window.pioneerDesktop.getServerConnection()
-          : null);
-      if (connection === null) {
-        this.phase = 'auth-required';
+    const run = (async (): Promise<void> => {
+      try {
+        const connection =
+          explicitConnection ??
+          (window.pioneerDesktop
+            ? await window.pioneerDesktop.getServerConnection()
+            : null);
+        if (epoch !== this.bootstrapEpoch) return;
+        if (connection === null) {
+          this.phase = 'auth-required';
+          this.emit();
+          return;
+        }
+
+        const prevConn = this.client.getConnection();
+        if (
+          prevConn !== null &&
+          (prevConn.httpBaseUrl !== connection.httpBaseUrl ||
+            prevConn.accessToken !== connection.accessToken)
+        ) {
+          this.resetSequenceState();
+        }
+
+        await this.client.connect(connection);
+        if (epoch !== this.bootstrapEpoch) return;
+
+        await this.refreshAll();
+        if (epoch !== this.bootstrapEpoch) return;
+
+        this.unsubShell?.();
+        this.unsubShell = this.client.subscribeShell((item) => {
+          this.applyShellStreamItem(item);
+        });
+
+        this.phase = 'ready';
         this.emit();
-        return;
+
+        const activeId = this.getSnapshot().workspace.activeTabId;
+        if (activeId !== LIBRARY_TAB_ID && activeId !== SETTINGS_TAB_ID) {
+          this.focusThread(activeId);
+        }
+      } catch (error: unknown) {
+        if (epoch !== this.bootstrapEpoch) return;
+        this.error =
+          error instanceof Error ? error.message : '无法连接 @pioneer/server';
+        this.phase = isAuthExpiredError(error) ? 'auth-required' : 'error';
+        this.emit();
+      } finally {
+        if (epoch === this.bootstrapEpoch) {
+          this.bootstrapPromise = null;
+          this.bootstrapKey = null;
+        }
       }
+    })();
 
-      await this.client.connect(connection);
-      await this.refreshAll();
+    this.bootstrapPromise = run;
+    return run;
+  }
 
-      this.unsubShell?.();
-      this.unsubShell = this.client.subscribeShell((item) => {
-        this.applyShellStreamItem(item);
-      });
-
-      this.phase = 'ready';
-      this.emit();
-
-      const activeId = this.getSnapshot().workspace.activeTabId;
-      if (activeId !== LIBRARY_TAB_ID && activeId !== SETTINGS_TAB_ID) {
-        this.focusThread(activeId);
-      }
-    } catch (error: unknown) {
-      this.error =
-        error instanceof Error ? error.message : '无法连接 @pioneer/server';
-      this.phase = 'error';
-      this.emit();
+  private applyShellSnapshot(
+    snapshot: {
+      snapshotSequence?: number;
+      eventLogId?: string;
+      projects: WireProjectShell[];
+      threads: WireThreadShell[];
+    },
+    source: 'http' | 'ws',
+  ): boolean {
+    if (
+      snapshot.eventLogId !== undefined &&
+      this.shellEventLogId !== null &&
+      snapshot.eventLogId !== this.shellEventLogId
+    ) {
+      this.lastShellSnapshotSeq = -1;
+      this.lastShellLiveSeq = -1;
     }
+    if (snapshot.eventLogId !== undefined) {
+      this.shellEventLogId = snapshot.eventLogId;
+    }
+    if (typeof snapshot.snapshotSequence === 'number') {
+      if (snapshot.snapshotSequence < this.lastShellSnapshotSeq) return false;
+      if (
+        source === 'http' &&
+        snapshot.snapshotSequence < this.lastShellLiveSeq
+      ) {
+        return false;
+      }
+      this.lastShellSnapshotSeq = snapshot.snapshotSequence;
+      if (
+        source === 'ws' &&
+        snapshot.snapshotSequence > this.lastShellLiveSeq
+      ) {
+        this.lastShellLiveSeq = snapshot.snapshotSequence;
+      }
+    }
+    this.projectMap.clear();
+    for (const project of snapshot.projects) {
+      if (project.archivedAt !== undefined && project.archivedAt !== null) {
+        continue;
+      }
+      this.projectMap.set(project.id, mapWireProject(project));
+    }
+    this.threadMap.clear();
+    for (const thread of snapshot.threads) {
+      if (thread.deletedAt === null) {
+        this.threadMap.set(thread.id, thread);
+      }
+    }
+    return true;
   }
 
   async refreshAll(): Promise<void> {
@@ -534,19 +728,7 @@ export class PioneerStore {
         this.client.getProviders(),
       ]);
       this.providers = providers;
-      this.projectMap.clear();
-      for (const project of shell.projects) {
-        if (project.archivedAt !== undefined && project.archivedAt !== null) {
-          continue;
-        }
-        this.projectMap.set(project.id, mapWireProject(project));
-      }
-      this.threadMap.clear();
-      for (const thread of shell.threads) {
-        if (thread.deletedAt === null) {
-          this.threadMap.set(thread.id, thread);
-        }
-      }
+      this.applyShellSnapshot(shell, 'http');
     } finally {
       this.busy = false;
       this.emit();
@@ -554,23 +736,19 @@ export class PioneerStore {
   }
 
   private applyShellStreamItem(item: WireShellStreamItem): void {
+    if (
+      item.kind !== 'snapshot' &&
+      typeof item.sequence === 'number' &&
+      item.sequence > this.lastShellLiveSeq
+    ) {
+      this.lastShellLiveSeq = item.sequence;
+    }
     switch (item.kind) {
       case 'snapshot': {
         if (!item.snapshot) return;
-        this.projectMap.clear();
-        for (const project of item.snapshot.projects) {
-          if (project.archivedAt !== undefined && project.archivedAt !== null) {
-            continue;
-          }
-          this.projectMap.set(project.id, mapWireProject(project));
+        if (this.applyShellSnapshot(item.snapshot, 'ws')) {
+          this.emit();
         }
-        this.threadMap.clear();
-        for (const thread of item.snapshot.threads) {
-          if (thread.deletedAt === null) {
-            this.threadMap.set(thread.id, thread);
-          }
-        }
-        this.emit();
         return;
       }
       case 'project.updated': {
@@ -615,6 +793,12 @@ export class PioneerStore {
         if (item.threadId) {
           this.threadMap.delete(item.threadId);
           this.detailMap.delete(item.threadId);
+          this.emptyDetailCache.delete(item.threadId);
+          this.threadEventLogId.delete(item.threadId);
+          this.threadSnapshotSeq.delete(item.threadId);
+          this.threadLiveSeq.delete(item.threadId);
+          this.threadFetchGen.delete(item.threadId);
+          this.vcsFetchGen.delete(item.threadId);
           this.emit();
         }
         return;
@@ -624,31 +808,93 @@ export class PioneerStore {
     }
   }
 
+  private bumpThreadFetchGen(threadId: SessionId): number {
+    const next = (this.threadFetchGen.get(threadId) ?? 0) + 1;
+    this.threadFetchGen.set(threadId, next);
+    return next;
+  }
+
+  private bumpVcsFetchGen(threadId: SessionId): number {
+    const next = (this.vcsFetchGen.get(threadId) ?? 0) + 1;
+    this.vcsFetchGen.set(threadId, next);
+    return next;
+  }
+
+  private resyncThreadProjection(
+    threadId: SessionId,
+    options?: {
+      refreshVcsOnComplete?: boolean;
+      forceVcsRefresh?: boolean;
+      clearLoading?: boolean;
+    },
+  ): void {
+    const gen = this.bumpThreadFetchGen(threadId);
+    void this.client
+      .fetchThreadProjection(threadId)
+      .then((snapshot) => {
+        if (this.threadFetchGen.get(threadId) !== gen) return;
+        const applied = this.applyThreadProjection(
+          threadId,
+          snapshot.projection,
+          {
+            snapshotSequence: snapshot.snapshotSequence,
+            eventLogId: snapshot.eventLogId,
+            source: 'http',
+          },
+        );
+        if (options?.clearLoading && !applied) {
+          const current =
+            this.detailMap.get(threadId) ?? this.getEmptyDetail(threadId);
+          if (current.loading) {
+            this.detailMap.set(threadId, { ...current, loading: false });
+            this.emit();
+          }
+        }
+        if (
+          (applied || options?.forceVcsRefresh) &&
+          options?.refreshVcsOnComplete &&
+          this.activeThreadSubId === threadId
+        ) {
+          void this.refreshThreadVcsAndDiff(threadId);
+        }
+      })
+      .catch(() => {
+        if (
+          !options?.clearLoading ||
+          this.threadFetchGen.get(threadId) !== gen
+        ) {
+          return;
+        }
+        const current =
+          this.detailMap.get(threadId) ?? this.getEmptyDetail(threadId);
+        this.detailMap.set(threadId, { ...current, loading: false });
+        this.emit();
+      });
+  }
+
   focusThread(threadId: SessionId): void {
     if (this.activeThreadSubId === threadId && this.unsubThread !== null) {
       return;
+    }
+    const previousThreadId = this.activeThreadSubId;
+    if (previousThreadId !== null && previousThreadId !== threadId) {
+      this.bumpThreadFetchGen(previousThreadId);
+      this.bumpVcsFetchGen(previousThreadId);
     }
     this.unsubThread?.();
     this.unsubThread = null;
     this.activeThreadSubId = threadId;
 
     const existing =
-      this.detailMap.get(threadId) ?? EMPTY_THREAD_DETAIL(threadId);
+      this.detailMap.get(threadId) ?? this.getEmptyDetail(threadId);
     this.detailMap.set(threadId, { ...existing, loading: true });
     this.emit();
 
-    void this.client
-      .fetchThreadProjection(threadId)
-      .then((snapshot) => {
-        this.applyThreadProjection(threadId, snapshot.projection);
-        void this.refreshThreadVcsAndDiff(threadId);
-      })
-      .catch(() => {
-        const current =
-          this.detailMap.get(threadId) ?? EMPTY_THREAD_DETAIL(threadId);
-        this.detailMap.set(threadId, { ...current, loading: false });
-        this.emit();
-      });
+    this.resyncThreadProjection(threadId, {
+      refreshVcsOnComplete: true,
+      forceVcsRefresh: true,
+      clearLoading: true,
+    });
 
     this.unsubThread = this.client.subscribeThread(threadId, (streamItem) => {
       this.applyThreadStreamItem(threadId, streamItem);
@@ -658,8 +904,36 @@ export class PioneerStore {
   private applyThreadProjection(
     threadId: SessionId,
     projection: WireThreadProjection,
-  ): void {
-    const prev = this.detailMap.get(threadId) ?? EMPTY_THREAD_DETAIL(threadId);
+    options?: {
+      snapshotSequence?: number;
+      eventLogId?: string;
+      source?: 'http' | 'ws';
+    },
+  ): boolean {
+    if (options?.eventLogId !== undefined) {
+      const prevLogId = this.threadEventLogId.get(threadId);
+      if (prevLogId !== undefined && prevLogId !== options.eventLogId) {
+        this.threadSnapshotSeq.delete(threadId);
+        this.threadLiveSeq.delete(threadId);
+      }
+      this.threadEventLogId.set(threadId, options.eventLogId);
+    }
+    if (typeof options?.snapshotSequence === 'number') {
+      const prevSnapshotSeq = this.threadSnapshotSeq.get(threadId) ?? -1;
+      if (options.snapshotSequence < prevSnapshotSeq) {
+        return false;
+      }
+      const prevLiveSeq = this.threadLiveSeq.get(threadId) ?? -1;
+      if (options.source === 'http' && options.snapshotSequence < prevLiveSeq) {
+        return false;
+      }
+      this.threadSnapshotSeq.set(threadId, options.snapshotSequence);
+      if (options.source === 'ws' && options.snapshotSequence > prevLiveSeq) {
+        this.threadLiveSeq.set(threadId, options.snapshotSequence);
+      }
+    }
+
+    const prev = this.detailMap.get(threadId) ?? this.getEmptyDetail(threadId);
     const project = this.projectMap.get(projection.thread.projectId);
     const provider = this.providers.find(
       (item) => item.instanceId === projection.thread.providerInstanceId,
@@ -694,6 +968,7 @@ export class PioneerStore {
       runCount: projection.runs.length,
     });
     this.emit();
+    return true;
   }
 
   private applyThreadStreamItem(
@@ -701,7 +976,11 @@ export class PioneerStore {
     item: WireThreadStreamItem,
   ): void {
     if (item.kind === 'snapshot' && item.projection !== undefined) {
-      this.applyThreadProjection(threadId, item.projection);
+      this.applyThreadProjection(threadId, item.projection, {
+        snapshotSequence: item.snapshotSequence ?? item.sequence,
+        eventLogId: item.eventLogId,
+        source: 'ws',
+      });
       return;
     }
     if (
@@ -710,50 +989,89 @@ export class PioneerStore {
       typeof item.id === 'string' &&
       typeof item.chunk === 'string'
     ) {
+      if (typeof item.sequence === 'number') {
+        const prevLive = this.threadLiveSeq.get(threadId) ?? -1;
+        if (item.sequence > prevLive) {
+          this.threadLiveSeq.set(threadId, item.sequence);
+        }
+      }
       const current =
-        this.detailMap.get(threadId) ?? EMPTY_THREAD_DETAIL(threadId);
-      const found = current.messages.some((msg) => msg.id === item.id);
-      const nextMessages = found
-        ? current.messages.map((msg) =>
-            msg.id === item.id
-              ? {
-                  ...msg,
-                  text: msg.text + (item.chunk ?? ''),
-                  streaming: item.done !== true,
-                  updatedAt: item.occurredAt ?? msg.updatedAt,
-                }
-              : msg,
-          )
-        : [
-            ...current.messages,
-            {
-              id: item.id,
-              role: 'assistant' as const,
-              text: item.chunk,
-              streaming: item.done !== true,
-              createdAt: item.occurredAt ?? new Date().toISOString(),
-              updatedAt: item.occurredAt ?? new Date().toISOString(),
-            },
-          ];
+        this.detailMap.get(threadId) ?? this.getEmptyDetail(threadId);
+      const chunk = item.chunk;
+      const existingMsg = current.messages.find((msg) => msg.id === item.id);
+      if (existingMsg !== undefined) {
+        let nextText: string;
+        if (typeof item.offset === 'number') {
+          if (item.offset > existingMsg.text.length) {
+            this.resyncThreadProjection(threadId);
+            return;
+          }
+          const isDuplicate =
+            item.offset + chunk.length <= existingMsg.text.length &&
+            existingMsg.text.slice(item.offset, item.offset + chunk.length) ===
+              chunk;
+          nextText = isDuplicate
+            ? existingMsg.text
+            : existingMsg.text.slice(0, item.offset) + chunk;
+        } else {
+          nextText = existingMsg.text + chunk;
+        }
+        const nextStreaming = item.done !== true;
+        if (
+          nextText === existingMsg.text &&
+          existingMsg.streaming === nextStreaming
+        ) {
+          return;
+        }
+        const nextMessages = current.messages.map((msg) =>
+          msg.id === item.id
+            ? {
+                ...msg,
+                text: nextText,
+                streaming: nextStreaming,
+                updatedAt: item.occurredAt ?? msg.updatedAt,
+              }
+            : msg,
+        );
+        this.detailMap.set(threadId, { ...current, messages: nextMessages });
+        this.emit();
+        return;
+      }
+
+      if (typeof item.offset === 'number' && item.offset > 0) {
+        this.resyncThreadProjection(threadId);
+        return;
+      }
+      const nextMessages = [
+        ...current.messages,
+        {
+          id: item.id,
+          role: 'assistant' as const,
+          text: chunk,
+          streaming: item.done !== true,
+          createdAt: item.occurredAt ?? new Date().toISOString(),
+          updatedAt: item.occurredAt ?? new Date().toISOString(),
+        },
+      ];
       this.detailMap.set(threadId, { ...current, messages: nextMessages });
       this.emit();
       return;
     }
     if (item.kind === 'event') {
-      void this.client
-        .fetchThreadProjection(threadId)
-        .then((snapshot) => {
-          this.applyThreadProjection(threadId, snapshot.projection);
-          const eventType = item.event?.type ?? '';
-          if (
-            eventType.includes('checkpoint') ||
-            eventType.includes('run.completed') ||
-            eventType.includes('turn.completed')
-          ) {
-            void this.refreshThreadVcsAndDiff(threadId);
-          }
-        })
-        .catch(() => undefined);
+      if (typeof item.sequence === 'number') {
+        const prevLive = this.threadLiveSeq.get(threadId) ?? -1;
+        if (item.sequence > prevLive) {
+          this.threadLiveSeq.set(threadId, item.sequence);
+        }
+      }
+      const eventType = item.event?.type ?? '';
+      const shouldRefreshVcs =
+        eventType.includes('checkpoint') ||
+        eventType.includes('run.completed') ||
+        eventType.includes('turn.completed');
+      this.resyncThreadProjection(threadId, {
+        refreshVcsOnComplete: shouldRefreshVcs,
+      });
     }
   }
 
@@ -764,14 +1082,21 @@ export class PioneerStore {
     const cwd = wire.worktreePath ?? project?.absolutePath;
     if (!cwd) return;
 
+    const gen = this.bumpVcsFetchGen(threadId);
     const current =
-      this.detailMap.get(threadId) ?? EMPTY_THREAD_DETAIL(threadId);
+      this.detailMap.get(threadId) ?? this.getEmptyDetail(threadId);
     this.detailMap.set(threadId, { ...current, diffLoading: true });
     this.emit();
 
     let vcsStatus: ThreadVcsStatus | null = current.vcsStatus;
     try {
       const vcs = await this.client.refreshVcsStatus(cwd);
+      if (
+        this.vcsFetchGen.get(threadId) !== gen ||
+        this.activeThreadSubId !== threadId
+      ) {
+        return;
+      }
       vcsStatus = {
         isRepo: vcs.isRepo === true,
         branch: vcs.refName ?? vcs.branch ?? wire.branch,
@@ -783,12 +1108,25 @@ export class PioneerStore {
       // Non-git folder or transient vcs failure.
     }
 
+    if (
+      this.vcsFetchGen.get(threadId) !== gen ||
+      this.activeThreadSubId !== threadId
+    ) {
+      return;
+    }
+
     let diffText = current.diffText;
     try {
       const latest =
-        this.detailMap.get(threadId) ?? EMPTY_THREAD_DETAIL(threadId);
+        this.detailMap.get(threadId) ?? this.getEmptyDetail(threadId);
       const toTurn = Math.max(1, latest.turnCount, latest.runCount);
       const diffResult = await this.client.getFullThreadDiff(threadId, toTurn);
+      if (
+        this.vcsFetchGen.get(threadId) !== gen ||
+        this.activeThreadSubId !== threadId
+      ) {
+        return;
+      }
       const chunks: string[] = [];
       if (diffResult.diff.trim().length > 0) chunks.push(diffResult.diff);
       for (const repo of diffResult.repositories ?? []) {
@@ -799,8 +1137,15 @@ export class PioneerStore {
       // No checkpoints yet.
     }
 
+    if (
+      this.vcsFetchGen.get(threadId) !== gen ||
+      this.activeThreadSubId !== threadId
+    ) {
+      return;
+    }
+
     const latest =
-      this.detailMap.get(threadId) ?? EMPTY_THREAD_DETAIL(threadId);
+      this.detailMap.get(threadId) ?? this.getEmptyDetail(threadId);
     this.detailMap.set(threadId, {
       ...latest,
       vcsStatus,
@@ -877,6 +1222,10 @@ export class PioneerStore {
   ): Promise<SessionId> {
     const threadId = `thr-${crypto.randomUUID().slice(0, 12)}`;
     const modelSelection = this.defaultModelSelection();
+    const isReadOnly = this.uiState.readOnlyProjectIds.includes(project.id);
+    const runtimeMode: RuntimeMode = isReadOnly
+      ? 'approval-required'
+      : DEFAULT_RUNTIME_MODE;
     const draft = options?.initialDraft?.trim() ?? '';
     const trimmedTitle = options?.title?.trim();
     const title =
@@ -892,7 +1241,7 @@ export class PioneerStore {
       projectId: project.id,
       title,
       modelSelection,
-      runtimeMode: DEFAULT_RUNTIME_MODE,
+      runtimeMode,
       interactionMode: 'default',
       branch: null,
       worktreePath: null,
@@ -908,7 +1257,7 @@ export class PioneerStore {
         title,
         providerInstanceId: modelSelection.instanceId,
         modelSelection,
-        runtimeMode: DEFAULT_RUNTIME_MODE,
+        runtimeMode,
         interactionMode: 'default',
         branch: null,
         worktreePath: null,
@@ -952,6 +1301,7 @@ export class PioneerStore {
     if (!trimmed) return;
     const wire = this.threadMap.get(threadId);
     const messageId = `msg-${crypto.randomUUID().slice(0, 12)}`;
+    const prevDraft = this.uiState.sessionUi[threadId]?.draft ?? '';
 
     this.mutateUi((ui) => ({
       ...ui,
@@ -962,7 +1312,7 @@ export class PioneerStore {
     }));
 
     const current =
-      this.detailMap.get(threadId) ?? EMPTY_THREAD_DETAIL(threadId);
+      this.detailMap.get(threadId) ?? this.getEmptyDetail(threadId);
     const nowIso = new Date().toISOString();
     this.detailMap.set(threadId, {
       ...current,
@@ -980,17 +1330,43 @@ export class PioneerStore {
     });
     this.emit();
 
-    await this.client.dispatchCommand({
-      type: 'message.dispatch',
-      threadId,
-      messageId,
-      text: trimmed,
-      attachments: [],
-      modelSelection: wire?.modelSelection ?? this.defaultModelSelection(),
-      dispatchMode: { type: 'start_immediately' },
-      createdBy: 'user',
-      creationSource: 'web',
-    });
+    try {
+      await this.client.dispatchCommand({
+        type: 'message.dispatch',
+        threadId,
+        messageId,
+        text: trimmed,
+        attachments: [],
+        modelSelection: wire?.modelSelection ?? this.defaultModelSelection(),
+        dispatchMode: { type: 'start_immediately' },
+        createdBy: 'user',
+        creationSource: 'web',
+      });
+    } catch (error: unknown) {
+      const latest = this.detailMap.get(threadId);
+      if (latest !== undefined) {
+        this.detailMap.set(threadId, {
+          ...latest,
+          messages: latest.messages.filter((msg) => msg.id !== messageId),
+        });
+      }
+      this.mutateUi((ui) => {
+        const currentDraft = ui.sessionUi[threadId]?.draft ?? '';
+        if (currentDraft.length > 0 || prevDraft.length === 0) return ui;
+        return {
+          ...ui,
+          sessionUi: {
+            ...ui.sessionUi,
+            [threadId]: { ...ui.sessionUi[threadId], draft: prevDraft },
+          },
+        };
+      });
+      this.pushToast(
+        error instanceof Error ? error.message : '发送消息失败',
+        'warn',
+      );
+      throw error;
+    }
   }
 
   async stopThread(threadId: SessionId): Promise<void> {
@@ -1005,15 +1381,29 @@ export class PioneerStore {
     runtimeMode: RuntimeMode,
   ): Promise<void> {
     const wire = this.threadMap.get(threadId);
+    const prevMode = wire?.runtimeMode;
     if (wire) {
       this.threadMap.set(threadId, { ...wire, runtimeMode });
       this.emit();
     }
-    await this.client.dispatchCommand({
-      type: 'thread.runtime-mode.set',
-      threadId,
-      runtimeMode,
-    });
+    try {
+      await this.client.dispatchCommand({
+        type: 'thread.runtime-mode.set',
+        threadId,
+        runtimeMode,
+      });
+    } catch (error: unknown) {
+      const current = this.threadMap.get(threadId);
+      if (prevMode !== undefined && current?.runtimeMode === runtimeMode) {
+        this.threadMap.set(threadId, { ...current, runtimeMode: prevMode });
+        this.emit();
+      }
+      this.pushToast(
+        error instanceof Error ? error.message : '切换运行权限模式失败',
+        'warn',
+      );
+      throw error;
+    }
   }
 
   async setModelSelection(
@@ -1021,6 +1411,8 @@ export class PioneerStore {
     modelSelection: ModelSelection,
   ): Promise<void> {
     const wire = this.threadMap.get(threadId);
+    const prevProviderId = wire?.providerInstanceId;
+    const prevSelection = wire?.modelSelection;
     const switchingProvider =
       wire !== undefined &&
       wire.providerInstanceId !== modelSelection.instanceId;
@@ -1032,13 +1424,35 @@ export class PioneerStore {
       });
       this.emit();
     }
-    await this.client.dispatchCommand({
-      type: switchingProvider
-        ? 'provider.switch'
-        : 'thread.model-selection.set',
-      threadId,
-      modelSelection,
-    });
+    try {
+      await this.client.dispatchCommand({
+        type: switchingProvider
+          ? 'provider.switch'
+          : 'thread.model-selection.set',
+        threadId,
+        modelSelection,
+      });
+    } catch (error: unknown) {
+      const current = this.threadMap.get(threadId);
+      if (
+        prevProviderId !== undefined &&
+        prevSelection !== undefined &&
+        current?.modelSelection.instanceId === modelSelection.instanceId &&
+        current.modelSelection.model === modelSelection.model
+      ) {
+        this.threadMap.set(threadId, {
+          ...current,
+          providerInstanceId: prevProviderId,
+          modelSelection: prevSelection,
+        });
+        this.emit();
+      }
+      this.pushToast(
+        error instanceof Error ? error.message : '切换模型失败',
+        'warn',
+      );
+      throw error;
+    }
   }
 
   async respondToRuntimeRequest(
@@ -1222,7 +1636,8 @@ export class PioneerStore {
             this.emit();
           }
           const cmdType =
-            wire?.settledOverride === 'settled' || wire?.settledAt !== null
+            wire !== undefined &&
+            (wire.settledOverride === 'settled' || wire.settledAt !== null)
               ? 'thread.unsettle'
               : 'thread.unsnooze';
           void this.client

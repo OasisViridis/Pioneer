@@ -55,8 +55,10 @@ function isTextInputElement(target: EventTarget | null): boolean {
 
 export const App = ({
   connection,
+  onResetConnection,
 }: {
   connection?: ServerConnectionInfo;
+  onResetConnection?: (reason?: string) => void;
 } = {}): React.JSX.Element => {
   const snapshot = useSyncExternalStore(
     pioneerStore.subscribe,
@@ -117,6 +119,12 @@ export const App = ({
     },
     [],
   );
+
+  useEffect(() => {
+    return pioneerStore.onToast((toast) => {
+      pushToast(toast.text, toast.tone);
+    });
+  }, [pushToast]);
 
   const state = snapshot.workspace;
   const dispatch = pioneerStore.dispatch;
@@ -467,6 +475,18 @@ export const App = ({
                     ? '已连接 @pioneer/server'
                     : '正在重连控制面…'}
                 </span>
+                {snapshot.connectionStatus !== 'connected' &&
+                onResetConnection ? (
+                  <button
+                    className="quiet-button"
+                    type="button"
+                    onClick={() => {
+                      onResetConnection('已退出当前连接，请重新输入配对码');
+                    }}
+                  >
+                    重新配对
+                  </button>
+                ) : null}
               </footer>
             </div>
             <InboxPopover
@@ -523,17 +543,57 @@ export const App = ({
           </p>
         ) : (
           <section className="empty-state recovery-state">
-            <h1>无法连接控制面服务</h1>
-            <p>{snapshot.error ?? '请确认 @pioneer/server 正在运行。'}</p>
-            <button
-              className="button button--primary"
-              type="button"
-              onClick={() => {
-                void pioneerStore.bootstrap(connection);
-              }}
-            >
-              重新连接
-            </button>
+            <h1>
+              {snapshot.phase === 'auth-required'
+                ? '连接令牌已失效'
+                : '无法连接控制面服务'}
+            </h1>
+            <p>
+              {snapshot.error ??
+                (snapshot.phase === 'auth-required'
+                  ? '令牌已过期或失效，请重新输入配对码。'
+                  : '请确认 @pioneer/server 正在运行。')}
+            </p>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {snapshot.phase === 'auth-required' && onResetConnection ? (
+                <button
+                  className="button button--primary"
+                  type="button"
+                  onClick={() => {
+                    onResetConnection(
+                      snapshot.error ?? '令牌已过期或失效，请重新输入配对码',
+                    );
+                  }}
+                >
+                  重新配对
+                </button>
+              ) : (
+                <>
+                  <button
+                    className="button button--primary"
+                    type="button"
+                    onClick={() => {
+                      void pioneerStore.bootstrap(
+                        window.pioneerDesktop ? undefined : connection,
+                      );
+                    }}
+                  >
+                    重新连接
+                  </button>
+                  {onResetConnection ? (
+                    <button
+                      className="button"
+                      type="button"
+                      onClick={() => {
+                        onResetConnection('请重新输入配对码以连接控制面');
+                      }}
+                    >
+                      重新配对
+                    </button>
+                  ) : null}
+                </>
+              )}
+            </div>
           </section>
         )}
       </div>

@@ -161,6 +161,8 @@ export interface WireShellStreamItem {
 export interface WireThreadStreamItem {
   kind: string;
   sequence?: number;
+  snapshotSequence?: number;
+  eventLogId?: string;
   projection?: WireThreadProjection;
   target?: 'message' | 'turn-item' | 'plan';
   id?: string;
@@ -282,6 +284,7 @@ interface WireServerProvider {
 interface PendingRpc {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
+  timer: ReturnType<typeof globalThis.setTimeout>;
 }
 
 interface ActiveStream {
@@ -292,12 +295,64 @@ interface ActiveStream {
   sentOnSocket: WebSocket | null;
 }
 
-function formatRpcError(exit: unknown): string {
+export class AuthExpiredError extends Error {
+  readonly status = 401;
+
+  constructor(message = '令牌已过期或失效，请重新输入配对码') {
+    super(message);
+    this.name = 'AuthExpiredError';
+  }
+}
+
+export function isAuthExpiredError(error: unknown): error is AuthExpiredError {
+  return error instanceof AuthExpiredError;
+}
+
+const DEFAULT_RPC_TIMEOUT_MS = 30_000;
+
+function findErrorMessage(
+  value: unknown,
+  seen = new WeakSet<object>(),
+  depth = 0,
+): string | null {
+  if (depth > 8 || typeof value !== 'object' || value === null) return null;
+  if (seen.has(value)) return null;
+  seen.add(value);
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const nested = findErrorMessage(item, seen, depth + 1);
+      if (nested !== null) return nested;
+    }
+    return null;
+  }
+
+  const record = value as Record<string, unknown>;
+  if (typeof record.message === 'string' && record.message.trim().length > 0) {
+    return record.message;
+  }
+  for (const key of ['cause', 'error', 'failure', 'errors', 'defect']) {
+    if (key in record) {
+      const nested = findErrorMessage(record[key], seen, depth + 1);
+      if (nested !== null) return nested;
+    }
+  }
+  for (const nestedValue of Object.values(record)) {
+    const nested = findErrorMessage(nestedValue, seen, depth + 1);
+    if (nested !== null) return nested;
+  }
+  return null;
+}
+
+export function formatRpcError(exit: unknown): string {
   if (typeof exit !== 'object' || exit === null) return 'RPC request failed';
-  const text = JSON.stringify(exit);
-  const messageMatch = /"message":"([^"]+)"/.exec(text);
-  if (messageMatch?.[1]) return messageMatch[1];
-  return text.slice(0, 280);
+  const message = findErrorMessage(exit);
+  if (message !== null) return message;
+  try {
+    return JSON.stringify(exit).slice(0, 280);
+  } catch {
+    return 'RPC request failed';
+  }
 }
 
 export async function authenticateWithBootstrapToken(
@@ -353,17 +408,30 @@ export async function authenticateWithBootstrapToken(
 export class PioneerServerClient {
   private connection: ServerConnectionInfo | null = null;
   private ws: WebSocket | null = null;
+  private wsHandlers: {
+    socket: WebSocket;
+    onMessage: (event: MessageEvent) => void;
+    onClose: () => void;
+  } | null = null;
   private nextRequestId = 1;
   private readonly pending = new Map<string, PendingRpc>();
   private readonly streams = new Map<string, ActiveStream>();
-  private pingTimer: number | null = null;
-  private reconnectTimer: number | null = null;
+  private readonly rpcTimeoutMs: number;
+  private pingTimer: ReturnType<typeof globalThis.setInterval> | null = null;
+  private reconnectTimer: ReturnType<typeof globalThis.setTimeout> | null =
+    null;
   private disposed = false;
+  private connectEpoch = 0;
   private statusListeners = new Set<
     (status: 'connecting' | 'connected' | 'disconnected') => void
   >();
+  private authExpiredListeners = new Set<(error: AuthExpiredError) => void>();
   private status: 'connecting' | 'connected' | 'disconnected' = 'disconnected';
   private connectPromise: Promise<void> | null = null;
+
+  constructor(options?: { rpcTimeoutMs?: number }) {
+    this.rpcTimeoutMs = options?.rpcTimeoutMs ?? DEFAULT_RPC_TIMEOUT_MS;
+  }
 
   getConnection(): ServerConnectionInfo | null {
     return this.connection;
@@ -382,6 +450,23 @@ export class PioneerServerClient {
     };
   }
 
+  onAuthExpired(listener: (error: AuthExpiredError) => void): () => void {
+    this.authExpiredListeners.add(listener);
+    return () => {
+      this.authExpiredListeners.delete(listener);
+    };
+  }
+
+  private notifyAuthExpired(error: AuthExpiredError): void {
+    for (const listener of this.authExpiredListeners) {
+      listener(error);
+    }
+  }
+
+  private isConnectCancelled(epoch: number): boolean {
+    return this.disposed || epoch !== this.connectEpoch;
+  }
+
   private setStatus(next: 'connecting' | 'connected' | 'disconnected'): void {
     if (this.status === next) return;
     this.status = next;
@@ -390,7 +475,64 @@ export class PioneerServerClient {
     }
   }
 
+  private detachActiveSocket(): WebSocket | null {
+    const socket = this.ws;
+    this.ws = null;
+    if (this.wsHandlers !== null) {
+      this.wsHandlers.socket.removeEventListener(
+        'message',
+        this.wsHandlers.onMessage,
+      );
+      this.wsHandlers.socket.removeEventListener(
+        'close',
+        this.wsHandlers.onClose,
+      );
+      this.wsHandlers = null;
+    }
+    return socket;
+  }
+
+  private rejectAllPending(error: Error): void {
+    for (const [, pending] of this.pending) {
+      globalThis.clearTimeout(pending.timer);
+      pending.reject(error);
+    }
+    this.pending.clear();
+  }
+
+  private raiseAuthExpired(message?: string): AuthExpiredError {
+    const error = new AuthExpiredError(message);
+    if (this.reconnectTimer !== null) {
+      globalThis.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.setStatus('disconnected');
+    this.notifyAuthExpired(error);
+    return error;
+  }
+
   async connect(connection: ServerConnectionInfo): Promise<void> {
+    const connectionChanged =
+      this.connection !== null &&
+      (this.connection.httpBaseUrl !== connection.httpBaseUrl ||
+        this.connection.accessToken !== connection.accessToken);
+    if (connectionChanged) {
+      this.connectEpoch += 1;
+      this.connectPromise = null;
+      this.clearTimers();
+      this.rejectAllPending(new Error('Connection replaced'));
+      for (const stream of this.streams.values()) {
+        stream.sentOnSocket = null;
+      }
+      const oldSocket = this.detachActiveSocket();
+      if (oldSocket !== null) {
+        try {
+          oldSocket.close();
+        } catch {
+          // Ignore close errors.
+        }
+      }
+    }
     this.connection = connection;
     this.disposed = false;
     await this.ensureSocket();
@@ -398,30 +540,29 @@ export class PioneerServerClient {
 
   disconnect(): void {
     this.disposed = true;
+    this.connectEpoch += 1;
+    this.connectPromise = null;
     this.clearTimers();
-    for (const [, pending] of this.pending) {
-      pending.reject(new Error('Client disconnected'));
-    }
-    this.pending.clear();
+    this.rejectAllPending(new Error('Client disconnected'));
     this.streams.clear();
-    if (this.ws !== null) {
+    const oldSocket = this.detachActiveSocket();
+    if (oldSocket !== null) {
       try {
-        this.ws.close();
+        oldSocket.close();
       } catch {
         // Ignore close errors.
       }
-      this.ws = null;
     }
     this.setStatus('disconnected');
   }
 
   private clearTimers(): void {
     if (this.pingTimer !== null) {
-      window.clearInterval(this.pingTimer);
+      globalThis.clearInterval(this.pingTimer);
       this.pingTimer = null;
     }
     if (this.reconnectTimer !== null) {
-      window.clearTimeout(this.reconnectTimer);
+      globalThis.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
   }
@@ -448,6 +589,9 @@ export class PioneerServerClient {
         body: '{}',
       },
     );
+    if (response.status === 401) {
+      throw this.raiseAuthExpired();
+    }
     if (!response.ok) {
       throw new Error(`WebSocket ticket rejected (${String(response.status)})`);
     }
@@ -474,9 +618,13 @@ export class PioneerServerClient {
       throw new Error('Server connection is not initialized');
     }
 
+    const epoch = this.connectEpoch;
     this.setStatus('connecting');
     const promise = (async () => {
       const ticket = await this.mintWebSocketTicket();
+      if (this.isConnectCancelled(epoch)) {
+        throw new Error('Client disconnected');
+      }
       const wsUrl = `${conn.wsBaseUrl}/ws?orchestrationProtocol=2&wsTicket=${encodeURIComponent(ticket)}`;
       const socket = new WebSocket(wsUrl);
 
@@ -493,31 +641,47 @@ export class PioneerServerClient {
         socket.addEventListener('error', onError, { once: true });
       });
 
-      this.ws = socket;
-      this.setStatus('connected');
+      if (this.isConnectCancelled(epoch)) {
+        try {
+          socket.close();
+        } catch {
+          // Ignore close errors.
+        }
+        throw new Error('Client disconnected');
+      }
 
-      socket.addEventListener('message', (event: MessageEvent) => {
+      const previousSocket = this.detachActiveSocket();
+      if (previousSocket !== null && previousSocket !== socket) {
+        try {
+          previousSocket.close();
+        } catch {
+          // Ignore close errors.
+        }
+      }
+
+      const onMessage = (event: MessageEvent): void => {
         this.handleMessage(socket, event.data);
-      });
-
-      socket.addEventListener('close', () => {
-        if (this.ws === socket) {
-          this.ws = null;
-        }
+      };
+      const onClose = (): void => {
+        if (this.ws !== socket) return;
+        this.detachActiveSocket();
         this.clearTimers();
-        for (const [, pending] of this.pending) {
-          pending.reject(new Error('WebSocket closed'));
-        }
-        this.pending.clear();
+        this.rejectAllPending(new Error('WebSocket closed'));
         if (!this.disposed) {
           this.setStatus('disconnected');
           this.scheduleReconnect();
         }
-      });
+      };
+
+      this.ws = socket;
+      this.wsHandlers = { socket, onMessage, onClose };
+      socket.addEventListener('message', onMessage);
+      socket.addEventListener('close', onClose);
+      this.setStatus('connected');
 
       this.clearTimers();
-      this.pingTimer = window.setInterval(() => {
-        if (socket.readyState === WebSocket.OPEN) {
+      this.pingTimer = globalThis.setInterval(() => {
+        if (this.ws === socket && socket.readyState === WebSocket.OPEN) {
           socket.send(JSON.stringify({ _tag: 'Ping' }));
         }
       }, 12_000);
@@ -540,6 +704,14 @@ export class PioneerServerClient {
     this.connectPromise = promise;
     try {
       await promise;
+    } catch (error: unknown) {
+      if (
+        epoch === this.connectEpoch &&
+        this.ws?.readyState !== WebSocket.OPEN
+      ) {
+        this.setStatus('disconnected');
+      }
+      throw error;
     } finally {
       if (this.connectPromise === promise) {
         this.connectPromise = null;
@@ -547,6 +719,7 @@ export class PioneerServerClient {
     }
 
     if (this.ws?.readyState !== WebSocket.OPEN) {
+      this.setStatus('disconnected');
       throw new Error('WebSocket unavailable after connect');
     }
     return this.ws;
@@ -554,16 +727,20 @@ export class PioneerServerClient {
 
   private scheduleReconnect(): void {
     if (this.disposed || this.reconnectTimer !== null) return;
-    this.reconnectTimer = window.setTimeout(() => {
+    this.reconnectTimer = globalThis.setTimeout(() => {
       this.reconnectTimer = null;
       if (this.disposed || this.connection === null) return;
-      void this.ensureSocket().catch(() => {
+      void this.ensureSocket().catch((error: unknown) => {
+        if (this.disposed) return;
+        this.setStatus('disconnected');
+        if (error instanceof AuthExpiredError) return;
         this.scheduleReconnect();
       });
     }, 1500);
   }
 
   private handleMessage(socket: WebSocket, data: unknown): void {
+    if (this.ws !== socket) return;
     let parsed: unknown;
     try {
       parsed = JSON.parse(String(data)) as unknown;
@@ -585,6 +762,7 @@ export class PioneerServerClient {
         const pending = this.pending.get(requestId);
         if (pending !== undefined) {
           this.pending.delete(requestId);
+          globalThis.clearTimeout(pending.timer);
           if (record.exit?._tag === 'Success') {
             pending.resolve(record.exit.value);
           } else {
@@ -603,14 +781,13 @@ export class PioneerServerClient {
         requestId !== null &&
         Array.isArray(record.values)
       ) {
+        const stream = this.streams.get(requestId);
+        if (stream === undefined) continue;
         if (socket.readyState === WebSocket.OPEN) {
           socket.send(JSON.stringify({ _tag: 'Ack', requestId }));
         }
-        const stream = this.streams.get(requestId);
-        if (stream !== undefined) {
-          for (const item of record.values) {
-            stream.onChunk(item);
-          }
+        for (const item of record.values) {
+          stream.onChunk(item);
         }
       }
     }
@@ -621,13 +798,31 @@ export class PioneerServerClient {
     payload: Record<string, unknown> = {},
   ): Promise<TResult> {
     const socket = await this.ensureSocket();
+    if (this.ws !== socket || socket.readyState !== WebSocket.OPEN) {
+      throw new Error('WebSocket closed');
+    }
     const id = String(this.nextRequestId++);
     return new Promise<TResult>((resolve, reject) => {
+      const timer = globalThis.setTimeout(() => {
+        const pending = this.pending.get(id);
+        if (pending === undefined) return;
+        this.pending.delete(id);
+        if (this.ws === socket && socket.readyState === WebSocket.OPEN) {
+          try {
+            socket.send(JSON.stringify({ _tag: 'Interrupt', requestId: id }));
+          } catch {
+            // Ignore interrupt failures on closing sockets.
+          }
+        }
+        pending.reject(new Error(`RPC request timed out: ${tag}`));
+      }, this.rpcTimeoutMs);
+
       this.pending.set(id, {
         resolve: (value) => {
           resolve(value as TResult);
         },
         reject,
+        timer,
       });
       try {
         socket.send(
@@ -640,7 +835,11 @@ export class PioneerServerClient {
           }),
         );
       } catch (error) {
-        this.pending.delete(id);
+        const pending = this.pending.get(id);
+        if (pending !== undefined) {
+          this.pending.delete(id);
+          globalThis.clearTimeout(pending.timer);
+        }
         reject(error instanceof Error ? error : new Error(String(error)));
       }
     });
@@ -666,6 +865,7 @@ export class PioneerServerClient {
       .then((socket) => {
         const active = this.streams.get(id);
         if (active === undefined || active.sentOnSocket === socket) return;
+        if (this.ws !== socket || socket.readyState !== WebSocket.OPEN) return;
         active.sentOnSocket = socket;
         socket.send(
           JSON.stringify({
@@ -678,8 +878,13 @@ export class PioneerServerClient {
         );
       })
       .catch((error: unknown) => {
-        this.streams.delete(id);
-        onError?.(error instanceof Error ? error : new Error(String(error)));
+        if (!this.streams.has(id) || this.disposed) return;
+        const normalized =
+          error instanceof Error ? error : new Error(String(error));
+        onError?.(normalized);
+        if (!(normalized instanceof AuthExpiredError)) {
+          this.scheduleReconnect();
+        }
       });
 
     return () => {
@@ -701,6 +906,9 @@ export class PioneerServerClient {
         }),
       },
     );
+    if (response.status === 401) {
+      throw this.raiseAuthExpired();
+    }
     if (!response.ok) {
       throw new Error(`Shell snapshot failed (${String(response.status)})`);
     }
@@ -720,6 +928,9 @@ export class PioneerServerClient {
         }),
       },
     );
+    if (response.status === 401) {
+      throw this.raiseAuthExpired();
+    }
     if (!response.ok) {
       throw new Error(`Thread projection failed (${String(response.status)})`);
     }
@@ -965,6 +1176,9 @@ export class PioneerServerClient {
         ],
       }),
     });
+    if (response.status === 401) {
+      throw this.raiseAuthExpired();
+    }
     if (!response.ok) {
       throw new Error(`创建配对码失败（HTTP ${String(response.status)}）`);
     }
