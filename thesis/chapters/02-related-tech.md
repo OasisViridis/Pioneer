@@ -22,7 +22,7 @@ Electron 将 Chromium 渲染引擎与 Node.js 运行时组合为多进程应用�
 
 为此，本系统将桌面端演进为**薄 Electron 壳 + 独立 `@pioneer/server` 控制平面 + 同源 `@pioneer/web` SPA**的三元拓扑：
 
-- **Electron 主进程（瘦外壳）**：仅负责单实例锁与原生窗口生命周期、`ServerSupervisor` 子进程托管（以 `--bootstrap-fd 0` 通过标准输入管道单向传递启动配置与高熵引导令牌，退出时清理子进程树）、主题偏好保存以及 `shell-ipc.ts` 注册的 5 个固定壳 IPC 通道（获取服务端连接信息、原生目录选择、资源管理器定位、设置主题偏好、读取应用信息）和窗口控制子接口。
+- **Electron 主进程（瘦外壳）**：仅负责单实例锁与原生窗口生命周期、`ServerSupervisor` 托管（开发态以 `--bootstrap-fd 0` 通过标准输入管道、打包态在保持 `RunAsNode: false` 安全熔丝下通过 Electron `utilityProcess` 与 `--bootstrap-parent-port` 单向传递启动配置与高熵引导令牌，退出时清理进程树）、主题偏好保存以及 `shell-ipc.ts` 注册的 5 个固定壳 IPC 通道（获取服务端连接信息、原生目录选择、资源管理器定位、设置主题偏好、读取应用信息）和窗口控制子接口。
 - **预加载桥接层（Preload Bridge）**：在 `contextIsolation: true`、`nodeIntegration: false` 与 `sandbox: true` 安全基线下，通过 `contextBridge.exposeInMainWorld` 向渲染层暴露窄门面 `window.pioneerDesktop`（类型 `PioneerDesktopBridge`），严禁将通用 `ipcRenderer`、任意文件系统模块或 Node 原生能力透传至前端[34]。
 - **渲染层与同源 Web 客户端**：桌面端渲染进程加载自身 Webpack 打包入口，浏览器端通过 `@pioneer/server` 托管的 `apps/web` 入口经 `WebConnectShell` 接入；两者复用同一套 V22 React `<App />` 组件，并通过 `PioneerServerClient` 以带 Bearer 令牌的 HTTP 与鉴权 WebSocket RPC 直接与 `@pioneer/server` 通信。
 
@@ -30,21 +30,21 @@ Electron 将 Chromium 渲染引擎与 Node.js 运行时组合为多进程应用�
 
 ### 2.3.1 Effect 4 服务编排与 Node.js 24 原生 `node:sqlite`
 
-独立控制平面 `@pioneer/server` 采用 Effect `4.2.2`（配合 `@effect/platform-node 4.2.0` 与 `@effect/platform-node-shared 4.2.2`）组织异步资源生命周期、结构化并发、错误代数与依赖图（Layer），确保子进程退出、WS 断开与文件锁定等边界异常均具备类型化追踪与可靠资源回收。
+独立控制平面 `@pioneer/server` 采用 Effect `4.2.2`[41]（配合 `@effect/platform-node 4.2.0` 与 `@effect/platform-node-shared 4.2.2`）组织异步资源生命周期、结构化并发、错误代数与依赖图（Layer），确保子进程退出、WS 断开与文件锁定等边界异常均具备类型化追踪与可靠资源回收。
 
-在本地持久化层面，平面 JSON/JSONL 文件难以支撑多端并发订阅、幂等命令去重与结构化索引检索，而传统 `better-sqlite3` 等原生 C++ 附加模块在 Windows 与 Electron 打包环境下存在 ABI 编译负担。系统基于 Node.js `>=24`（本机验证版本 `v24.17.0`）内置的原生 `node:sqlite` 模块构建 `statev2.sqlite` 事件溯源存储（含事件表、命令回执表、运行状态表及模式迁移链），在不引入额外原生 SQLite 编译依赖的前提下实现事务级崩溃一致性[27]。
+在本地持久化层面，平面 JSON/JSONL 文件难以支撑多端并发订阅、幂等命令去重与结构化索引检索，而传统 `better-sqlite3` 等原生 C++ 附加模块在 Windows 与 Electron 打包环境下存在 ABI 编译负担。系统基于 Node.js `>=24`（本机验证版本 `v24.17.0`）内置的原生 `node:sqlite` 模块[36]构建 `statev2.sqlite` 事件溯源存储（含事件表、命令回执表、运行状态表及模式迁移链），在不引入额外原生 SQLite 编译依赖的前提下实现事务级崩溃一致性[27]。
 
 ### 2.3.2 WebSocket RPC 与 RFC 8693 令牌交换鉴权
 
-为使桌面客户端与同源 Web 客户端安全访问本地控制平面，`@pioneer/server` 默认仅监听回环地址 `127.0.0.1` 并拒绝一切未鉴权请求（返回 HTTP 401）。客户端建立连接遵循两段式鉴权流程：首先通过 OAuth 2.0 令牌交换规范（RFC 8693）在 `/oauth/token` 端点以启动引导令牌（bootstrap token）或配对授权换取短期访问令牌（access token）；随后在升级 WebSocket RPC 前调用 `/api/auth/websocket-ticket` 换取单次性 WS 鉴权票据（ticket），并通过 `/ws?orchestrationProtocol=2&wsTicket=...` 建立强类型双向 RPC 通道。此外，系统内置配对码授权存储与环境变量过滤机制，防止控制面令牌泄漏至外部智能体子进程。
+为使桌面客户端与同源 Web 客户端安全访问本地控制平面，`@pioneer/server` 默认仅监听回环地址 `127.0.0.1` 并拒绝一切未鉴权请求（返回 HTTP 401）。客户端建立连接遵循两段式鉴权流程：首先通过 OAuth 2.0 令牌交换规范（RFC 8693）[37]在 `/oauth/token` 端点以启动引导令牌（bootstrap token）或配对授权换取短期访问令牌（access token）；随后在升级 WebSocket RPC 前调用 `/api/auth/websocket-ticket` 换取单次性 WS 鉴权票据（ticket），并通过 `/ws?orchestrationProtocol=2&wsTicket=...` 建立强类型双向 RPC 通道。此外，系统内置配对码授权存储与环境变量过滤机制，防止控制面令牌泄漏至外部智能体子进程。
 
 ### 2.3.3 ACP 协议、ConPTY 终端与 Git/Jujutsu（`jj`）检查点
 
 在外部生态与本地开发环境对接方面，系统引入三项关键基础设施：
 
-1. **Agent Client Protocol（ACP）与驱动注册表**：除为头部代理 Codex 与 Claude Code 提供原生专用驱动以保留完整推理参数与审批原语外，系统内置 `packages/provider-acp` 与 `packages/provider-acp-registry` 对接标准 ACP 协议，承接兼容生态智能体并按能力声明优雅降级。
-2. **伪终端（ConPTY / `node-pty`）**：`@pioneer/server` 通过 `node-pty`（`1.2.0-beta.15`）封装 Windows ConPTY 与 POSIX PTY，向前端底部终端抽屉提供真实交互式 Shell 会话，会话工作目录自动绑定当前线程的 `worktreePath` 或项目根路径。
-3. **Git 与 Jujutsu（`jj`）分级检查点**：系统默认使用 Git 仓库对象与可选 Worktree 机制进行修改前后快照与统一差异（Unified Diff）生成；对于已存在 `.jj` 目录且本机安装 `jj` CLI 的仓库，可通过受护适配器 `GuardedJjVcsDriver` 读取并回滚由本适配器记录的操作日志 ID（`opId`），在不强制用户切换版本控制工具的前提下提供更细粒度的可逆保护。
+1. **Agent Client Protocol（ACP）与驱动注册表**：除为头部代理 Codex 与 Claude Code 提供原生专用驱动以保留完整推理参数与审批原语外，系统内置 `packages/provider-acp` 与 `packages/provider-acp-registry` 对接标准 ACP 协议[38]，承接兼容生态智能体并按能力声明优雅降级。
+2. **伪终端（ConPTY / `node-pty`）**：`@pioneer/server` 通过 `node-pty`（`1.2.0-beta.15`）封装 Windows ConPTY 与 POSIX PTY[42]，向前端底部终端抽屉提供真实交互式 Shell 会话，会话工作目录自动绑定当前线程的 `worktreePath` 或项目根路径。
+3. **Git 与 Jujutsu（`jj`）分级检查点**：系统默认使用 Git 仓库对象与可选 Worktree 机制进行修改前后快照与统一差异（Unified Diff）生成；对于已存在 `.jj` 目录且本机安装 `jj` CLI 的仓库，可通过受护适配器 `GuardedJjVcsDriver` 读取并回滚由本适配器记录的操作日志 ID（`opId`）[39]，在不强制用户切换版本控制工具的前提下提供更细粒度的可逆保护。
 
 ## 2.4 React 可组合界面与人机协同设计理论
 

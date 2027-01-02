@@ -1,6 +1,6 @@
 # Pioneer V22 · 工程构建迁移矩阵
 
-> **状态：现行基线对照矩阵（2026-12-29 核对，`codex/arch-t3code-core-replatform` 分支 `fb3015f` + 测试环境修复 `3ed118d`，Option 2 T3 Code core replatform，PR 合入 `main` 前状态）**
+> **状态：现行基线对照矩阵（2027-01-03 核对，合并主干 `main` `31e45e1`，含 PR #185–#191）**
 > **设计基线：** [Pioneer V22](README.md)（`pioneer-v22-2026-12-15`，采纳 2026-12-08 定稿展览 Demo）
 > **视觉与行为规格：** [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) · [PRODUCT-SPEC.md](PRODUCT-SPEC.md) · [SCREEN-MAP.md](SCREEN-MAP.md)
 > **历史矩阵（已取代）：** [v5 IMPLEMENTATION-MATRIX.md](../pioneer-v5/IMPLEMENTATION-MATRIX.md)
@@ -63,7 +63,7 @@
 | --- | --- | --- | --- | --- |
 | 44px 线程顶栏（面包屑/内联重命名/分叉胶囊/环境/状态/工具） | `exhibition/Thread.tsx` | `SessionWorkbench.tsx` + `SessionTitle.tsx` 已迁入 V22 顶栏、分叉胶囊、环境与运行状态；顶栏另有真实「终端」按钮与本地工作区标签，分支名来自 `detail.vcsStatus?.branch` | `部分实现（残余）` | #143（PR #151）；部分顶栏信息按 V22 响应式断点简化 |
 | 760px 对话流（6 种 Block、流式输出、文件芯片、回底胶囊） | `exhibition/Conversation.tsx` | `Conversation.tsx` 通过服务端订阅渲染真实流式用户/助手文本消息（当前助手消息为纯文本气泡 + 复制按钮，无文件芯片）、工具活动折叠摘要与就地权限卡，支持 `<96px` 回底跟随、复制与从来源分叉；尚未实现 V22 的 6 类 Block 分型（如模型切换 `divider` 块）与按任意消息索引分叉（当前 `forkThread` 用 `latest_stable`） | `部分实现（残余）` | #143（PR #151）；不伪造展览 Block 类型 |
-| 就地权限卡（四行事实表 + `Y/S/N/Esc` + 折叠态） | `exhibition/Conversation.tsx` (`Approval`) | 工程构建已将 `PermissionCard` 接入真实服务端待决请求（`Conversation.tsx`），四行事实为操作/范围/接收方/有效期，按钮为「允许本次」「拒绝」，支持 `Y`/`N`/`Esc`；无 `S` 按钮（部分驱动后端支持 `acceptForSession` 但未在 V22 UI 暴露）。设置页另保留禁用的 4 态设计预览。残余：卡片标题/副文案当前固定为读取确认文案，未按写/命令类型变化 | `部分实现（残余）` | #143（PR #151）；单次工具调用有效期 |
+| 就地权限卡（四行事实表 + `Y/S/N/Esc` + 折叠态） | `exhibition/Conversation.tsx` (`Approval`) | 工程构建已将 `PermissionCard` 接入真实服务端待决请求（`Conversation.tsx`），四行事实为操作/范围/接收方/有效期，按钮为「允许本次」「拒绝」，支持 `Y`/`N`/`Esc`；无 `S` 按钮（部分驱动后端支持 `acceptForSession` 但未在 V22 UI 暴露）。常规设置页已移除旧版静态权限卡预览（PR #190，仅保留 `#design-preview=permission-card` 测试隔离哈希）。残余：卡片标题/副文案当前固定为读取确认文案，未按写/命令类型变化 | `部分实现（残余）` | #143（PR #151）；单次工具调用有效期 |
 | 空线程 Hazel 静默插画 + 起手建议 | `exhibition/Conversation.tsx` (`Empty`) | `HazelCompanion.tsx` 与 V22 空线程欢迎语已接入；PR #175（#168）清理旧版徽标与冗余工具行，但 V22 起手建议卡片仍未迁入 | `部分实现（残余）` | #143 / #168（PR #175）；装饰仍为单次静默、不可点击 |
 | 底部 20px 悬浮 Composer（`/` 12 命令、`@` 上下文、环形占用计、运行中排队与停止） | `exhibition/Composer.tsx` | 悬浮 Composer 有 `/` **11 条**工程命令（`/改动` `/预览` `/文件` `/日志` `/上下文` `/能力` `/终端` `/完全访问` `/自动审查` `/逐次询问` `/分叉`），`/验收` 未纳入；支持 `@` 搜索工作区文件并插入路径文本、上下文环形占用计与运行中「停止」按钮；模型菜单按驱动分组、权限菜单含 4 种 `RuntimeMode`（默认 `full-access`）。尚无 V22 排队条/排队列表 UI（运行中按 Enter 发送的消息由服务端排在活跃运行之后）；`@` 引用不做 SHA-256 外发绑定 | `部分实现（残余）` | #143 / #158 / #162 / #168；默认 `full-access` |
 
@@ -85,13 +85,13 @@
 | V22 设计项 | 展览 Demo 参照 | 工程构建现状 | 状态 | 归属 / 备注 |
 | --- | --- | --- | --- | --- |
 | 命令面板（`Ctrl+K`）与收件箱浮层 | `exhibition/Overlays.tsx` | `V22Overlays.tsx` 已实现真实命令面板、收件箱浮层与 Toast；命令分组、焦点回退与 ARIA 已打磨；PR #178 补 IME Esc 与收件箱焦点进入/回退，PR #179 补 200% DPI 收件箱最大高度修正 | `已实现（真实数据）` | #144 / #162 / #169；PR #178 / #179（真机人工验收 #172） |
-| 设置弹窗（`Alt+,`） | `exhibition/Overlays.tsx` | `SettingsView.tsx` 是**工作区页面**而非 V22 模态弹窗（`Alt+,` 切换导航到设置页）；6 个偏好字段经 `localStorage` 持久化（主题经壳桥同步写入 `userData/pioneer-theme.json`），设 6 个分类页签；「连接与驱动」页展示实时 `@pioneer/server` 连接、已探测驱动列表并支持生成远程配对码（配对码生成有 Real E2E 覆盖）；另有禁用的权限卡设计预览 | `部分实现（残余）` | #144 / #171（PR #181）；保留页面形态 |
+| 设置弹窗（`Alt+,`） | `exhibition/Overlays.tsx` | `SettingsView.tsx` 是**工作区页面**而非 V22 模态弹窗（`Alt+,` 切换导航到设置页）；6 个偏好字段经 `localStorage` 持久化（主题经壳桥同步写入 `userData/pioneer-theme.json`），设 6 个分类页签；「连接与驱动」页展示实时 `@pioneer/server` 连接、已探测驱动列表并支持生成远程配对码（配对码生成有 Real E2E 覆盖）；常规设置页已移除旧版静态权限卡预览（PR #190，仅留测试哈希 `#design-preview=permission-card`） | `部分实现（残余）` | #144 / #171（PR #181）；PR #190 收敛 |
 | 通知 Toast | `exhibition/Overlays.tsx` | `Toasts` 已接入真实事件、4.5s 自动消失、焦点与关闭规则 | `已实现（真实数据）` | #144 |
 | 深色模式（`DARK-MODE.md`） | 展览参考色板 | PR #166 落地 `dark-theme.css` 覆盖层、`preferences.theme` 持久化与旧设置迁移；PR #174 采纳中性曜石黑 Neutral Obsidian Palette C 并落地冷启动首帧防浅色闪屏（原生 `backgroundColor` + preload `--pioneer-initial-theme=` + 零特异性 first-paint CSS）；PR #179 落地 `forced-colors.css` 高对比度层与 200% DPI CSS 修正；**已审阅视觉回归基线仍开放 #167，物理真机人工验收 #172 未完成** | `部分实现（残余）` | #164/#165（PR #166）、#167（PR #174）、#179（PR #179）；开放 #167 / #172 |
 | V22 完整色彩/圆角/书封/印章 Token（含 `#B4A6BF`） | `exhibition-make.css`、`design-tokens.json` | `design/tokens/pioneer.tokens.json` 已迁入 **72 个 V22 DTCG token**（含 `rail`、`seal`、`seal-highlight`、书封四色与暗色终端色板），对比度测试通过 | `已实现（真实数据）` | #129（PR #146） |
 | 品牌 `Mark`、60 枚图标与书封版画 | `exhibition/ui.tsx`、`exhibition-make.css` | `V22Primitives.tsx` 已提供 V22 图标、Mark、书封四色与线稿版画；PR #175（#168）刷新 `design/sync/component-mappings.json` 的映射源 blob；仍是 S0 轻量索引，12 主题资产池与 6 个 SVG 哈希未迁移 | `部分实现（残余）` | #144 / #168（PR #175）；组件映射 / 资产池另案 |
 | 焦点环（双层 `2px paper + 3.5px navy 70%`） | `exhibition-make.css` `.pi-focus` | PR #175 为圆角 `.composer.v22-composer` 增加焦点环；其余控件仍使用 `outline: 2px solid var(--pioneer-focus)`，未完全改为 V22 双层焦点环 | `部分实现（残余）` | #168（PR #175）；视觉对齐后续处理 |
-| Windows 视觉回归基线 | `docs/design/pioneer-v22/screenshots/` | Windows 像素对比视觉回归门禁（旧 `pnpm test:visual`）已随重构前 E2E harness 退役，当前 `pnpm check` 与 CI 均无像素 diff 检查（见 [TEST_INFRA.md](../../../TEST_INFRA.md)）；PR #175 的 4 份浅色 PNG 仅归档于 `tests/e2e/visual-baselines/`。需在新 V22 + `@pioneer/server` 链路上重新采集并审阅浅色与深色基线（#167 保持开放） | `未实现（当前无自动像素对比门禁）` | #145 → #168（历史归档）；开放 #167 |
+| Windows 视觉回归基线 | `docs/design/pioneer-v22/screenshots/` | Windows 自动像素对比视觉回归门禁（旧 `pnpm test:visual`）已随重构前 E2E harness 退役，当前 `pnpm check` 与 CI 均无自动像素 diff 检查（见 [TEST_INFRA.md](../../../TEST_INFRA.md)）；PR #175 的 4 份浅色 PNG 归档于 `tests/e2e/visual-baselines/`；PR #187/#189/#190 已引入 `pnpm design:visual:candidate` 并在 `tests/e2e/visual-baselines/v22-dark/` 固化 6 张经审阅的 1440×900 深色 PNG 基线 | `部分实现（无自动像素 diff CI）` | #167（已补采深色基线）；物理真机人工验收开放 #172 |
 | Windows 高对比度（`forced-colors`）与 200% DPI CSS | DESIGN-SYSTEM §9.2、[issue172-windows-manual-qa.md](../../testing/issue172-windows-manual-qa.md) | PR #179 新增 `forced-colors.css` 覆盖层与 200% DPI 收件箱 / 检查器吸顶工具栏 CSS 修正；空白人工 QA 模板已提交但未填写 | `部分实现（残余）` | PR #179；物理真机人工验收仍开放 #172，不得以自动测试替代 |
 
 ---

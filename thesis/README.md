@@ -9,6 +9,7 @@
 - `chapters/`：七章完整毕业论文正文（`00-abstract.md`、`01-introduction.md` ～ `07-conclusion.md`、`90-references.md`、`91-acknowledgements.md`、`92-appendix.md`）
 - `course-ch1-3/`：前三章课程进度提交快照（历史归档，原样保留，不随 Option 2 架构迁移覆盖）
 - `assets/`：插图目录（放入 `.png` 后在正文写 `![图4-1 说明](assets/fig4-1.png)`；图片未就位时会自动渲染虚线占位框）
+- `render_figures.mjs`：第 4 章学术架构图可复现生成脚本（基于 Playwright Chromium 与仓库离线 `NotoSansSC-Variable.woff2` 字体，2× DPI 输出 `thesis/assets/fig4-*.png`）
 - `build_docx.py`：`.docx` 构建脚本（输出至已加入 `.gitignore` 的 `thesis/dist/`）
 
 ## 环境准备与常用构建命令
@@ -25,6 +26,10 @@ python thesis/build_docx.py --meta .private/thesis-meta.json --pdf
 
 # 3. 仅导出指定章节草稿（如第 4、5 章，自动生成对应节选副标题）
 python thesis/build_docx.py --chapters 4 5 --out thesis/dist/thesis-ch4-5.docx
+
+# 4. 重新渲染第 4 章 4 张高 DPI 学术插图（PowerShell 下先清除 ELECTRON_RUN_AS_NODE）
+Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+node thesis/render_figures.mjs
 ```
 
 ## Markdown 写作约定
