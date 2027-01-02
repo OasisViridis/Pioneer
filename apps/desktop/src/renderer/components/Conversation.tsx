@@ -370,11 +370,7 @@ export function Conversation({
     if (command.kind === 'permission' && command.runtimeMode) {
       void pioneerStore
         .setRuntimeMode(session.id, command.runtimeMode)
-        .catch((error: unknown) => {
-          setComposerNotice(
-            error instanceof Error ? error.message : '切换运行权限模式失败',
-          );
-        });
+        .catch(() => undefined);
       setDraft('');
       return;
     }
@@ -391,10 +387,8 @@ export function Conversation({
     setComposerNotice(null);
     try {
       await pioneerStore.sendMessage(session.id, trimmed);
-    } catch (error: unknown) {
-      setComposerNotice(
-        error instanceof Error ? error.message : '发送消息失败',
-      );
+    } catch {
+      return;
     } finally {
       setSending(false);
     }
@@ -893,13 +887,7 @@ export function Conversation({
                                       instanceId: provider.instanceId,
                                       model: model.slug,
                                     })
-                                    .catch((error: unknown) => {
-                                      setComposerNotice(
-                                        error instanceof Error
-                                          ? error.message
-                                          : '切换模型失败',
-                                      );
-                                    });
+                                    .catch(() => undefined);
                                   setOpenMenu(null);
                                 }}
                               >
@@ -965,13 +953,7 @@ export function Conversation({
                               if (!supported) return;
                               void pioneerStore
                                 .setRuntimeMode(session.id, option.value)
-                                .catch((error: unknown) => {
-                                  setComposerNotice(
-                                    error instanceof Error
-                                      ? error.message
-                                      : '切换运行权限模式失败',
-                                  );
-                                });
+                                .catch(() => undefined);
                               setOpenMenu(null);
                             }}
                           >

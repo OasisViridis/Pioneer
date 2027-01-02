@@ -325,7 +325,7 @@ export function WorkspaceFilesPanel({
       : 'files';
 
   return (
-    <div className="module-content run-detail v22-panel-body">
+    <div className="module-content run-detail run-outputs v22-panel-body">
       <LocalTabs
         items={fileTabs}
         value={activeTab}

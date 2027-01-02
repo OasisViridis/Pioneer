@@ -147,6 +147,20 @@ function Segmented<T extends string>({
   );
 }
 
+function isLoopbackUrl(rawUrl: string): boolean {
+  try {
+    const { hostname } = new URL(rawUrl);
+    return (
+      hostname === '127.0.0.1' ||
+      hostname === 'localhost' ||
+      hostname === '[::1]' ||
+      hostname === '::1'
+    );
+  } catch {
+    return false;
+  }
+}
+
 export interface SettingsViewProps {
   settings: UseSettingsResult;
 }
@@ -215,6 +229,9 @@ export function SettingsView({
 
   const { preferences, updatePreferences, resetPreferences, saveStatus } =
     settings;
+  const isLoopbackConnection =
+    snapshot.connection !== null &&
+    isLoopbackUrl(snapshot.connection.httpBaseUrl);
 
   return (
     <section aria-labelledby="settings-title" className="settings-view">
@@ -453,9 +470,15 @@ export function SettingsView({
                   配对令牌：<code>{pairing.credential}</code>
                 </p>
                 <p className="settings-callout__next path-text">
-                  浏览器地址：{snapshot.connection.httpBaseUrl}/#token=
-                  {pairing.credential}
+                  {isLoopbackConnection ? '本机浏览器地址：' : '浏览器地址：'}
+                  {snapshot.connection.httpBaseUrl}/#token={pairing.credential}
                 </p>
+                {isLoopbackConnection ? (
+                  <p className="settings-callout__next">
+                    当前仅监听本机回环地址；跨设备远程访问需通过局域网或
+                    Tailscale 绑定地址启动服务端。
+                  </p>
+                ) : null}
               </div>
             ) : null}
 
