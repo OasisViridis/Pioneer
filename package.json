@@ -36,6 +36,7 @@
     "tokens:build": "node tools/design-tokens.mjs build",
     "tokens:check": "node tools/design-tokens.mjs check",
     "design:check": "pnpm tokens:check && pnpm design:types && pnpm design:assets && node tools/design-mappings.mjs && node --test tests/design-sync/*.test.mjs",
+    "design:visual:candidate": "playwright test --config tests/e2e/playwright.visual-candidate.config.ts",
     "design:acceptance": "pnpm check && node tools/design-mappings.mjs --require-complete",
     "design:types": "tsc --noEmit -p apps/desktop/design/tsconfig.json",
     "design:assets": "node tools/design-assets.mjs",

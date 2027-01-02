@@ -44,6 +44,9 @@
   --hazel-cover-mint-ink: #d5e5dc;
   --hazel-cover-rose: #302026;
   --hazel-cover-rose-ink: #eedae0;
+  --hazel-term: #0d0d0f;
+  --hazel-term-text: #ececef;
+  --hazel-term-muted: #9a9aa2;
 }
 
 /* ─── Scrollbars ─── */
@@ -99,7 +102,7 @@
 
 :root[data-theme='dark'] .project-poster--selected .project-poster__button {
   box-shadow:
-    0 0 0 2px var(--hazel-navy),
+    0 0 0 1.5px color-mix(in oklab, var(--hazel-navy) 58%, transparent),
     0 16px 32px -18px rgb(0 0 0 / 75%);
 }
 
@@ -332,6 +335,12 @@
     0 32px 76px -20px rgb(0 0 0 / 82%);
 }
 
+:root[data-theme='dark'] .v22-palette__search:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--hazel-control),
+    inset 0 -1px 0 var(--hazel-control);
+}
+
 :root[data-theme='dark'] .v22-inbox {
   box-shadow:
     0 0 0 1px var(--pioneer-border),
@@ -355,4 +364,189 @@
 
 :root[data-theme='dark'] .settings-seg__option:has(input:checked) {
   box-shadow: 0 1px 2px rgb(0 0 0 / 42%);
+}
+
+:root[data-theme='dark'] .button--primary:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ─── Connection status & pairing callout ─── */
+
+:root[data-theme='dark'] .settings-badge--ok {
+  border-color: color-mix(in oklab, var(--hazel-success-ink) 35%, transparent);
+}
+
+:root[data-theme='dark'] .settings-badge--bad {
+  border-color: color-mix(in oklab, var(--hazel-danger-ink) 38%, transparent);
+}
+
+:root[data-theme='dark'] .settings-callout {
+  background: var(--hazel-canvas);
+  border-color: var(--hazel-line);
+}
+
+:root[data-theme='dark'] .settings-callout code {
+  background: var(--hazel-tool-surface);
+  border: 1px solid var(--hazel-line);
+  border-radius: var(--pioneer-radius-5);
+  color: var(--hazel-ink);
+  font-family: var(--pioneer-font-mono);
+  font-size: 0.8125rem;
+  padding: 1px 6px;
+}
+
+/* ─── 4-state PermissionCard design preview ─── */
+
+:root[data-theme='dark'] .permission-card[data-state='Awaiting'] {
+  border-color: color-mix(in oklab, var(--hazel-gold) 45%, transparent);
+}
+
+:root[data-theme='dark']
+  .permission-card[data-state='Awaiting']
+  .permission-card__note {
+  background: var(--hazel-gold-soft);
+  border: 1px solid color-mix(in oklab, var(--hazel-gold) 30%, transparent);
+  color: var(--hazel-gold-ink-chip);
+}
+
+:root[data-theme='dark'] .permission-card[data-state='Denied'] {
+  border-color: color-mix(in oklab, var(--hazel-berry) 42%, transparent);
+}
+
+:root[data-theme='dark']
+  .permission-card[data-state='Denied']
+  .permission-card__message {
+  color: var(--hazel-berry);
+}
+
+:root[data-theme='dark']
+  .permission-card[data-state='Denied']
+  .permission-card__note {
+  background: var(--hazel-rose);
+  border: 1px solid color-mix(in oklab, var(--hazel-berry) 30%, transparent);
+  color: var(--hazel-berry);
+}
+
+:root[data-theme='dark'] .permission-card[data-state='Expired'] {
+  border-color: color-mix(in oklab, var(--hazel-gold) 32%, var(--hazel-line));
+}
+
+:root[data-theme='dark']
+  .permission-card[data-state='Expired']
+  .permission-card__message {
+  color: var(--hazel-gold-ink);
+}
+
+:root[data-theme='dark']
+  .permission-card[data-state='Expired']
+  .permission-card__note {
+  background: var(--hazel-warm);
+  border: 1px solid color-mix(in oklab, var(--hazel-gold) 24%, transparent);
+  color: var(--hazel-gold-ink);
+}
+
+:root[data-theme='dark'] .permission-card[data-state='Approved'] {
+  border-color: color-mix(in oklab, var(--hazel-success-ink) 38%, transparent);
+}
+
+:root[data-theme='dark']
+  .permission-card[data-state='Approved']
+  .permission-card__message {
+  color: var(--hazel-success-ink);
+}
+
+:root[data-theme='dark']
+  .permission-card[data-state='Approved']
+  .permission-card__note {
+  background: var(--hazel-mint);
+  border: 1px solid
+    color-mix(in oklab, var(--hazel-success-ink) 28%, transparent);
+  color: var(--hazel-success-ink);
+}
+
+:root[data-theme='dark'] .permission-card__action--primary:disabled {
+  opacity: 0.45;
+}
+
+/* ─── Bottom PTY Terminal drawer (Neutral Obsidian, zero cold-blue cast) ─── */
+
+:root[data-theme='dark'] .v22-terminal {
+  background: var(--hazel-term);
+  color: var(--hazel-term-text);
+  border-top-color: var(--hazel-line);
+}
+
+:root[data-theme='dark'] .v22-terminal__resize:hover::after,
+:root[data-theme='dark'] .v22-terminal__resize:focus-visible::after {
+  background: var(--hazel-control);
+}
+
+:root[data-theme='dark'] .v22-terminal__header {
+  border-bottom-color: rgb(255 255 255 / 7%);
+}
+
+:root[data-theme='dark'] .v22-terminal__icon,
+:root[data-theme='dark'] .v22-terminal__meta,
+:root[data-theme='dark'] .v22-terminal__placeholder {
+  color: var(--hazel-term-muted);
+}
+
+:root[data-theme='dark'] .v22-terminal__title,
+:root[data-theme='dark'] .v22-terminal__log,
+:root[data-theme='dark'] .v22-terminal__input {
+  color: var(--hazel-term-text);
+}
+
+:root[data-theme='dark'] .v22-terminal__action,
+:root[data-theme='dark'] .v22-terminal__run {
+  background: var(--hazel-tool-surface);
+  border: 1px solid var(--hazel-line);
+  color: var(--hazel-ink);
+}
+
+:root[data-theme='dark'] .v22-terminal__action:hover,
+:root[data-theme='dark'] .v22-terminal__run:hover:not(:disabled) {
+  background: color-mix(
+    in oklab,
+    var(--hazel-ink) 10%,
+    var(--hazel-tool-surface)
+  );
+  color: var(--hazel-ink);
+}
+
+:root[data-theme='dark'] .v22-terminal__close {
+  color: var(--hazel-secondary);
+}
+
+:root[data-theme='dark'] .v22-terminal__close:hover {
+  background: color-mix(in oklab, var(--hazel-ink) 8%, transparent);
+  color: var(--hazel-ink);
+}
+
+:root[data-theme='dark'] .v22-terminal__error {
+  color: var(--hazel-danger-ink);
+}
+
+:root[data-theme='dark'] .v22-terminal__form {
+  border-top-color: var(--hazel-line);
+  background: color-mix(in oklab, var(--hazel-canvas) 65%, var(--hazel-term));
+}
+
+:root[data-theme='dark'] .v22-terminal__form:focus-within {
+  border-top-color: var(--hazel-control);
+  box-shadow: inset 0 1px 0
+    color-mix(in oklab, var(--hazel-control) 55%, transparent);
+}
+
+:root[data-theme='dark'] .v22-terminal__prompt {
+  color: var(--hazel-success-ink);
+}
+
+:root[data-theme='dark'] .v22-terminal__input:focus-visible {
+  outline: none;
+}
+
+:root[data-theme='dark'] .v22-terminal__input::placeholder {
+  color: var(--hazel-term-muted);
 }

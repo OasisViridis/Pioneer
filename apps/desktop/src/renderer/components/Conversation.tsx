@@ -678,399 +678,420 @@ export function Conversation({
         </button>
       ) : null}
 
-      <div className="v22-composer-wrap" ref={composerMenuRef}>
-        {composerNotice ? (
-          <p role="alert" className="v22-banner v22-banner--warn">
-            {composerNotice}
-          </p>
-        ) : null}
+      <div className="v22-composer-dock">
+        <div className="v22-composer-wrap" ref={composerMenuRef}>
+          {composerNotice ? (
+            <p role="alert" className="v22-banner v22-banner--warn">
+              {composerNotice}
+            </p>
+          ) : null}
 
-        {slashTrigger ? (
-          <div
-            className="v22-composer-popover"
-            role="listbox"
-            aria-label="斜杠命令"
-          >
-            {slashTrigger.commands.map((command, idx) => (
-              <button
-                key={command.id}
-                type="button"
-                role="option"
-                aria-selected={idx === activeSlashIdx}
-                className={
-                  'v22-composer-popover__item' +
-                  (idx === activeSlashIdx
-                    ? ' v22-composer-popover__item--active'
-                    : '')
-                }
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  executeSlashCommand(command);
-                }}
-              >
-                <V22Icon
-                  name={SLASH_ICONS[command.command] ?? 'sparkle'}
-                  size={13}
-                />
-                <span className="v22-composer-popover__cmd">
-                  {command.command}
-                </span>
-                <span className="v22-composer-popover__desc">
-                  {command.label}
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : mentionTrigger && mentionResults.length > 0 ? (
-          <div
-            className="v22-composer-popover"
-            role="listbox"
-            aria-label="引用工作区文件"
-          >
-            {mentionResults.slice(0, 10).map((item, idx) => (
-              <button
-                key={item.path}
-                type="button"
-                role="option"
-                aria-selected={idx === activeMentionIdx}
-                className={
-                  'v22-composer-popover__item' +
-                  (idx === activeMentionIdx
-                    ? ' v22-composer-popover__item--active'
-                    : '')
-                }
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  insertMention(item.path);
-                }}
-              >
-                <V22Icon name="file" size={13} />
-                <span className="v22-composer-popover__cmd">{item.path}</span>
-                {item.summary ? (
-                  <span className="v22-composer-popover__desc">
-                    {item.summary}
-                  </span>
-                ) : null}
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        <div className="v22-composer">
-          <textarea
-            ref={composerInputRef}
-            aria-label="给 Agent 的消息"
-            className="v22-composer__input"
-            placeholder={
-              workspaceReadOnly
-                ? `在 ${session.project.name} 中提问或分析（只读保护）…`
-                : `在 ${session.project.name} 中描述任务…`
-            }
-            value={session.draft}
-            rows={2}
-            onChange={(event) => {
-              setDraft(event.currentTarget.value);
-              setCursorIndex(event.currentTarget.selectionStart);
-              setSlashIndex(0);
-              setMentionIndex(0);
-            }}
-            onClick={(event) => {
-              setCursorIndex(event.currentTarget.selectionStart);
-            }}
-            onKeyUp={(event) => {
-              setCursorIndex(event.currentTarget.selectionStart);
-            }}
-            onKeyDown={(event) => {
-              if (shouldIgnoreComposerShortcut(event.nativeEvent)) return;
-              if (slashTrigger) {
-                if (event.key === 'ArrowDown') {
-                  event.preventDefault();
-                  setSlashIndex(
-                    (idx) => (idx + 1) % slashTrigger.commands.length,
-                  );
-                  return;
-                }
-                if (event.key === 'ArrowUp') {
-                  event.preventDefault();
-                  setSlashIndex(
-                    (idx) =>
-                      (idx - 1 + slashTrigger.commands.length) %
-                      slashTrigger.commands.length,
-                  );
-                  return;
-                }
-                if (event.key === 'Enter' || event.key === 'Tab') {
-                  event.preventDefault();
-                  const cmd = slashTrigger.commands[activeSlashIdx];
-                  if (cmd) executeSlashCommand(cmd);
-                  return;
-                }
-              }
-              if (mentionTrigger && mentionResults.length > 0) {
-                if (event.key === 'ArrowDown') {
-                  event.preventDefault();
-                  setMentionIndex((idx) => (idx + 1) % mentionResults.length);
-                  return;
-                }
-                if (event.key === 'ArrowUp') {
-                  event.preventDefault();
-                  setMentionIndex(
-                    (idx) =>
-                      (idx - 1 + mentionResults.length) % mentionResults.length,
-                  );
-                  return;
-                }
-                if (event.key === 'Enter' || event.key === 'Tab') {
-                  event.preventDefault();
-                  const picked = mentionResults[activeMentionIdx];
-                  if (picked) insertMention(picked.path);
-                  return;
-                }
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  setDismissedMentionKey(mentionTriggerKey);
-                  return;
-                }
-              }
-              const shouldSubmit =
-                sendShortcut === 'enter'
-                  ? event.key === 'Enter' &&
-                    !event.shiftKey &&
-                    !event.ctrlKey &&
-                    !event.metaKey
-                  : event.key === 'Enter' && (event.ctrlKey || event.metaKey);
-              if (shouldSubmit) {
-                event.preventDefault();
-                void submitPrompt();
-              }
-            }}
-          />
-
-          <div className="v22-composer__bar">
-            <div className="v22-composer__controls">
-              <div className="v22-menu-anchor">
+          {slashTrigger ? (
+            <div
+              className="v22-composer-popover"
+              role="listbox"
+              aria-label="斜杠命令"
+            >
+              {slashTrigger.commands.map((command, idx) => (
                 <button
+                  key={command.id}
                   type="button"
-                  className="v22-pill-btn"
-                  aria-haspopup="menu"
-                  aria-expanded={openMenu === 'model'}
-                  onClick={() => {
-                    setOpenMenu((current) =>
-                      current === 'model' ? null : 'model',
-                    );
-                  }}
-                >
-                  <V22Icon name="sparkle" size={12} />
-                  <span>
-                    {currentProvider?.displayName ?? session.providerInstanceId}{' '}
-                    · {modelLabel}
-                  </span>
-                  <V22Icon name="down" size={10} />
-                </button>
-                {openMenu === 'model' ? (
-                  <div
-                    role="menu"
-                    aria-label="选择驱动与模型"
-                    className="v22-composer-menu"
-                  >
-                    {appSnapshot.providers.map((provider) => (
-                      <div key={provider.instanceId}>
-                        <div className="v22-composer-menu__group">
-                          {provider.displayName}（{provider.driver}）
-                        </div>
-                        {provider.models.slice(0, 8).map((model) => {
-                          const selected =
-                            provider.instanceId ===
-                              session.modelSelection.instanceId &&
-                            model.slug === session.modelSelection.model;
-                          return (
-                            <button
-                              key={`${provider.instanceId}:${model.slug}`}
-                              type="button"
-                              role="menuitemradio"
-                              aria-checked={selected}
-                              className="v22-composer-menu__item"
-                              onClick={() => {
-                                void pioneerStore
-                                  .setModelSelection(session.id, {
-                                    instanceId: provider.instanceId,
-                                    model: model.slug,
-                                  })
-                                  .catch((error: unknown) => {
-                                    setComposerNotice(
-                                      error instanceof Error
-                                        ? error.message
-                                        : '切换模型失败',
-                                    );
-                                  });
-                                setOpenMenu(null);
-                              }}
-                            >
-                              <span>{model.shortName ?? model.name}</span>
-                              {selected ? (
-                                <V22Icon name="check" size={12} />
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="v22-menu-anchor">
-                <button
-                  type="button"
-                  className="v22-pill-btn"
-                  aria-haspopup="menu"
-                  aria-expanded={openMenu === 'mode'}
-                  disabled={workspaceReadOnly}
-                  title={
-                    workspaceReadOnly
-                      ? '只读工作区不允许切换为自动写入模式'
-                      : '切换运行权限模式'
+                  role="option"
+                  aria-selected={idx === activeSlashIdx}
+                  className={
+                    'v22-composer-option' +
+                    (idx === activeSlashIdx
+                      ? ' v22-composer-option--active'
+                      : '')
                   }
-                  onClick={() => {
-                    setOpenMenu((current) =>
-                      current === 'mode' ? null : 'mode',
-                    );
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    executeSlashCommand(command);
                   }}
                 >
                   <V22Icon
-                    name={workspaceReadOnly ? 'lock' : 'shield'}
-                    size={12}
+                    name={SLASH_ICONS[command.command] ?? 'sparkle'}
+                    size={13}
+                    className="v22-composer-option__icon"
                   />
-                  <span>{modeLabel}</span>
-                  {!workspaceReadOnly ? (
-                    <V22Icon name="down" size={10} />
+                  <span className="v22-composer-option__cmd">
+                    {command.command}
+                  </span>
+                  <span className="v22-composer-option__label">
+                    {command.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : mentionTrigger && mentionResults.length > 0 ? (
+            <div
+              className="v22-composer-popover"
+              role="listbox"
+              aria-label="引用工作区文件"
+            >
+              {mentionResults.slice(0, 10).map((item, idx) => (
+                <button
+                  key={item.path}
+                  type="button"
+                  role="option"
+                  aria-selected={idx === activeMentionIdx}
+                  className={
+                    'v22-composer-option' +
+                    (idx === activeMentionIdx
+                      ? ' v22-composer-option--active'
+                      : '')
+                  }
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    insertMention(item.path);
+                  }}
+                >
+                  <V22Icon
+                    name="file"
+                    size={13}
+                    className="v22-composer-option__icon"
+                  />
+                  <span className="v22-composer-option__path">{item.path}</span>
+                  {item.summary ? (
+                    <span className="v22-composer-option__label">
+                      {item.summary}
+                    </span>
                   ) : null}
                 </button>
-                {openMenu === 'mode' && !workspaceReadOnly ? (
-                  <div
-                    role="menu"
-                    aria-label="选择运行权限模式"
-                    className="v22-composer-menu"
-                  >
-                    {RUNTIME_MODE_OPTIONS.map((option) => {
-                      const supported =
-                        supportedRuntimeModes === undefined ||
-                        supportedRuntimeModes.length === 0 ||
-                        supportedRuntimeModes.includes(option.value);
-                      return (
-                        <button
-                          key={option.value}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={session.runtimeMode === option.value}
-                          disabled={!supported}
-                          title={
-                            supported ? option.detail : '当前驱动不支持此模式'
-                          }
-                          className="v22-composer-menu__item"
-                          onClick={() => {
-                            if (!supported) return;
-                            void pioneerStore
-                              .setRuntimeMode(session.id, option.value)
-                              .catch((error: unknown) => {
-                                setComposerNotice(
-                                  error instanceof Error
-                                    ? error.message
-                                    : '切换运行权限模式失败',
-                                );
-                              });
-                            setOpenMenu(null);
-                          }}
-                        >
-                          <span>
-                            <strong>{option.label}</strong>
-                            <small>
-                              {' '}
-                              ·{' '}
-                              {supported
-                                ? option.detail
-                                : '当前驱动不支持此模式'}
-                            </small>
-                          </span>
-                          {session.runtimeMode === option.value ? (
-                            <V22Icon name="check" size={12} />
-                          ) : null}
-                        </button>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="composer v22-composer">
+            <textarea
+              ref={composerInputRef}
+              aria-label="给 Agent 的消息"
+              className="v22-composer__input"
+              placeholder={
+                workspaceReadOnly
+                  ? `在 ${session.project.name} 中提问或分析（只读保护）…`
+                  : `在 ${session.project.name} 中描述任务…`
+              }
+              value={session.draft}
+              rows={2}
+              onChange={(event) => {
+                setDraft(event.currentTarget.value);
+                setCursorIndex(event.currentTarget.selectionStart);
+                setSlashIndex(0);
+                setMentionIndex(0);
+              }}
+              onClick={(event) => {
+                setCursorIndex(event.currentTarget.selectionStart);
+              }}
+              onKeyUp={(event) => {
+                setCursorIndex(event.currentTarget.selectionStart);
+              }}
+              onKeyDown={(event) => {
+                if (shouldIgnoreComposerShortcut(event.nativeEvent)) return;
+                if (slashTrigger) {
+                  if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    setSlashIndex(
+                      (idx) => (idx + 1) % slashTrigger.commands.length,
+                    );
+                    return;
+                  }
+                  if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    setSlashIndex(
+                      (idx) =>
+                        (idx - 1 + slashTrigger.commands.length) %
+                        slashTrigger.commands.length,
+                    );
+                    return;
+                  }
+                  if (event.key === 'Enter' || event.key === 'Tab') {
+                    event.preventDefault();
+                    const cmd = slashTrigger.commands[activeSlashIdx];
+                    if (cmd) executeSlashCommand(cmd);
+                    return;
+                  }
+                }
+                if (mentionTrigger && mentionResults.length > 0) {
+                  if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    setMentionIndex((idx) => (idx + 1) % mentionResults.length);
+                    return;
+                  }
+                  if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    setMentionIndex(
+                      (idx) =>
+                        (idx - 1 + mentionResults.length) %
+                        mentionResults.length,
+                    );
+                    return;
+                  }
+                  if (event.key === 'Enter' || event.key === 'Tab') {
+                    event.preventDefault();
+                    const picked = mentionResults[activeMentionIdx];
+                    if (picked) insertMention(picked.path);
+                    return;
+                  }
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    setDismissedMentionKey(mentionTriggerKey);
+                    return;
+                  }
+                }
+                const shouldSubmit =
+                  sendShortcut === 'enter'
+                    ? event.key === 'Enter' &&
+                      !event.shiftKey &&
+                      !event.ctrlKey &&
+                      !event.metaKey
+                    : event.key === 'Enter' && (event.ctrlKey || event.metaKey);
+                if (shouldSubmit) {
+                  event.preventDefault();
+                  void submitPrompt();
+                }
+              }}
+            />
+
+            <footer className="v22-composer__footer">
+              <div className="v22-composer__controls">
+                <div className="v22-menu-anchor">
+                  <button
+                    type="button"
+                    className={
+                      'v22-chip-btn' +
+                      (openMenu === 'model' ? ' v22-chip-btn--open' : '')
+                    }
+                    aria-haspopup="menu"
+                    aria-expanded={openMenu === 'model'}
+                    onClick={() => {
+                      setOpenMenu((current) =>
+                        current === 'model' ? null : 'model',
                       );
-                    })}
-                  </div>
-                ) : null}
+                    }}
+                  >
+                    <V22Icon name="sparkle" size={12} />
+                    <span>
+                      {currentProvider?.displayName ??
+                        session.providerInstanceId}{' '}
+                      · {modelLabel}
+                    </span>
+                    <V22Icon name="down" size={10} />
+                  </button>
+                  {openMenu === 'model' ? (
+                    <div
+                      role="menu"
+                      aria-label="选择驱动与模型"
+                      className="v22-composer-menu"
+                    >
+                      {appSnapshot.providers.map((provider) => (
+                        <div key={provider.instanceId}>
+                          <div className="v22-composer-menu__group">
+                            {provider.displayName}（{provider.driver}）
+                          </div>
+                          {provider.models.slice(0, 8).map((model) => {
+                            const selected =
+                              provider.instanceId ===
+                                session.modelSelection.instanceId &&
+                              model.slug === session.modelSelection.model;
+                            return (
+                              <button
+                                key={`${provider.instanceId}:${model.slug}`}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={selected}
+                                className="v22-composer-menu__item"
+                                onClick={() => {
+                                  void pioneerStore
+                                    .setModelSelection(session.id, {
+                                      instanceId: provider.instanceId,
+                                      model: model.slug,
+                                    })
+                                    .catch((error: unknown) => {
+                                      setComposerNotice(
+                                        error instanceof Error
+                                          ? error.message
+                                          : '切换模型失败',
+                                      );
+                                    });
+                                  setOpenMenu(null);
+                                }}
+                              >
+                                <span>{model.shortName ?? model.name}</span>
+                                {selected ? (
+                                  <V22Icon name="check" size={12} />
+                                ) : null}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="v22-menu-anchor">
+                  <button
+                    type="button"
+                    className={
+                      'v22-chip-btn' +
+                      (openMenu === 'mode' ? ' v22-chip-btn--open' : '') +
+                      (effectiveMode === 'approval-required'
+                        ? ' v22-chip-btn--ask'
+                        : '')
+                    }
+                    aria-haspopup="menu"
+                    aria-expanded={openMenu === 'mode'}
+                    disabled={workspaceReadOnly}
+                    title={
+                      workspaceReadOnly
+                        ? '只读工作区不允许切换为自动写入模式'
+                        : '切换运行权限模式'
+                    }
+                    onClick={() => {
+                      setOpenMenu((current) =>
+                        current === 'mode' ? null : 'mode',
+                      );
+                    }}
+                  >
+                    <V22Icon
+                      name={workspaceReadOnly ? 'lock' : 'shield'}
+                      size={12}
+                    />
+                    <span>{modeLabel}</span>
+                    {!workspaceReadOnly ? (
+                      <V22Icon name="down" size={10} />
+                    ) : null}
+                  </button>
+                  {openMenu === 'mode' && !workspaceReadOnly ? (
+                    <div
+                      role="menu"
+                      aria-label="选择运行权限模式"
+                      className="v22-composer-menu"
+                    >
+                      {RUNTIME_MODE_OPTIONS.map((option) => {
+                        const supported =
+                          supportedRuntimeModes === undefined ||
+                          supportedRuntimeModes.length === 0 ||
+                          supportedRuntimeModes.includes(option.value);
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={session.runtimeMode === option.value}
+                            disabled={!supported}
+                            title={
+                              supported ? option.detail : '当前驱动不支持此模式'
+                            }
+                            className="v22-composer-menu__item"
+                            onClick={() => {
+                              if (!supported) return;
+                              void pioneerStore
+                                .setRuntimeMode(session.id, option.value)
+                                .catch((error: unknown) => {
+                                  setComposerNotice(
+                                    error instanceof Error
+                                      ? error.message
+                                      : '切换运行权限模式失败',
+                                  );
+                                });
+                              setOpenMenu(null);
+                            }}
+                          >
+                            <span>
+                              <strong>{option.label}</strong>
+                              <small>
+                                {' '}
+                                ·{' '}
+                                {supported
+                                  ? option.detail
+                                  : '当前驱动不支持此模式'}
+                              </small>
+                            </span>
+                            {session.runtimeMode === option.value ? (
+                              <V22Icon name="check" size={12} />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+
+                <span
+                  className={
+                    'v22-context-ring' +
+                    (contextRing.warn ? ' v22-context-ring--warn' : '')
+                  }
+                  title={`上下文占用 ${String(contextRing.percent)}%`}
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 18 18"
+                    className="v22-context-ring__svg"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      cx="9"
+                      cy="9"
+                      r={ringRadius}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeOpacity="0.2"
+                      strokeWidth="2"
+                    />
+                    <circle
+                      cx="9"
+                      cy="9"
+                      r={ringRadius}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={
+                        ringCircumference * (1 - contextRing.percent / 100)
+                      }
+                    />
+                  </svg>
+                </span>
               </div>
 
-              <span
-                className="v22-ctx-ring"
-                title={`上下文占用 ${String(contextRing.percent)}%`}
-              >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 18 18"
-                  aria-hidden="true"
-                >
-                  <circle
-                    cx="9"
-                    cy="9"
-                    r={ringRadius}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeOpacity="0.2"
-                    strokeWidth="2"
-                  />
-                  <circle
-                    cx="9"
-                    cy="9"
-                    r={ringRadius}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeDasharray={ringCircumference}
-                    strokeDashoffset={
-                      ringCircumference * (1 - contextRing.percent / 100)
-                    }
-                    transform="rotate(-90 9 9)"
-                  />
-                </svg>
-              </span>
-            </div>
-
-            <div className="v22-composer__submit">
-              {isRunActive ? (
-                <button
-                  type="button"
-                  className="button v22-stop-btn"
-                  onClick={() => {
-                    void pioneerStore
-                      .stopThread(session.id)
-                      .catch((error: unknown) => {
-                        setComposerNotice(
-                          error instanceof Error
-                            ? error.message
-                            : '停止运行失败',
-                        );
-                      });
-                  }}
-                >
-                  停止
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="button button--primary v22-send-btn"
-                  disabled={sending || session.draft.trim().length === 0}
-                  onClick={() => {
-                    void submitPrompt();
-                  }}
-                >
-                  <V22Icon name="send" size={13} />
-                  <span>{sending ? '发送中…' : '发送'}</span>
-                </button>
-              )}
-            </div>
+              <div className="v22-composer__submit">
+                {isRunActive ? (
+                  <button
+                    type="button"
+                    className="button v22-stop-btn"
+                    onClick={() => {
+                      void pioneerStore
+                        .stopThread(session.id)
+                        .catch((error: unknown) => {
+                          setComposerNotice(
+                            error instanceof Error
+                              ? error.message
+                              : '停止运行失败',
+                          );
+                        });
+                    }}
+                  >
+                    停止
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="button button--primary v22-save-btn"
+                    disabled={sending || session.draft.trim().length === 0}
+                    onClick={() => {
+                      void submitPrompt();
+                    }}
+                  >
+                    <V22Icon name="send" size={13} />
+                    <span>{sending ? '发送中…' : '发送'}</span>
+                  </button>
+                )}
+              </div>
+            </footer>
           </div>
         </div>
       </div>

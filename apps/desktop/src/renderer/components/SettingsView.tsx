@@ -574,16 +574,14 @@ export function SettingsView({
             支持全局导航，输入法选词时自动忽略
           </span>
         </div>
-        <dl className="settings-shortcuts__grid">
+        <ul className="settings-shortcuts__grid">
           {SHORTCUT_REFERENCE.map((item) => (
-            <div key={item.label} className="settings-shortcuts__row">
-              <dt>{item.label}</dt>
-              <dd>
-                <kbd className="v22-kbd">{item.keys}</kbd>
-              </dd>
-            </div>
+            <li key={item.label} className="settings-shortcuts__item">
+              <span>{item.label}</span>
+              <kbd className="v22-kbd">{item.keys}</kbd>
+            </li>
           ))}
-        </dl>
+        </ul>
       </section>
 
       <section
@@ -591,7 +589,7 @@ export function SettingsView({
         className="settings-permission-preview"
       >
         <h2 id="settings-permission-preview-title">权限卡 · 设计预览</h2>
-        <div className="settings-permission-grid">
+        <div className="settings-permission-preview__grid">
           {permissionPreviewStates.map((state) => (
             <PermissionCard
               key={state}
