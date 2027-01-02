@@ -1,17 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type {
-  Session,
   SessionTabId,
   SessionTriageStatus,
   SessionWorkspaceState,
-} from '../../apps/desktop/src/shared/contracts/session-workspace';
-import type { SessionRunRecord } from '../../apps/desktop/src/shared/contracts/session-run-history';
-import { createDockLayout } from '../../apps/desktop/src/shared/docking';
-import {
-  loadRecord,
-  SESSION_STATE_VERSION,
-  SessionStateRecordSchema,
-} from '../../apps/desktop/src/shared/session-state';
+} from '../../apps/desktop/src/shared/contracts/workspace';
 import {
   initialSessionWorkspaceState,
   sessionWorkspaceReducer,
@@ -52,54 +44,6 @@ const project = {
   coverSeed: 'alpha',
 };
 
-const runRecord: SessionRunRecord = {
-  runId: 'run:kept',
-  task: 'keep this run',
-  status: 'completed',
-  failureCode: null,
-  startedAt: '2026-10-25T00:00:00.000Z',
-  endedAt: '2026-10-25T00:00:01.000Z',
-  stopRequestedAt: null,
-  resultText: 'kept result',
-  truncated: false,
-};
-
-function sessionWithoutTriage(): Session {
-  return {
-    id: 'session:alpha',
-    project,
-    title: 'Alpha session',
-    customTitle: false,
-    lastActivityAt: null,
-    draft: '',
-    messages: ['kept message'],
-    dock: createDockLayout('focus'),
-    savedDock: null,
-    layoutHistory: null,
-    outputTab: 'preview',
-    runHistory: [runRecord],
-    runRevision: 0,
-    lastRunView: null,
-    branchOrigin: null,
-  };
-}
-
-function recordWithSession(session: Session): SessionWorkspaceState {
-  return {
-    sessions: [session],
-    openSessionIds: [session.id],
-    activeTabId: session.id,
-    mruTabIds: [session.id, 'library'],
-  };
-}
-
-function v8Record() {
-  return {
-    version: 8,
-    state: recordWithSession(sessionWithoutTriage()),
-  };
-}
-
 function sessionWithMessages(): SessionWorkspaceState {
   let state = sessionWorkspaceReducer(initialSessionWorkspaceState, {
     type: 'CREATE_SESSION',
@@ -115,113 +59,11 @@ function sessionWithMessages(): SessionWorkspaceState {
     type: 'SAVE_MESSAGE',
     id: 'session:source',
   });
-  state = sessionWorkspaceReducer(state, {
-    type: 'RECORD_RUN',
-    id: 'session:source',
-    record: runRecord,
-  });
   return state;
 }
 
-describe('session triage persistence v8 -> v9 (#141)', () => {
-  it('loads a v8 record as v9 without expanding byte size and defaults triage to active', () => {
-    const old = v8Record();
-    const bytes = JSON.stringify(old);
-    const restored = loadRecord(old);
-    expect(SESSION_STATE_VERSION).toBe(9);
-    expect(restored.version).toBe(9);
-    const session = restored.state.sessions[0];
-    if (!session) throw new Error('Expected restored session.');
-    expect(session.triage).toBeUndefined();
-    expect(session.triageUpdatedAt).toBeUndefined();
-    expect(triageStatusOf(session)).toBe('active');
-    expect(triageUpdatedAtOf(session)).toBeNull();
-    expect(session.messages).toEqual(['kept message']);
-    expect(session.runHistory).toEqual([runRecord]);
-    expect(session.branchOrigin).toBeNull();
-    expect(JSON.stringify(old)).toBe(bytes);
-    expect(JSON.stringify(restored).length).toBe(bytes.length);
-    expect(SessionStateRecordSchema.parse(restored)).toEqual(restored);
-  });
-
-  it('rejects v9-only triage fields inside a strict v8 record', () => {
-    const invalidV8 = {
-      version: 8,
-      state: recordWithSession({
-        ...sessionWithoutTriage(),
-        triage: 'snoozed',
-      }),
-    };
-    expect(() => loadRecord(invalidV8)).toThrow();
-  });
-
-  it('loads a v9 record that omits optional triage fields without expanding it', () => {
-    const restored = loadRecord({
-      version: 9,
-      state: recordWithSession(sessionWithoutTriage()),
-    });
-    const session = restored.state.sessions[0];
-    if (!session) throw new Error('Expected restored session.');
-    expect(session.triage).toBeUndefined();
-    expect(triageStatusOf(session)).toBe('active');
-    expect(triageUpdatedAtOf(session)).toBeNull();
-  });
-
-  it('round-trips every triage status with its timestamp', () => {
-    for (const [triage, triageUpdatedAt] of [
-      ['active', 1_000],
-      ['snoozed', 2_000],
-      ['settled', 3_000],
-    ] as const) {
-      const session: Session = {
-        ...sessionWithoutTriage(),
-        triage,
-        triageUpdatedAt,
-      };
-      const record = {
-        version: SESSION_STATE_VERSION,
-        state: recordWithSession(session),
-      };
-      const parsed = SessionStateRecordSchema.parse(record);
-      expect(parsed.state.sessions[0]?.triage).toBe(triage);
-      expect(parsed.state.sessions[0]?.triageUpdatedAt).toBe(triageUpdatedAt);
-      expect(loadRecord(record)).toEqual(parsed);
-    }
-  });
-
-  it('rejects unknown triage values and non-finite timestamps', () => {
-    for (const invalid of [
-      { triage: 'archived' },
-      { triage: 'ACTIVE' },
-      { triage: null },
-      { triageUpdatedAt: Number.POSITIVE_INFINITY },
-      { triageUpdatedAt: Number.NEGATIVE_INFINITY },
-      { triageUpdatedAt: Number.NaN },
-      { triageUpdatedAt: -1 },
-      { triageUpdatedAt: Number.MAX_SAFE_INTEGER },
-    ]) {
-      const session = {
-        ...sessionWithoutTriage(),
-        ...invalid,
-      } as unknown as Session;
-      expect(() =>
-        SessionStateRecordSchema.parse({
-          version: SESSION_STATE_VERSION,
-          state: recordWithSession(session),
-        }),
-      ).toThrow();
-      expect(() =>
-        loadRecord({
-          version: 8,
-          state: recordWithSession(session),
-        }),
-      ).toThrow();
-    }
-  });
-});
-
 describe('triage transitions and one-step undo', () => {
-  it('updates status and timestamp without dropping messages or run history', () => {
+  it('updates status and timestamp without dropping messages', () => {
     let state = sessionWithMessages();
     const before = state.sessions[0];
     if (!before) throw new Error('Expected created session');
@@ -242,7 +84,6 @@ describe('triage transitions and one-step undo', () => {
     expect(snoozed.triage).toBe('snoozed');
     expect(snoozed.triageUpdatedAt).toBe(4_000);
     expect(snoozed.messages).toEqual(['kept message']);
-    expect(snoozed.runHistory).toEqual([runRecord]);
     expect(state.sessions).toHaveLength(1);
 
     const nextSnapshot = createTriageUndoSnapshot(snoozed);
@@ -261,13 +102,11 @@ describe('triage transitions and one-step undo', () => {
     expect(restored?.triage).toBe('snoozed');
     expect(restored?.triageUpdatedAt).toBe(4_000);
     expect(restored?.messages).toEqual(['kept message']);
-    expect(restored?.runHistory).toEqual([runRecord]);
 
     const original = undoLastTriage(undone, snapshot);
     expect(original.sessions[0]?.triage).toBe('active');
     expect(original.sessions[0]?.triageUpdatedAt).toBeNull();
     expect(original.sessions[0]?.messages).toEqual(['kept message']);
-    expect(original.sessions[0]?.runHistory).toEqual([runRecord]);
   });
 
   it('wires triage actions through the workspace reducer and fails closed on invalid input', () => {
@@ -283,7 +122,6 @@ describe('triage transitions and one-step undo', () => {
     expect(session.triage).toBe('settled');
     expect(session.triageUpdatedAt).toBe(9_000);
     expect(session.messages).toEqual(['kept message']);
-    expect(session.runHistory).toEqual([runRecord]);
 
     const snapshot = createTriageUndoSnapshot({
       ...session,

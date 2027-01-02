@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.t3.json",
+  "compilerOptions": {},
+  "include": ["src"]
+}

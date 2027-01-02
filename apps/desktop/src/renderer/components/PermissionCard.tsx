@@ -58,6 +58,10 @@ export interface PermissionCardProps {
   note?: string;
   /** Preview surfaces disable the controls until a real approval flow exists. */
   disabled?: boolean;
+  /** Optional title override for non-read runtime requests. */
+  titleOverride?: string;
+  /** Optional message override for non-read runtime requests. */
+  messageOverride?: string;
 }
 
 /**
@@ -74,6 +78,8 @@ export function PermissionCard({
   onAction,
   note,
   disabled = false,
+  titleOverride,
+  messageOverride,
 }: PermissionCardProps) {
   const titleId = useId();
   const copy = STATES[state];
@@ -86,9 +92,9 @@ export function PermissionCard({
       {note ? <p className="permission-card__note">{note}</p> : null}
       <header className="permission-card__header">
         <p className="permission-card__eyebrow">权限确认</p>
-        <h2 id={titleId}>{copy.title}</h2>
+        <h2 id={titleId}>{titleOverride ?? copy.title}</h2>
         <p className="permission-card__message" aria-live="polite">
-          {copy.message}
+          {messageOverride ?? copy.message}
         </p>
       </header>
       <dl className="permission-card__details">

@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONTEXT_RING_WARN_PERCENT,
-  ENGINEERING_EXCLUDED_SLASH_COMMANDS,
   SLASH_COMMANDS,
   applyMentionSelection,
   computeContextRingUsage,
   filterMentionCandidates,
   filterSlashCommands,
-  isSlashCommandExcluded,
   parseMentionTrigger,
   parseSlashTrigger,
   resolveSlashCommand,
@@ -41,31 +39,21 @@ import {
 } from '../../apps/desktop/src/renderer/state/inspector-ui-store';
 
 describe('V22 composer commands and triggers', () => {
-  it('exposes only engineering-safe slash commands and excludes demo-only ones', () => {
+  it('exposes the V22 panel, terminal, runtime-mode and thread slash commands', () => {
     const commands = SLASH_COMMANDS.map((command) => command.command);
     expect(commands).toEqual([
       '/改动',
       '/预览',
-      '/产物',
+      '/文件',
       '/日志',
       '/上下文',
       '/能力',
-      '/只读',
-      '/写入前询问',
+      '/终端',
+      '/完全访问',
+      '/自动审查',
+      '/逐次询问',
       '/分叉',
     ]);
-    expect(ENGINEERING_EXCLUDED_SLASH_COMMANDS).toEqual([
-      '/自动',
-      '/终端',
-      '/验收',
-    ]);
-    for (const excluded of ['/自动', '/终端', '/验收']) {
-      expect(commands).not.toContain(excluded);
-      expect(isSlashCommandExcluded(excluded)).toBe(true);
-      expect(filterSlashCommands(excluded)).toEqual([]);
-      expect(resolveSlashCommand(excluded)).toBeNull();
-      expect(parseSlashTrigger(excluded, excluded.length)).toBeNull();
-    }
 
     const surfaces = Object.fromEntries(
       SLASH_COMMANDS.filter((command) => command.kind === 'panel').map(
@@ -75,18 +63,26 @@ describe('V22 composer commands and triggers', () => {
     expect(surfaces).toEqual({
       '/改动': 'diff',
       '/预览': 'preview',
-      '/产物': 'preview',
+      '/文件': 'preview',
       '/日志': 'logs',
       '/上下文': 'context',
       '/能力': 'capabilities',
     });
-    expect(resolveSlashCommand('/只读')).toMatchObject({
-      kind: 'permission',
-      permissionMode: 'read_only',
+    expect(resolveSlashCommand('/终端')).toMatchObject({
+      kind: 'terminal',
+      action: 'terminal',
     });
-    expect(resolveSlashCommand('/写入前询问 ')).toMatchObject({
+    expect(resolveSlashCommand('/完全访问')).toMatchObject({
       kind: 'permission',
-      permissionMode: 'workspace_write',
+      runtimeMode: 'full-access',
+    });
+    expect(resolveSlashCommand('/自动审查')).toMatchObject({
+      kind: 'permission',
+      runtimeMode: 'auto',
+    });
+    expect(resolveSlashCommand('/逐次询问 ')).toMatchObject({
+      kind: 'permission',
+      runtimeMode: 'approval-required',
     });
     expect(resolveSlashCommand('/分叉')).toMatchObject({
       kind: 'thread',
@@ -107,8 +103,11 @@ describe('V22 composer commands and triggers', () => {
     expect(
       parseSlashTrigger('/改', 2)?.commands.map((command) => command.command),
     ).toEqual(['/改动']);
-    expect(parseSlashTrigger('/写', 2)?.commands.map((c) => c.command)).toEqual(
-      ['/写入前询问'],
+    expect(parseSlashTrigger('/终', 2)?.commands.map((c) => c.command)).toEqual(
+      ['/终端'],
+    );
+    expect(parseSlashTrigger('/自', 2)?.commands.map((c) => c.command)).toEqual(
+      ['/自动审查'],
     );
     expect(filterSlashCommands('').map((command) => command.command)).toEqual(
       commandsOf(SLASH_COMMANDS),

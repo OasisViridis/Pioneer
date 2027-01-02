@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.t3.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ],
+    "lib": [
+      "ESNext",
+      "esnext.disposable"
+    ]
+  },
+  "include": ["src", "smoke.ts"]
+}

@@ -1,7 +1,7 @@
 import {
   LIBRARY_TAB_ID,
   type SessionTabId,
-} from '../../shared/contracts/session-workspace';
+} from '../../shared/contracts/workspace';
 
 export type NavigationTarget = SessionTabId;
 

@@ -1,8 +1,5 @@
 import type { CSSProperties } from 'react';
-import type {
-  Session,
-  SessionId,
-} from '../../shared/contracts/session-workspace';
+import type { Session, SessionId } from '../../shared/contracts/workspace';
 import {
   projectCoverKind,
   relativeTime,

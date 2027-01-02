@@ -1,27 +1,41 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC_CHANNELS, type PioneerDesktopApi } from '../shared/contracts/ipc';
-import type { CatalogResult } from '../shared/contracts/catalog';
+
+import {
+  DESKTOP_IPC_CHANNELS,
+  type DesktopAppInfo,
+  type PioneerDesktopBridge,
+  type ServerConnectionInfo,
+} from '../shared/contracts/desktop-bridge';
+import type { ThemePreference } from '../shared/contracts/settings';
 import { bootstrapInitialTheme } from './initial-theme';
-import { createSessionApi } from './session-api';
-import { createRunApi } from './run-api';
-import { createSettingsApi } from './settings-api';
-import { createWriteApi } from './write-api';
+import { createWindowApi } from './window-api';
 
 bootstrapInitialTheme(process.argv);
 
-const api: PioneerDesktopApi = {
-  ...createSessionApi(ipcRenderer),
-  ...createRunApi(ipcRenderer),
-  ...createWriteApi(ipcRenderer),
-  settings: createSettingsApi(ipcRenderer),
-  getCatalog: () =>
-    ipcRenderer.invoke(IPC_CHANNELS.getCatalog) as Promise<CatalogResult>,
-  rescan: () =>
-    ipcRenderer.invoke(IPC_CHANNELS.rescan) as Promise<CatalogResult>,
-  selectRoot: () =>
+const bridge: PioneerDesktopBridge = {
+  getServerConnection: () =>
     ipcRenderer.invoke(
-      IPC_CHANNELS.selectRoot,
-    ) as Promise<CatalogResult | null>,
+      DESKTOP_IPC_CHANNELS.getServerConnection,
+    ) as Promise<ServerConnectionInfo>,
+  selectDirectory: () =>
+    ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.selectDirectory) as Promise<
+      string | null
+    >,
+  revealPath: (targetPath: string) =>
+    ipcRenderer.invoke(
+      DESKTOP_IPC_CHANNELS.revealPath,
+      targetPath,
+    ) as Promise<boolean>,
+  setThemePreference: (theme: ThemePreference) =>
+    ipcRenderer.invoke(
+      DESKTOP_IPC_CHANNELS.setThemePreference,
+      theme,
+    ) as Promise<void>,
+  getAppInfo: () =>
+    ipcRenderer.invoke(
+      DESKTOP_IPC_CHANNELS.getAppInfo,
+    ) as Promise<DesktopAppInfo>,
+  window: createWindowApi(ipcRenderer),
 };
 
-contextBridge.exposeInMainWorld('pioneer', api);
+contextBridge.exposeInMainWorld('pioneerDesktop', bridge);

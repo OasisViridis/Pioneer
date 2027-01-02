@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   useSyncExternalStore,
   type CSSProperties,
   type Dispatch,
@@ -10,20 +11,19 @@ import type {
   PanelId,
   Session,
   SessionId,
-} from '../../shared/contracts/session-workspace';
+} from '../../shared/contracts/workspace';
 import { createDockLayout, visibleDockPanels } from '../../shared/docking';
 import { shouldIgnoreComposerShortcut } from '../state/composer-commands';
 import { inspectorUiStore, surfaceToPanel } from '../state/inspector-ui-store';
+import { pioneerStore } from '../state/pioneer-store';
 import { resolveBranchOrigin } from '../state/session-branch-origin';
-import type { SessionSaveStatus } from '../state/session-save-queue';
 import type { SessionWorkspaceAction } from '../state/session-workspace-reducer';
-import { failureText, type RunViewState } from '../state/run-view';
-import { runViews } from '../state/run-view-instance';
 import { triageStatusOf } from '../state/triage';
 import { Conversation } from './Conversation';
 import { DockSurface } from './DockSurface';
 import { PanelMenu } from './PanelMenu';
 import { SessionTitle } from './SessionTitle';
+import { TerminalDrawer } from './TerminalDrawer';
 import { V22_COVER_TINT, V22Icon, workspaceMonogram } from './V22Primitives';
 import { panelNames, WorkbenchPanel } from './WorkbenchPanels';
 import { projectCoverKind, sessionStatusView } from './library-model';
@@ -36,63 +36,20 @@ const panels: PanelId[] = [
   'outputs',
 ];
 
-interface HeaderRunStatus {
-  tone: 'run' | 'ok' | 'warn' | 'bad' | 'neutral' | 'local';
-  label: string;
-  pulsing: boolean;
-}
-
-function headerRunStatus(session: Session, run: RunViewState): HeaderRunStatus {
-  if (run.phase === 'authorizing') {
-    return { tone: 'warn', label: '授权中', pulsing: false };
-  }
-  switch (run.status) {
-    case 'starting':
-    case 'running':
-      return {
-        tone: 'run',
-        label: run.phase === 'stopping' ? '正在停止' : '运行中',
-        pulsing: true,
-      };
-    case 'stopping':
-      return { tone: 'run', label: '正在停止', pulsing: true };
-    case 'completed':
-      return { tone: 'ok', label: '已完成', pulsing: false };
-    case 'failed':
-      return {
-        tone: 'bad',
-        label: run.failureCode ? failureText(run.failureCode) : '失败',
-        pulsing: false,
-      };
-    case 'stopped':
-      return { tone: 'neutral', label: '已停止', pulsing: false };
-    case 'unknown':
-      return { tone: 'neutral', label: '状态未确认', pulsing: false };
-    default: {
-      const persisted = sessionStatusView(session);
-      return {
-        tone: persisted.tone,
-        label: persisted.label,
-        pulsing: false,
-      };
-    }
-  }
-}
-
 export function SessionWorkbench({
   session,
   sourceSession,
   workspaceReadOnly,
+  sendShortcut,
   onBranch,
   dispatch,
-  saveStatus,
 }: {
   session: Session;
   sourceSession: Session | undefined;
   workspaceReadOnly: boolean;
+  sendShortcut: 'ctrl-enter' | 'enter';
   onBranch: (sourceId: SessionId, messageIndex: number) => boolean;
   dispatch: Dispatch<SessionWorkspaceAction>;
-  saveStatus: SessionSaveStatus;
 }): React.JSX.Element {
   const dock = session.dock;
   const origin = session.branchOrigin;
@@ -104,8 +61,10 @@ export function SessionWorkbench({
   const reset = (): void => {
     dispatch({ type: 'RESET_LAYOUT', id: session.id });
   };
-  const run = useSyncExternalStore(runViews.subscribe, () =>
-    runViews.get(session.id),
+  const [terminalOpen, setTerminalOpen] = useState(false);
+
+  const detail = useSyncExternalStore(pioneerStore.subscribe, () =>
+    pioneerStore.getThreadDetail(session.id),
   );
   const inspectorUi = useSyncExternalStore(inspectorUiStore.subscribe, () =>
     inspectorUiStore.get(session.id),
@@ -162,6 +121,10 @@ export function SessionWorkbench({
     session.id,
   ]);
 
+  const toggleTerminal = useCallback((): void => {
+    setTerminalOpen((open) => !open);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (
@@ -169,29 +132,35 @@ export function SessionWorkbench({
         shouldIgnoreComposerShortcut(event) ||
         event.altKey ||
         event.shiftKey ||
-        !(event.ctrlKey || event.metaKey) ||
-        event.code !== 'KeyI'
+        !(event.ctrlKey || event.metaKey)
       ) {
         return;
       }
       if (document.querySelector('[role="dialog"], dialog[open]')) return;
-      event.preventDefault();
-      toggleInspector();
+      if (event.code === 'KeyI') {
+        event.preventDefault();
+        toggleInspector();
+      } else if (event.code === 'KeyJ') {
+        event.preventDefault();
+        toggleTerminal();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [toggleInspector]);
+  }, [toggleInspector, toggleTerminal]);
 
   const inspectorOpen = openOptionalPanels.length > 0 && !inspectorUi.collapsed;
   const activeInspectorPanel =
     inspectorUi.inspector.activeSurface !== null
       ? surfaceToPanel(inspectorUi.inspector.activeSurface)
       : (openOptionalPanels[0] ?? null);
-  const status = headerRunStatus(session, run);
+  const statusView = sessionStatusView(session);
+  const pulsing = statusView.tone === 'run';
   const triage = triageStatusOf(session);
   const tint = V22_COVER_TINT[projectCoverKind(session.project)];
+  const branchName = detail.vcsStatus?.branch ?? session.branch;
 
   return (
     <div className="workbench">
@@ -226,16 +195,13 @@ export function SessionWorkbench({
                   type="button"
                   className="v22-branch-capsule__btn"
                   aria-label="打开来源会话"
-                  title={`打开来源会话：${originView.title} · 第 ${String(originView.messageIndex + 1)} 条消息`}
+                  title={`打开来源会话：${originView.title}`}
                   onClick={() => {
                     dispatch({ type: 'OPEN_SESSION', id: origin.sessionId });
                   }}
                 >
                   <V22Icon name="fork" size={10} />
-                  <span>
-                    来源：{originView.title} · 第 {originView.messageIndex + 1}{' '}
-                    条消息
-                  </span>
+                  <span>来源：{originView.title}</span>
                 </button>
               </span>
             ) : (
@@ -243,6 +209,15 @@ export function SessionWorkbench({
                 来源不可用
               </span>
             )
+          ) : null}
+          {branchName ? (
+            <span
+              className="v22-env-pill v22-thread-env"
+              title={`Git 分支 ${branchName}`}
+            >
+              <V22Icon name="fork" size={10} />
+              <span>{branchName}</span>
+            </span>
           ) : null}
           <span
             className={
@@ -256,19 +231,18 @@ export function SessionWorkbench({
           </span>
           <span
             className="v22-thread-status"
-            data-tone={status.tone}
+            data-tone={statusView.tone}
             role="status"
             aria-live="polite"
-            title={status.label}
+            title={statusView.label}
           >
             <span
               className={
-                'v22-status-dot' +
-                (status.pulsing ? ' v22-status-dot--pulse' : '')
+                'v22-status-dot' + (pulsing ? ' v22-status-dot--pulse' : '')
               }
               aria-hidden="true"
             />
-            <span>{status.label}</span>
+            <span>{statusView.label}</span>
           </span>
         </div>
 
@@ -368,6 +342,21 @@ export function SessionWorkbench({
             type="button"
             className={
               'v22-toolbar-btn' +
+              (terminalOpen ? ' v22-toolbar-btn--active' : '')
+            }
+            aria-label="终端"
+            aria-pressed={terminalOpen}
+            title="展开 / 收起工作区终端 (Ctrl+J)"
+            onClick={toggleTerminal}
+          >
+            <V22Icon name="terminal" size={13} />
+            <span className="v22-toolbar-btn__label">终端</span>
+          </button>
+
+          <button
+            type="button"
+            className={
+              'v22-toolbar-btn' +
               (inspectorOpen ? ' v22-toolbar-btn--active' : '')
             }
             aria-label="检查器"
@@ -426,23 +415,10 @@ export function SessionWorkbench({
         </div>
       </header>
       <div
-        className={
-          'layout-notice ' +
-          (atSaved && saveStatus.status === 'saved'
-            ? 'layout-notice--saved'
-            : '')
-        }
+        className={'layout-notice ' + (atSaved ? 'layout-notice--saved' : '')}
         hidden={!customized && !saved}
       >
-        <span>
-          {atSaved
-            ? saveStatus.status === 'saved'
-              ? '布局已保存'
-              : saveStatus.status === 'error'
-                ? '布局保存失败，请重试'
-                : '正在保存布局…'
-            : '布局已修改'}
-        </span>
+        <span>{atSaved ? '布局已保存' : '布局已修改'}</span>
         <button
           type="button"
           className="button button--primary"
@@ -478,9 +454,11 @@ export function SessionWorkbench({
               session={session}
               dispatch={dispatch}
               workspaceReadOnly={workspaceReadOnly}
+              sendShortcut={sendShortcut}
               onBranch={onBranch}
               onOpenInspectorPanel={openInspectorPanel}
-              allowDecoration={saveStatus.status !== 'error'}
+              onToggleTerminal={toggleTerminal}
+              allowDecoration
             />
           ) : (
             <WorkbenchPanel
@@ -491,6 +469,14 @@ export function SessionWorkbench({
           )
         }
       />
+      {terminalOpen ? (
+        <TerminalDrawer
+          session={session}
+          onClose={() => {
+            setTerminalOpen(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

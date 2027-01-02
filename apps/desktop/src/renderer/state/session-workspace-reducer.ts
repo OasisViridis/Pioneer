@@ -1,17 +1,18 @@
-import type { ProjectSummary } from '../../shared/contracts/catalog';
 import {
+  DEFAULT_RUNTIME_MODE,
   LIBRARY_TAB_ID,
   SETTINGS_TAB_ID,
+  type DockColumn,
+  type DockLayout,
+  type DockPanelId,
+  type OutputTab,
+  type ProjectSummary,
   type Session,
   type SessionId,
   type SessionTabId,
   type SessionTriageStatus,
   type SessionWorkspaceState,
-  type DockPanelId,
-  type DockColumn,
-  type DockLayout,
-  type OutputTab,
-} from '../../shared/contracts/session-workspace';
+} from '../../shared/contracts/workspace';
 import {
   cloneDockLayout,
   createDockLayout,
@@ -30,23 +31,10 @@ import {
   type TriageUndoSnapshot,
   undoLastTriage,
 } from './triage';
-import {
-  MAX_SESSION_RUN_HISTORY,
-  type SessionRunRecord,
-} from '../../shared/contracts/session-run-history';
-import type { RunSnapshot } from '../../shared/contracts/run-context';
-import {
-  MAX_SESSION_STATE_BYTES,
-  SESSION_STATE_VERSION,
-  SessionStateSchema,
-} from '../../shared/session-state';
 
 type SessionOperation =
   | { type: 'UPDATE_DRAFT'; id: SessionId; value: string }
   | { type: 'SAVE_MESSAGE'; id: SessionId }
-  | { type: 'RECORD_RUN'; id: SessionId; record: SessionRunRecord }
-  | { type: 'RECORD_RUN_SNAPSHOT'; id: SessionId; snapshot: RunSnapshot }
-  | { type: 'BUMP_RUN_REVISION'; id: SessionId; revision: number }
   | { type: 'RENAME_SESSION'; id: SessionId; title: string }
   | { type: 'TOGGLE_PANEL'; id: SessionId; panel: DockPanelId }
   | { type: 'SHOW_PANEL'; id: SessionId; panel: DockPanelId }
@@ -74,6 +62,7 @@ type SessionOperation =
       id: SessionId;
     }
   | { type: 'SET_OUTPUT_TAB'; id: SessionId; tab: OutputTab };
+
 export type SessionWorkspaceAction = (
   | { type: 'CREATE_SESSION'; id: SessionId; project: ProjectSummary }
   | {
@@ -141,6 +130,7 @@ function highWater(state: SessionWorkspaceState): number | null {
     null,
   );
 }
+
 function activity(
   session: Session,
   state: SessionWorkspaceState,
@@ -149,6 +139,7 @@ function activity(
   const time = advanceActivityAt(highWater(state), occurredAt);
   return time === null ? session : { ...session, lastActivityAt: time };
 }
+
 function activate(
   state: SessionWorkspaceState,
   tabId: SessionTabId,
@@ -159,9 +150,11 @@ function activate(
     mruTabIds: [tabId, ...state.mruTabIds.filter((id) => id !== tabId)],
   };
 }
+
 function changeDock(session: Session, dock: DockLayout): Session {
   return dock === session.dock ? session : { ...session, dock };
 }
+
 function editSession(session: Session, action: SessionOperation): Session {
   const dock = session.dock;
   switch (action.type) {
@@ -181,41 +174,6 @@ function editSession(session: Session, action: SessionOperation): Session {
             ? text.slice(0, 48)
             : session.title,
       };
-    }
-    case 'RECORD_RUN': {
-      if (session.runHistory.some((item) => item.runId === action.record.runId))
-        return session;
-      const history = [...session.runHistory, action.record];
-      if (history.length > MAX_SESSION_RUN_HISTORY)
-        history.splice(0, history.length - MAX_SESSION_RUN_HISTORY);
-      return { ...session, runHistory: history };
-    }
-    case 'RECORD_RUN_SNAPSHOT': {
-      const { snapshot } = action;
-      // A summary only ever describes this session's own project, and it may
-      // never roll the session back to an older run revision (Issue #17).
-      if (
-        snapshot.identity.sessionId !== session.id ||
-        snapshot.identity.projectId !== session.project.id
-      )
-        return session;
-      const existing = session.lastRunView;
-      if (existing !== null) {
-        if (snapshot.identity.revision < existing.identity.revision)
-          return session;
-        // The terminal capture may race an earlier, less complete context read;
-        // a newer capture of the same run must be able to replace it.
-        if (
-          existing.identity.runId === snapshot.identity.runId &&
-          existing.recordedAt >= snapshot.recordedAt
-        )
-          return session;
-      }
-      return { ...session, lastRunView: snapshot };
-    }
-    case 'BUMP_RUN_REVISION': {
-      if (action.revision <= session.runRevision) return session;
-      return { ...session, runRevision: action.revision };
     }
     case 'RENAME_SESSION': {
       const title = action.title.trim();
@@ -263,9 +221,14 @@ function editSession(session: Session, action: SessionOperation): Session {
       );
     }
     case 'SET_DOCK_RATIO':
-      return action.ratio === dock.ratio
-        ? session
-        : changeDock(session, { ...dock, ratio: action.ratio });
+      if (
+        !Number.isFinite(action.ratio) ||
+        action.ratio < 20 ||
+        action.ratio > 80 ||
+        action.ratio === dock.ratio
+      )
+        return session;
+      return changeDock(session, { ...dock, ratio: action.ratio });
     case 'SET_DOCK_WEIGHTS':
       return changeDock(session, {
         ...dock,
@@ -286,13 +249,16 @@ function editSession(session: Session, action: SessionOperation): Session {
   }
 }
 
-function reduce(
+export function sessionWorkspaceReducer(
   state: SessionWorkspaceState,
   action: SessionWorkspaceAction,
 ): SessionWorkspaceState {
   switch (action.type) {
     case 'CREATE_SESSION': {
-      if (state.sessions.some((session) => session.id === action.id))
+      if (
+        !/^session:\S+$/.test(action.id) ||
+        state.sessions.some((session) => session.id === action.id)
+      )
         return state;
       const session: Session = {
         id: action.id,
@@ -304,14 +270,19 @@ function reduce(
         lastActivityAt: null,
         dock: createDockLayout('focus'),
         savedDock: null,
-        layoutHistory: null,
         outputTab: 'preview',
-        runHistory: [],
-        runRevision: 0,
-        lastRunView: null,
         branchOrigin: null,
         triage: 'active',
         triageUpdatedAt: null,
+        providerInstanceId: 'pi',
+        modelSelection: { instanceId: 'pi', model: 'default' },
+        runtimeMode: DEFAULT_RUNTIME_MODE,
+        branch: null,
+        worktreePath: null,
+        serverStatus: 'idle',
+        lastError: null,
+        hasPendingRequest: false,
+        latestVisibleText: null,
       };
       return activate(
         {
@@ -349,11 +320,7 @@ function reduce(
         lastActivityAt: null,
         dock: createDockLayout('focus'),
         savedDock: null,
-        layoutHistory: null,
         outputTab: 'preview',
-        runHistory: [],
-        runRevision: 0,
-        lastRunView: null,
         branchOrigin: {
           sessionId: source.id,
           messageIndex: action.messageIndex,
@@ -361,6 +328,15 @@ function reduce(
         },
         triage: 'active',
         triageUpdatedAt: null,
+        providerInstanceId: source.providerInstanceId,
+        modelSelection: source.modelSelection,
+        runtimeMode: source.runtimeMode,
+        branch: source.branch,
+        worktreePath: source.worktreePath,
+        serverStatus: 'idle',
+        lastError: null,
+        hasPendingRequest: false,
+        latestVisibleText: null,
       };
       return activate(
         {
@@ -492,12 +468,9 @@ function reduce(
         let next = editSession(session, action);
         if (next === session) return session;
         if (
-          [
-            'UPDATE_DRAFT',
-            'SAVE_MESSAGE',
-            'RECORD_RUN',
-            'RENAME_SESSION',
-          ].includes(action.type)
+          ['UPDATE_DRAFT', 'SAVE_MESSAGE', 'RENAME_SESSION'].includes(
+            action.type,
+          )
         )
           next = activity(next, state, action.occurredAt);
         return next;
@@ -509,23 +482,4 @@ function reduce(
         : state;
     }
   }
-}
-
-/** Pure local state only. Invalid edits cannot break persistence or grant execution. */
-export function sessionWorkspaceReducer(
-  state: SessionWorkspaceState,
-  action: SessionWorkspaceAction,
-): SessionWorkspaceState {
-  const next = reduce(state, action);
-  if (
-    action.type === 'BRANCH_FROM_MESSAGE' &&
-    next !== state &&
-    new TextEncoder().encode(
-      JSON.stringify({ version: SESSION_STATE_VERSION, state: next }),
-    ).byteLength > MAX_SESSION_STATE_BYTES
-  )
-    return state;
-  return next === state || SessionStateSchema.safeParse(next).success
-    ? next
-    : state;
 }

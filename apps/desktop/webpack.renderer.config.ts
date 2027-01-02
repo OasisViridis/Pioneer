@@ -5,7 +5,7 @@ import webpack from 'webpack';
 import type { Compiler, Configuration } from 'webpack';
 
 const PACKAGED_CONTENT_SECURITY_POLICY =
-  "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+  "default-src 'self'; script-src 'self'; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*; style-src 'self' 'unsafe-inline'; img-src 'self' data: http://127.0.0.1:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 
 class PackagedCspMetaPlugin {
   apply(compiler: Compiler): void {

@@ -5,15 +5,15 @@
 > **视觉与组件规范：** [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)
 > **屏幕地图与截图：** [SCREEN-MAP.md](SCREEN-MAP.md) · [screenshots/](screenshots/)
 > **工程迁移矩阵：** [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md)
-> **源码参照：** [apps/desktop/src/renderer/exhibition](../../../apps/desktop/src/renderer/exhibition)（展览构建实现；工程构建已在 M4 完成外壳迁移，残余见 [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md)）
+> **源码参照：** [apps/desktop/src/renderer/exhibition](../../../apps/desktop/src/renderer/exhibition)（展览构建实现；工程构建已在 M4 完成外壳迁移，并于 2026-12-29 重构为 `@pioneer/server` 后端，最新工程差异见 [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md)）
 
 ---
 
 ## 0. 文档地位与实现边界
 
 1. **本文是 Pioneer 当前唯一的前端交互与产品行为规范**，正式取代 v5 时期的 [PIONEER-V5-PRODUCT-SPEC.md](../PIONEER-V5-PRODUCT-SPEC.md)。v5、F9/`925:3`、Hazel v3.2 与 Wonderwall 旧规范仅作历史证据，不得再决定新界面。
-2. **设计目标 ≠ 工程实现证明。** 本文规格由 2026-12-08 定稿的展览可交互 Demo 提炼固化而来。展览构建中的执行器、模型列表、文件系统、Git 改动、受限终端、验收与交付均为离线模拟数据；工程构建的真实能力与安全边界仍以 `apps/desktop`、[README.md](../../../README.md) 与 [TEST_INFRA.md](../../../TEST_INFRA.md) 为准。
-3. **真实安全边界高于设计稿。** 当交互便利性与安全边界冲突时，Electron `sandbox` / `contextIsolation` / 窄 `preload` / `sender` 校验、单次 Grant、外发材料 SHA-256 绑定、64 KiB 单文件 `edit_file` 与只读工作区约束永远优先。
+2. **设计目标 ≠ 工程实现证明。** 本文规格由 2026-12-08 定稿的展览可交互 Demo 提炼固化而来。展览构建中的执行器、模型列表、文件系统、Git 改动、受限终端、验收与交付均为离线模拟数据；工程构建的真实能力与安全边界以 `apps/desktop`、`apps/server`、[README.md](../../../README.md)、[TEST_INFRA.md](../../../TEST_INFRA.md) 与 [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md) 为准。
+3. **真实安全边界高于设计稿。** 当交互便利性与安全边界冲突时，Electron `sandbox` / `contextIsolation`、窄 `window.pioneerDesktop` 壳桥、控制面 RPC Bearer 鉴权、工作区边界与敏感路径/高危命令事前拦截优先。注：ADR-0005 已取代早期单文件 `edit_file` 64 KiB、Run 级外发 SHA-256 清单与一刀切只读/询问起步的约束，现行 Runtime Mode（默认 `full-access`）与 Checkpoint 边界以 [ADR-0005](../../adr/0005-auto-review-credentials-and-checkpoints.md)、`apps/server` 和迁移矩阵为准；只读保护范围须同时核对当前代码实现（当前只读工作区勾选仅存 renderer `localStorage` 并锁 UI 档位）。
 4. **不写进度计数。** 里程碑状态见 [ROADMAP.md](../../../themasterplan/ROADMAP.md)，当前排期见 [PLAN.md](../../../PLAN.md)，执行工单见 GitHub Issues。
 
 ---
@@ -192,7 +192,7 @@ Application Window（主窗口 / 独立窗口，上限 8 窗）
   4. `有效期`（`仅本轮运行或本会话`）
 - **三种决策与键盘路径**：
   - `允许本次 [Y]`（主按钮 `primary`）：签发单次 Grant，仅放行本次写入。
-  - `本会话允许 [S]`（描边按钮 `outline`）：签发会话级 Grant（本规格描述的设计目标；工程构建当前**仅实现单次 Grant**，会话级 `S` 未实现，不得写成可用）。
+  - `本会话允许 [S]`（描边按钮 `outline`）：签发会话级 Grant（本规格描述的设计目标；当前 V22 工程权限卡已接真实待决请求，但仅提供允许本次/拒绝与 `Y`/`N`/`Esc`，`S` 入口未在卡片 UI 开放）。
   - `拒绝 [N]`（静默按钮 `quiet`）：终止本次写入，线程转入 `denied` 并保留上下文，允许后续「重新核查」。
   - `Esc`：不作决定，焦点退回输入框以便先向智能体提问或修改要求。
 - **焦点礼仪**：卡片出现时仅当用户当前**不在** `INPUT/TEXTAREA` 输入态且无弹窗打开时，才将键盘焦点轻落到主按钮并滚动至可见，绝不打断打字；决策完成后将焦点交还输入框。
@@ -207,7 +207,7 @@ Application Window（主窗口 / 独立窗口，上限 8 窗）
   - 权限类：`/只读`、`/写入前询问`、`/自动`
   - 线程类：`/分叉`
 - **`@` 上下文引用**：任意词首输入 `@` 过滤当前上下文候选（路径与摘要），选中后插入 `@path `；已加入项标注「已加入」。
-- **底栏控件**：模型选择器、权限档位选择器（`只读 / 写入前询问 / 自动`，选中「自动」时芯片高亮为 `gold-soft` 警示底；**工程构建默认安全起点必须为只读或写入前询问，不默认自动**）、执行环境选择器（`本地沙箱 / 独立工作树`，只读工作区锁定显示「只读归档」，运行中禁止切换）、环形上下文占用计（`≥80%` 由藏蓝切为 `berry` 警示色，点击打开「上下文」面板）、停止钮与发送钮。
+- **底栏控件**：模型选择器、权限档位选择器（设计文案为 `只读 / 写入前询问 / 自动`，选中「自动」时芯片高亮为 `gold-soft` 警示底；**当前工程构建默认档位为完全访问 `full-access`（ADR-0005），用户可切换 `auto` / `auto-accept-edits` / `approval-required` 四项；只读工作区在 UI 上锁定询问档位**）、执行环境选择器（`本地沙箱 / 独立工作树`，只读工作区锁定显示「只读归档」，运行中禁止切换）、环形上下文占用计（`≥80%` 由藏蓝切为 `berry` 警示色，点击打开「上下文」面板）、停止钮与发送钮。
 
 ### 4.6 右侧检查器（`Inspector` · 6 大 Surface）
 
@@ -266,7 +266,7 @@ Application Window（主窗口 / 独立窗口，上限 8 窗）
 | --- | --- |
 | 左下角「展台工作区」控制气泡与「输出节奏（慢/标准/快）」 | **剥离**：仅保留于 Exhibition Build，不进入 Engineering Build |
 | 首页 3 枚预置剧本胶囊与 `PLAY_SCENARIO` 模拟回放 | **剥离**：工程构建使用真实本地扫描目录与真实对话发送 |
-| 模拟模型列表（4 个静态项）、模拟 Diff/Preview/Deliver 数据 | **替换**：对接主进程真实 Pi Harness 配置、真实 `edit_file` journal Diff、真实文件结果读回预览与 M5-A 采集导出。M5-A 导出是 **CLI / 主进程入口**（`pnpm experiment:export`，PR #148），检查器「预览」面板仍只审阅真实文件结果，**没有对比实验表/柱状图预览 UI**；验收交付面板不迁入 |
-| 模拟受限终端白名单输出 | **默认关闭**：工程构建按 `PLAN.md` 红线默认不开放命令执行，待单独安全决策后才可启用 |
-| 「自动」权限档位 | **受限**：工程构建起步仅保留真实只读 / 写入前询问与**单次 Grant**；会话级 `S` 或自动写入未实现，需独立安全审批 |
+| 模拟模型列表（4 个静态项）、模拟 Diff/Preview/Deliver 数据 | **替换**：工程构建改由独立 `@pioneer/server` 提供真实多驱动（含 Pi RPC 驱动）对话与模型列表、基于服务端 Git 检查点的 `getFullThreadDiff` 多文件 Diff、工作区文件列表与文件预览。M5-A 导出入口为离线 CLI（`pnpm experiment:export`，读取外部 NDJSON 文件）及 `@t3tools/provider-pi/pioneer` 库导出函数（主进程导出入口已移除，库导出器未接入 UI）；检查器「预览」面板不展示对比实验表/柱状图，验收交付面板不迁入 |
+| 模拟受限终端白名单输出 | **替换交互边界**：工程构建已启用直连服务端的真实本机 PTY 终端抽屉（`Ctrl+J` / `/终端`，默认 `full-access` 下可直接执行 shell 命令，已有 Real E2E）；设计稿的**白名单拦截交互**未实现，不得把展览白名单行为冒充为工程安全边界 |
+| 「自动」权限档位 | **按 ADR-0005 实装**：工程构建支持 `full-access`（默认）、`auto`（自动审查，Pi 在线 `mcpExtension` 先跑确定性规则再交 HTTP 裁判，Fail-Closed 转权限卡）、`auto-accept-edits` 与 `approval-required`；V22 权限卡 UI 仅提供单次确认（无 `S` 按钮），部分驱动后端支持会话批准但未在卡片开放。注意当前 Pi `mcpExtension` 自动审核钩子只随 Pi 进程注入 |
 | 局部单组件概念图 `reference/v22-review-orchestration.png` | **概念保留**：未合入 V22 主外壳，不构成当前版本必须交付范围 |

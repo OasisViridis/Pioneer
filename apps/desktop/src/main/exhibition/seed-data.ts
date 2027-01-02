@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   mkdirSync,
   realpathSync,
@@ -5,20 +6,16 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { createDockLayout } from '../../shared/docking';
-import type { ProjectSummary } from '../../shared/contracts/catalog';
-import type {
-  Session,
-  SessionId,
-  SessionWorkspaceState,
-} from '../../shared/contracts/session-workspace';
 import {
-  SESSION_STATE_VERSION,
-  SessionStateRecordSchema,
-} from '../../shared/session-state';
-import { normalizeRootPath, projectIdFromPath } from '../catalog/path-policy';
+  DEFAULT_RUNTIME_MODE,
+  type ProjectSummary,
+  type Session,
+  type SessionId,
+  type SessionWorkspaceState,
+} from '../../shared/contracts/workspace';
 import { EXHIBITION_DATA_DIRECTORY_NAME } from './markers';
 
 export interface ExhibitionSeedProject {
@@ -68,14 +65,21 @@ export function resolveExhibitionUserDataPath(appDataPath: string): string {
   return join(appDataPath, EXHIBITION_DATA_DIRECTORY_NAME);
 }
 
+function stableProjectId(absolutePath: string): string {
+  const normalized = resolve(absolutePath).replaceAll('\\', '/').toLowerCase();
+  const digest = createHash('sha256')
+    .update(normalized)
+    .digest('hex')
+    .slice(0, 16);
+  return `project:${digest}`;
+}
+
 function projectSummary(
   workspaceRoot: string,
   definition: ExhibitionSeedProject,
 ): ProjectSummary {
-  const absolutePath = normalizeRootPath(
-    join(workspaceRoot, definition.directory),
-  );
-  const id = projectIdFromPath(absolutePath);
+  const absolutePath = resolve(join(workspaceRoot, definition.directory));
+  const id = stableProjectId(absolutePath);
   return {
     id,
     name: definition.directory,
@@ -105,12 +109,17 @@ function seedSession(
     lastActivityAt: Date.parse(modifiedAt),
     dock: createDockLayout('focus'),
     savedDock: null,
-    layoutHistory: null,
-    runHistory: [],
-    runRevision: 0,
-    lastRunView: null,
     branchOrigin: null,
     outputTab: 'preview',
+    providerInstanceId: 'pi',
+    modelSelection: { instanceId: 'pi', model: 'offline-exhibition' },
+    runtimeMode: DEFAULT_RUNTIME_MODE,
+    branch: null,
+    worktreePath: null,
+    serverStatus: 'idle',
+    lastError: null,
+    hasPendingRequest: false,
+    latestVisibleText: null,
   };
 }
 
@@ -179,13 +188,7 @@ function seedPackageRecord(definition: ExhibitionSeedProject): string {
 }
 
 export function writeExhibitionSeed(userDataPath: string): void {
-  for (const entry of [
-    'pioneer-settings.json',
-    'pioneer-session-state.json',
-    'write-journal.jsonl',
-    'runs',
-    'seed-workspace',
-  ]) {
+  for (const entry of ['exhibition-seed.json', 'seed-workspace']) {
     rmSync(join(userDataPath, entry), { force: true, recursive: true });
   }
 
@@ -206,19 +209,13 @@ export function writeExhibitionSeed(userDataPath: string): void {
   utimesSync(workspaceRoot, SEED_ROOT_TIMESTAMP, SEED_ROOT_TIMESTAMP);
 
   const canonicalWorkspaceRoot = realpathSync.native(workspaceRoot);
-
-  writeFileSync(
-    join(userDataPath, 'pioneer-settings.json'),
-    `${JSON.stringify({ rootPath: canonicalWorkspaceRoot })}\n`,
-    'utf8',
-  );
-  const record = SessionStateRecordSchema.parse({
-    version: SESSION_STATE_VERSION,
+  const seedRecord = {
+    rootPath: canonicalWorkspaceRoot,
     state: buildExhibitionSeedState(canonicalWorkspaceRoot),
-  });
+  };
   writeFileSync(
-    join(userDataPath, 'pioneer-session-state.json'),
-    `${JSON.stringify(record)}\n`,
+    join(userDataPath, 'exhibition-seed.json'),
+    `${JSON.stringify(seedRecord, null, 2)}\n`,
     'utf8',
   );
 }

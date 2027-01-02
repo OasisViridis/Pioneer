@@ -1,8 +1,8 @@
 # Pioneer 开发计划
 
-> 唯一主计划 · 更新于 2026-12-28（M4 已完成；M5 按 ADR-0003～0005 升级三轨执行与独立控制面架构，仍开放 #167/#172/#132/#133）
+> 唯一主计划 · 同步日期 2026-12-29（核对 SHA `fb3015f`，测试环境修复 `3ed118d`；Option 2 T3 Code MIT 核心底座重构 R1–R4 已在 `codex/arch-t3code-core-replatform` 分支落地，待 PR 合入 `main`；M5 仍开放 #167/#172/#132/#133）
 > 毕业设计课题：**基于TypeScript的模块化智能体交互系统设计与实现**
-> 源码在 [apps/desktop](apps/desktop/)；术语见 [GLOSSARY](GLOSSARY.md)；关键决策见 [docs/adr](docs/adr/)；当前视觉与交互基线见 [Pioneer V22](docs/design/pioneer-v22/README.md)。
+> 源码位于 [apps/desktop](apps/desktop/)（Electron 瘦壳）、`apps/server`（`@pioneer/server` 控制面）与 `apps/web`（同源 Web SPA）；术语见 [GLOSSARY](GLOSSARY.md)；关键决策见 [docs/adr](docs/adr/)；当前视觉与交互基线见 [Pioneer V22](docs/design/pioneer-v22/README.md)。
 
 ---
 
@@ -44,30 +44,35 @@
 
 ---
 
-## 四、当前与后续任务骨架（M4 已归档，M5–M6 开放项，截至 2026-12-28）
+## 四、当前与后续任务骨架（M4 已归档，M5–M6 开放项，截至 2026-12-29）
 
-M5 工程打磨已合入：#156–#158、#160–#162、#164–#165、#168–#170 经 PR #159 / #163 / #166 / #173 / #175；#171 经 PR #181；另已合并 PR #174（实现 #167 的冷启动首帧防闪屏与 Neutral Obsidian Palette C）、PR #176、PR #178、PR #179（`forced-colors.css` 高对比度层、200% DPI CSS 修正与 [#172 空白人工 QA 模板](docs/testing/issue172-windows-manual-qa.md)）、PR #180 与 PR #182。以下按 [V22 工程迁移矩阵](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md) 推进仍开放事项：
+M5 工程打磨已合入：#156–#158、#160–#162、#164–#165、#168–#170 经 PR #159 / #163 / #166 / #173 / #175；#171 经 PR #181；另已合并 PR #174（实现 #167 的冷启动首帧防闪屏与 Neutral Obsidian Palette C）、PR #176、PR #178、PR #179（`forced-colors.css` 高对比度层、200% DPI CSS 修正与 [#172 空白人工 QA 模板](docs/testing/issue172-windows-manual-qa.md)）、PR #180 与 PR #182。2026-12-29，Option 2 T3 Code MIT 核心底座重构 Unit R1–R4（`ac2247e` → `6fad98f` → `fb3015f`）已在 `codex/arch-t3code-core-replatform` 分支落地，PR 尚待合入 `main`。以下按 [V22 工程迁移矩阵](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md) 推进仍开放事项：
 
-### M4 已完成并归档（2026-12-15）
+### M4 已完成并归档（2026-12-15，重构前历史交付摘要）
 
-- **[M4] 工程卫生修复与 V22 Token 生产化**（[#129](https://github.com/OasisViridis/Pioneer/issues/129)，PR [#146](https://github.com/OasisViridis/Pioneer/pull/146) / [#155](https://github.com/OasisViridis/Pioneer/pull/155)）：将 V22 新增色板（`rail #F1F0EB`、丁香灰紫 `seal #B4A6BF`、书封四色、暗色终端色板等）迁入 `design/tokens/pioneer.tokens.json`，共 72 个 V22 DTCG token 并补齐对比度断言；刷新 Windows 视觉回归基线（`pnpm test:visual`）。
-- **[M4] 核心能力转实装 & V22 工程界面迁移**（[#130](https://github.com/OasisViridis/Pioneer/issues/130)；[#141](https://github.com/OasisViridis/Pioneer/issues/141)–[#145](https://github.com/OasisViridis/Pioneer/issues/145)、[#152](https://github.com/OasisViridis/Pioneer/issues/152)；PR [#147](https://github.com/OasisViridis/Pioneer/pull/147)、[#149](https://github.com/OasisViridis/Pioneer/pull/149)–[#151](https://github.com/OasisViridis/Pioneer/pull/151)、[#153](https://github.com/OasisViridis/Pioneer/pull/153)–[#155](https://github.com/OasisViridis/Pioneer/pull/155)）：会话状态升级为 **v9**（triage 三态与单窗口导航历史，PR [#147](https://github.com/OasisViridis/Pioneer/pull/147)）；工程构建迁入 V22 左侧 284px 侧栏、书封首页、线程工作台、就地权限卡与右侧 5 面板检查器，并完成 Windows 安装包冷启动/只读运行验收（`pnpm acceptance:packaged`）。[#145](https://github.com/OasisViridis/Pioneer/issues/145) 明确把物理 200% DPI 与真实中文输入法人工点验交给开放中的 [#172](https://github.com/OasisViridis/Pioneer/issues/172)。
-- **[M4] 实验采集导出入口**（[#131](https://github.com/OasisViridis/Pioneer/issues/131)，PR [#148](https://github.com/OasisViridis/Pioneer/pull/148)）：CLI（`pnpm experiment:export`）与主进程采集导出入口已落地，把真实运行 journal 与事件流脱敏导出为 M5-A 采集包。检查器的「预览」面板对真实文件结果进行写后读回审阅，**没有 M5-A 对比实验预览 UI**。
+> 本节为 M4（2026-12-15，重构前架构）历史交付摘要。其中 v9 JSON 会话存储（`session-state-store.ts`）与 `pnpm acceptance:packaged` 已随 2026-12-29 T3 Code replatform 退役，现行持久化为服务端 SQLite（`statev2.sqlite`）+ renderer `localStorage`，打包检查为 `package:smoke`。
 
-### M5 架构升级四阶段路线（依据 ADR-0003～0005，2026-12-28 确认）
+- **[M4] 工程卫生修复与 V22 Token 生产化**（[#129](https://github.com/OasisViridis/Pioneer/issues/129)，PR [#146](https://github.com/OasisViridis/Pioneer/pull/146) / [#155](https://github.com/OasisViridis/Pioneer/pull/155)）：将 V22 新增色板（`rail #F1F0EB`、丁香灰紫 `seal #B4A6BF`、书封四色、暗色终端色板等）迁入 `design/tokens/pioneer.tokens.json`，共 72 个 V22 DTCG token 并补齐对比度断言；当时（重构前）曾使用 `pnpm test:visual` 刷新 Windows 视觉回归基线，该脚本与像素对比门禁已随 replatform 退役，现仅归档历史浅色 PNG（`tests/e2e/visual-baselines/`）。
+- **[M4] 核心能力转实装 & V22 工程界面迁移**（[#130](https://github.com/OasisViridis/Pioneer/issues/130)；[#141](https://github.com/OasisViridis/Pioneer/issues/141)–[#145](https://github.com/OasisViridis/Pioneer/issues/145)、[#152](https://github.com/OasisViridis/Pioneer/issues/152)；PR [#147](https://github.com/OasisViridis/Pioneer/pull/147)、[#149](https://github.com/OasisViridis/Pioneer/pull/149)–[#151](https://github.com/OasisViridis/Pioneer/pull/151)、[#153](https://github.com/OasisViridis/Pioneer/pull/153)–[#155](https://github.com/OasisViridis/Pioneer/pull/155)）：重构前将会话状态升级为 v9（triage 三态与单窗口导航历史，PR [#147](https://github.com/OasisViridis/Pioneer/pull/147)），迁入 V22 左侧 284px 侧栏、书封首页、线程工作台、就地权限卡与右侧 5 面板检查器，并完成当时的安装包冷启动/只读运行验收（`pnpm acceptance:packaged`，现已退役）。现行架构下 triage 三态经服务端 `thread.snooze` / settle 命令持久化，标签开关存本地 `localStorage`。[#145](https://github.com/OasisViridis/Pioneer/issues/145) 明确把物理 200% DPI 与真实中文输入法人工点验交给开放中的 [#172](https://github.com/OasisViridis/Pioneer/issues/172)。
+- **[M4] 实验采集导出入口**（[#131](https://github.com/OasisViridis/Pioneer/issues/131)，PR [#148](https://github.com/OasisViridis/Pioneer/pull/148)）：M4 交付时提供 CLI 与主进程导出入口；replatform 后主进程导出入口已移除。M5-A 导出现保留为离线 CLI `pnpm experiment:export`（`tools/experiments/export-capture.mjs`，输入外部旧格式 journal/events NDJSON 文件）及 `@t3tools/provider-pi/pioneer` 中的库级 `m5a` 导出器（契约测试验证与冻结管线兼容，未接入对话循环或 UI）。检查器「预览」面板现为 `WorkspaceFilesPanel`，通过服务端 RPC 浏览并预览工作区文件（不再做 `edit_file` 写后读回审阅），**没有 M5-A 对比实验预览 UI**。
 
-在既有 M5 开放项基础上，按以下顺序推进前后端分离与三轨执行架构升级：
+### M5 架构升级路线：基于已完成 Option 2 replatform 基线的剩余收敛项（依据 ADR-0003～0005）
 
-1. **阶段 1 · 前后端分包与客制化 Pi**：按 [ADR-0004](docs/adr/0004-standalone-control-plane-server.md) 拆分为 `packages/contracts`、`packages/client-runtime`、`apps/server`（Node 24 原生 `node:sqlite` 与鉴权 WebSocket RPC）、`apps/web`、`apps/desktop` 及 `apps/mobile` 占位目录（暂不开工）；现有 V22 桌面端无感切至新后台，并按 [ADR-0003](docs/adr/0003-three-track-execution-architecture.md) 落地客制化 Pi 的三个可替换模块（上下文装配、工具与技能、工具前审核拦截）。
-2. **阶段 2 · 头部原生驱动、事前自动审核与 Checkpoint**：优先接入 Claude Code 与 Codex 原生专用驱动，在输入器选模型菜单打通按驱动分组切换与 `Transcript Handoff`。同时按 [ADR-0005](docs/adr/0005-auto-review-credentials-and-checkpoints.md) 实现默认全权执行与按需开启的事前自动审核（规则优先，灰区交轻量裁判模型，超时或故障转人工权限卡），并配套分级 Checkpoint（默认 Git 快照与 Worktree，支持可选 `jj` 与非 Git 单文件日志）。
-3. **阶段 3 · 通用 ACP 驱动与远程访问**：接入标准 ACP Client 栈，并通过局域网或 Tailscale 加配对令牌开放网页端与手机浏览器远程访问。
-4. **阶段 4 · 双轨实验与论文封版**：执行冻结的 `m5a/v1` 对比实验（[#132](https://github.com/OasisViridis/Pioneer/issues/132)），补充内置客制化 Pi 对比外部原生驱动及多驱动架构变化成本实证，完成论文与答辩归档（[#133](https://github.com/OasisViridis/Pioneer/issues/133)）。
+1. **阶段 1 · 前后端分包与客制化 Pi（骨架已在分支落地，微内核在线替换待做）**：独立 `apps/server`（`@pioneer/server`，Node 24 `node:sqlite` 与鉴权 WS RPC）、同源 `apps/web`（复用 V22 `<App />`，Webpack 5 构建）、瘦 `apps/desktop`（`ServerSupervisor` 以 `--bootstrap-fd 0` 托管服务端）及 `apps/mobile` 占位目录已存在。`packages/contracts` 与 `packages/client-runtime` 是 T3 的 `@t3tools/*` 包；桌面仍保留 `apps/desktop/src/shared` 与自带 `PioneerServerClient`，未改名 `@pioneer/contracts` 也未切到 `packages/client-runtime`。三槽 Pi 微内核已作为 `@t3tools/provider-pi/pioneer` 库交付并通过契约测试，**尚未**替换在线对话循环（在线 Pi 为外部 `pi` CLI `--mode rpc` + `mcpExtension`）。
+2. **阶段 2 · 头部原生驱动、事前自动审核与 Checkpoint（核心链路已落地，边界待收敛）**：Claude Code / Codex / Pi / ACP Registry 驱动注册（`BUILT_IN_DRIVERS`）、驱动分组模型菜单、跨 instance `provider.switch` + 服务端 `ContextHandoffService`、默认 `full-access`、在线 Pi `mcpExtension` Auto-Review、Git 检查点与受护 `GuardedJjVcsDriver`（`VcsDriverRegistry` 注册）已落地。仍需收敛：
+   - 裁判模型目前用 `PIONEER_AUTO_REVIEW_JUDGE_URL` 环境变量配置，而非 Settings 页面 + `pi-ai` 通道；
+   - 在线 Tier 1/2 扩展钩子只覆盖 Pi 进程，Claude Code / Codex 走各自 adapter 的权限与 `runtimeMode` 逻辑；
+   - V22 权限卡未暴露 `S` 会话批准按钮（部分驱动后端支持 `acceptForSession`）；
+   - 非 Git 单文件原子日志降级不存在（非 Git 普通目录检查点标记 `missing`）；
+   - 服务端 Checkpoint 回滚服务无 V22 UI 回滚按钮；renderer 的「只读工作区」勾选仅保存在 `localStorage` 并锁 UI 档位，未作为参数传入服务端钩子强制拦截。
+3. **阶段 3 · 通用 ACP 驱动与远程访问（代码已落地，外部实机验证待补）**：`AcpRegistryDriver`（`packages/provider-acp`）、配对码生成、loopback `@pioneer/web` 静态托管与配对认证已实现并有 Real E2E 覆盖；但局域网/Tailscale 下真实手机或外部浏览器配对操控尚无确定性 E2E 证据，列为剩余实机验证而非「尚未接入 ACP」。
+4. **阶段 4 · 双轨实验与论文封版**：执行冻结的 `m5a/v1` 对比实验（[#132](https://github.com/OasisViridis/Pioneer/issues/132)，当前 `NOT_RUN`），补充内置客制化 Pi 对比外部原生驱动及多驱动架构变化成本实证，完成论文与答辩归档（[#133](https://github.com/OasisViridis/Pioneer/issues/133)）。
 
 ### 当前与后续开放项（M5–M6）
 
-1. **[M5] 已审阅深色视觉回归基线**（[#167](https://github.com/OasisViridis/Pioneer/issues/167)）：#167 的冷启动首帧防浅色闪屏与 Neutral Obsidian Palette C 已由 PR #174 落地；仍开放的是经审阅的深色视觉基线（`pnpm test:visual`）。
+1. **[M5] 已审阅视觉回归基线**（[#167](https://github.com/OasisViridis/Pioneer/issues/167)）：#167 的冷启动首帧防浅色闪屏与 Neutral Obsidian Palette C 已由 PR #174 落地；旧 `pnpm test:visual` 像素对比门禁已随重构前 harness 退役，剩余工作是在 V22 + `@pioneer/server` 链路上重新采集、审阅并确立浅色与深色视觉基线（历史浅色 PNG 仅作归档）。
 2. **[M5] Windows 真机 200% DPI、高对比度、真实中文输入法与深色模式人工验收**（[#172](https://github.com/OasisViridis/Pioneer/issues/172)）：承接 [#145](https://github.com/OasisViridis/Pioneer/issues/145) 的物理真机点验；PR #179 已落地 `forced-colors` 层、200% DPI CSS 修正与空白模板 [issue172-windows-manual-qa.md](docs/testing/issue172-windows-manual-qa.md)，但真机人工验收仍未完成，不得以自动测试替代。
-3. **[M5] 真实 Provider 对比实验**（[#132](https://github.com/OasisViridis/Pioneer/issues/132)）：当前状态 `NOT_RUN`，在获得真实 Provider 授权后，跑完同模型同任务的 Harness 对比实验并生成论文图表。
+3. **[M5] 真实 Provider 对比实验**（[#132](https://github.com/OasisViridis/Pioneer/issues/132)）：当前状态 `NOT_RUN`，在获得真实 Provider 授权后，跑完同模型同任务的对比实验并生成论文图表。执行前须取得 [real-pilot-status.md](docs/experiments/m5a/real-pilot-status.md) §2 全部授权字段并遵守其 §5 表述禁区。
 4. **[M5/M6] 论文、封版与答辩**（[#133](https://github.com/OasisViridis/Pioneer/issues/133)）：完成论文初稿与终稿、录制终版答辩演示视频、冻结工程与数据归档。
 
 ---
@@ -86,4 +91,4 @@ M5 工程打磨已合入：#156–#158、#160–#162、#164–#165、#168–#170
 - **改代码前看边界**：
   - 视觉与交互：[V22 设计基线](docs/design/pioneer-v22/README.md)（含 [视觉规范](docs/design/pioneer-v22/DESIGN-SYSTEM.md)、[功能规格](docs/design/pioneer-v22/PRODUCT-SPEC.md)、[迁移矩阵](docs/design/pioneer-v22/IMPLEMENTATION-MATRIX.md)）。
   - 架构与治理决策：[ADR-0001](docs/adr/0001-exhibition-offline-demo-mode.md)（演示与工程分离）、[ADR-0002](docs/adr/0002-flat-plan-and-issue-governance.md)（扁平计划）、[ADR-0003](docs/adr/0003-three-track-execution-architecture.md)（三轨执行）、[ADR-0004](docs/adr/0004-standalone-control-plane-server.md)（独立控制面）、[ADR-0005](docs/adr/0005-auto-review-credentials-and-checkpoints.md)（自动审核与 Checkpoint）。
-- **验证命令**：日常门禁跑 `pnpm check`（含设计检查、格式、lint、typecheck、Contract / Prototype / Real E2E 与打包冒烟）与 `pnpm verify:repository`；具体分层见 [TEST_INFRA.md](TEST_INFRA.md)。
+- **验证命令**：日常门禁跑 `pnpm check`（依次执行 `design:check`、格式、lint、desktop/web/server/provider-pi 类型检查、Contract、Prototype、Server Live Smoke、Real E2E 与 `package:smoke`）与 `pnpm verify:repository`；具体分层见 [TEST_INFRA.md](TEST_INFRA.md)。

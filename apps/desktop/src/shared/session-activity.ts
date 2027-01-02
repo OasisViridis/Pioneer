@@ -1,8 +1,5 @@
 import { z } from 'zod';
-import type {
-  SessionId,
-  SessionWorkspaceState,
-} from './contracts/session-workspace';
+import type { SessionId, SessionWorkspaceState } from './contracts/workspace';
 
 /** Largest UTC millisecond value representable by Date; activity is not authority. */
 export const MAX_ACTIVITY_TIMESTAMP = 8_640_000_000_000_000;
@@ -34,8 +31,7 @@ export interface SessionActivitySnapshot {
 const ActivitySessionIdSchema = z
   .string()
   .max(256)
-  .regex(/^session:\S+$/)
-  .transform((id) => id as SessionId);
+  .regex(/^session:\S+$/);
 const ActivityTimeSchema = z
   .number()
   .int()

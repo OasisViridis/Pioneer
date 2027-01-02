@@ -7,14 +7,14 @@ import {
   type CSSProperties,
   type Dispatch,
 } from 'react';
-import type { ProjectSummary } from '../../shared/contracts/catalog';
 import type { ThemePreference } from '../../shared/contracts/settings';
 import type {
   PanelId,
+  ProjectSummary,
   Session,
   SessionId,
   SessionWorkspaceState,
-} from '../../shared/contracts/session-workspace';
+} from '../../shared/contracts/workspace';
 import {
   createPaletteThemeCommands,
   filterPaletteCommands,
@@ -33,7 +33,6 @@ import {
   restorePopoverFocusIfLost,
   type InboxDismissReason,
 } from '../state/overlay-focus';
-import type { RunViewState } from '../state/run-view';
 import type { SessionWorkspaceAction } from '../state/session-workspace-reducer';
 import { createTriageUndoSnapshot, triageStatusOf } from '../state/triage';
 import {
@@ -63,59 +62,48 @@ export interface RealInboxEntry extends InboxItem {
   readonly dotTone: 'run' | 'ok' | 'warn' | 'bad' | 'neutral' | 'local';
 }
 
-function sessionInboxState(
-  session: Session,
-  run: RunViewState,
-): {
+function sessionInboxState(session: Session): {
   phase: InboxPhase;
   reason: string | null;
   dotTone: RealInboxEntry['dotTone'];
 } {
-  if (run.phase === 'authorizing') {
-    return { phase: 'permission', reason: '等待运行授权', dotTone: 'warn' };
+  if (session.hasPendingRequest) {
+    return { phase: 'permission', reason: '等待权限确认', dotTone: 'warn' };
   }
-  if (run.phase === 'stopping' || run.status === 'stopping') {
-    return { phase: 'stopping', reason: '正在停止运行', dotTone: 'run' };
-  }
-  if (run.status === 'starting' || run.status === 'running') {
+  if (
+    session.serverStatus === 'queued' ||
+    session.serverStatus === 'preparing' ||
+    session.serverStatus === 'starting' ||
+    session.serverStatus === 'running'
+  ) {
     return { phase: 'running', reason: '运行进行中', dotTone: 'run' };
   }
-  if (
-    run.status === 'failed' ||
-    (run.runId === null && session.lastRunView?.status === 'failed')
-  ) {
-    return {
-      phase: 'denied',
-      reason: '上次运行失败',
-      dotTone: 'bad',
-    };
+  if (session.serverStatus === 'waiting') {
+    return { phase: 'permission', reason: '等待输入', dotTone: 'warn' };
   }
-  if (
-    run.status === 'completed' ||
-    (run.runId === null && session.lastRunView?.status === 'completed')
-  ) {
+  if (session.serverStatus === 'failed') {
+    return { phase: 'denied', reason: '上次运行失败', dotTone: 'bad' };
+  }
+  if (session.serverStatus === 'completed') {
     return { phase: 'applied', reason: null, dotTone: 'ok' };
   }
   if (
-    run.status === 'stopped' ||
-    (run.runId === null && session.lastRunView?.status === 'stopped')
+    session.serverStatus === 'stopped' ||
+    session.serverStatus === 'interrupted'
   ) {
     return { phase: 'stopped', reason: null, dotTone: 'neutral' };
   }
   return { phase: 'empty', reason: null, dotTone: 'neutral' };
 }
 
-export function buildPrioritizedInbox(
-  sessions: readonly Session[],
-  getRun: (sessionId: SessionId) => RunViewState,
-): {
+export function buildPrioritizedInbox(sessions: readonly Session[]): {
   readonly attention: readonly RealInboxEntry[];
   readonly snoozed: readonly RealInboxEntry[];
 } {
   const candidates: RealInboxEntry[] = [];
   for (const session of sessions) {
     const triageState = triageStatusOf(session);
-    const derived = sessionInboxState(session, getRun(session.id));
+    const derived = sessionInboxState(session);
     if (
       triageState === 'snoozed' ||
       (triageState === 'active' && derived.reason !== null)
@@ -188,7 +176,7 @@ export function CommandPalette({
   onNavForward: () => void;
   onOpenSession: (id: SessionId) => void;
   onOpenTab: (tabId: 'library' | 'settings') => void;
-  onCreateSession: (project: ProjectSummary) => void;
+  onCreateSession: (project: ProjectSummary, onCreated?: () => void) => void;
   onOpenInspectorPanel: (sessionId: SessionId, panel: PanelId) => void;
   onToggleInspector: (sessionId: SessionId) => void;
   currentTheme?: ThemePreference;
@@ -286,7 +274,7 @@ function CommandPaletteDialog({
   onNavForward: () => void;
   onOpenSession: (id: SessionId) => void;
   onOpenTab: (tabId: 'library' | 'settings') => void;
-  onCreateSession: (project: ProjectSummary) => void;
+  onCreateSession: (project: ProjectSummary, onCreated?: () => void) => void;
   onOpenInspectorPanel: (sessionId: SessionId, panel: PanelId) => void;
   onToggleInspector: (sessionId: SessionId) => void;
   currentTheme?: ThemePreference;
@@ -536,9 +524,10 @@ function CommandPaletteDialog({
         keywords: [project.name, ...project.technologies, '新建'],
         icon: isReadOnly ? 'lock' : 'compose',
         execute: () => {
-          onCreateSession(project);
-          onToast(`已在 ${project.name} 新建线程`, 'ok');
           onClose(true);
+          onCreateSession(project, () => {
+            onToast(`已在 ${project.name} 新建线程`, 'ok');
+          });
         },
       });
     }

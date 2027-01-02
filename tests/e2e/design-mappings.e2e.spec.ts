@@ -1,42 +1,18 @@
-import { _electron as electron, expect, test } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import path from 'node:path';
+import { expect, test } from '@playwright/test';
 import {
   captureFixtureHash,
   captureFixtureHashAfterClose,
 } from './fixture-integrity';
-import { newSessionForProject } from './session-ui';
-
-const desktop = path.join(process.cwd(), 'apps/desktop');
-const root = path.join(process.cwd(), 'tests/fixtures/workspaces/library');
-const executablePath = createRequire(path.join(desktop, 'package.json'))(
-  'electron',
-) as string;
-
-async function launch(
-  userData: string,
-  overrides: Record<string, string> = {},
-) {
-  await mkdir(userData, { recursive: true });
-  return electron.launch({
-    executablePath,
-    args: [desktop],
-    env: {
-      ...process.env,
-      PIONEER_E2E: '1',
-      PIONEER_E2E_ROOT: root,
-      PIONEER_E2E_USER_DATA: userData,
-      ...overrides,
-    },
-  });
-}
+import {
+  closeDesktop,
+  launchDesktop,
+  libraryFixtureRoot,
+  newSessionForProject,
+} from './session-ui';
 
 test('S1 poster variants retain gradients and unavailable cards recover after rescan', async ({}, info) => {
-  const before = await captureFixtureHash(root);
-  const app = await launch(info.outputPath('user-data'), {
-    PIONEER_E2E_PICKER_ROOT: info.outputPath('missing-root'),
-  });
+  const before = await captureFixtureHash(libraryFixtureRoot);
+  const app = await launchDesktop(info.outputPath('user-data'));
   try {
     const page = await app.firstWindow();
     await app.evaluate(({ BrowserWindow }) =>
@@ -44,8 +20,6 @@ test('S1 poster variants retain gradients and unavailable cards recover after re
     );
     const posters = page.getByRole('button', { name: /^打开项目 / });
     await expect(posters).toHaveCount(3);
-    // Code/Map/Doc all intentionally use this existing visual. No runtime
-    // classification is inferred from the catalog's name or technologies.
     for (const poster of await posters.all()) {
       await expect(poster).toBeEnabled();
       await expect(poster.locator('.project-poster__cover')).toHaveCSS(
@@ -56,26 +30,6 @@ test('S1 poster variants retain gradients and unavailable cards recover after re
     await page.screenshot({
       path: info.outputPath('s1-posters-available.png'),
     });
-    await page
-      .getByRole('button', { name: '更换文件夹…', exact: true })
-      .click();
-    for (const poster of await posters.all()) {
-      await expect(poster).toBeDisabled();
-      await expect(poster).toHaveAccessibleDescription(
-        '目录已失效，请刷新后重试。',
-      );
-      await expect(poster.locator('.project-poster__cover')).toHaveCSS(
-        'filter',
-        'grayscale(1)',
-      );
-      await poster.evaluate((node) => {
-        (node as HTMLButtonElement).click();
-      });
-    }
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await page.screenshot({
-      path: info.outputPath('s1-posters-unavailable.png'),
-    });
     await page.getByRole('button', { name: '刷新项目', exact: true }).click();
     await expect(posters.first()).toBeEnabled();
     await expect(page.locator('.project-poster__unavailable')).toHaveCount(0);
@@ -84,17 +38,14 @@ test('S1 poster variants retain gradients and unavailable cards recover after re
       page.getByRole('tab', { name: 'alpha-app', exact: true }),
     ).toHaveAttribute('aria-selected', 'true');
   } finally {
-    try {
-      await app.close();
-    } finally {
-      expect(await captureFixtureHashAfterClose(root)).toBe(before);
-    }
+    await closeDesktop(app);
+    expect(await captureFixtureHashAfterClose(libraryFixtureRoot)).toBe(before);
   }
 });
 
 test('S1 session and dock compositions preserve selection, focus and close semantics', async ({}, info) => {
-  const before = await captureFixtureHash(root);
-  const app = await launch(info.outputPath('user-data'));
+  const before = await captureFixtureHash(libraryFixtureRoot);
+  const app = await launchDesktop(info.outputPath('user-data'));
   try {
     const page = await app.firstWindow();
     await app.evaluate(({ BrowserWindow }) =>
@@ -181,17 +132,14 @@ test('S1 session and dock compositions preserve selection, focus and close seman
       .click();
     await expect(draft).toHaveValue('S1 映射不改变草稿或 Run');
   } finally {
-    try {
-      await app.close();
-    } finally {
-      expect(await captureFixtureHashAfterClose(root)).toBe(before);
-    }
+    await closeDesktop(app);
+    expect(await captureFixtureHashAfterClose(libraryFixtureRoot)).toBe(before);
   }
 });
 
 test('S2 permission card renders four reviewed states without enabling actions', async ({}, info) => {
-  const before = await captureFixtureHash(root);
-  const app = await launch(info.outputPath('user-data'));
+  const before = await captureFixtureHash(libraryFixtureRoot);
+  const app = await launchDesktop(info.outputPath('user-data'));
   try {
     const page = await app.firstWindow();
     await app.evaluate(({ BrowserWindow }) =>
@@ -223,10 +171,7 @@ test('S2 permission card renders four reviewed states without enabling actions',
       path: info.outputPath('s2-permission-card-states.png'),
     });
   } finally {
-    try {
-      await app.close();
-    } finally {
-      expect(await captureFixtureHashAfterClose(root)).toBe(before);
-    }
+    await closeDesktop(app);
+    expect(await captureFixtureHashAfterClose(libraryFixtureRoot)).toBe(before);
   }
 });

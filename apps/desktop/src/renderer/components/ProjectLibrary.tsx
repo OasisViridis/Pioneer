@@ -7,18 +7,14 @@ import {
 } from 'react';
 
 import type {
-  CatalogResult,
   ProjectSummary,
-} from '../../shared/contracts/catalog';
-import type {
   Session,
   SessionId,
-} from '../../shared/contracts/session-workspace';
-import type { CatalogStatus } from '../hooks/use-catalog';
+} from '../../shared/contracts/workspace';
 import { shouldIgnoreComposerShortcut } from '../state/composer-commands';
 import { matchesSearchTokens } from '../state/command-palette';
 import { triageStatusOf } from '../state/triage';
-import { CatalogNotice } from './CatalogNotice';
+import { Modal } from './Modal';
 import { ProjectPoster } from './ProjectPoster';
 import { SessionList } from './SessionList';
 import type { RealInboxEntry } from './V22Overlays';
@@ -31,14 +27,12 @@ import {
 import '../styles/library.css';
 
 export interface ProjectLibraryProps {
-  status: CatalogStatus;
-  result: CatalogResult | null;
-  stale: boolean;
-  error: string | null;
+  projects: readonly ProjectSummary[];
   busy: boolean;
-  operation: 'loading' | 'choosing' | 'rescanning' | null;
-  chooseRoot: () => Promise<void>;
-  rescan: () => Promise<void>;
+  error: string | null;
+  onAddProject: () => Promise<void>;
+  onAddProjectPath: (workspaceRoot: string, title?: string) => Promise<void>;
+  onRefresh: () => Promise<void>;
   sessions: Session[];
   attention: readonly RealInboxEntry[];
   openIds: SessionId[];
@@ -51,14 +45,12 @@ export interface ProjectLibraryProps {
 }
 
 export function ProjectLibrary({
-  status,
-  result,
-  stale,
-  error,
+  projects: rawProjects,
   busy,
-  operation,
-  chooseRoot,
-  rescan,
+  error,
+  onAddProject,
+  onAddProjectPath,
+  onRefresh,
   sessions,
   attention,
   openIds,
@@ -73,6 +65,11 @@ export function ProjectLibrary({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [quickLaunchDraft, setQuickLaunchDraft] = useState('');
   const [wsMenuOpen, setWsMenuOpen] = useState(false);
+  const [pathModalOpen, setPathModalOpen] = useState(false);
+  const [manualPath, setManualPath] = useState('');
+  const [manualTitle, setManualTitle] = useState('');
+  const [manualError, setManualError] = useState<string | null>(null);
+
   const quickLaunchInputRef = useRef<HTMLInputElement>(null);
   const wsMenuRef = useRef<HTMLDivElement>(null);
   const wsMenuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -89,7 +86,7 @@ export function ProjectLibrary({
       (item) => item.getAttribute('aria-checked') === 'true',
     );
     (checked ?? items[0])?.focus();
-    const onPointerDown = (event: MouseEvent) => {
+    const onPointerDown = (event: MouseEvent): void => {
       if (
         event.target instanceof Node &&
         !wsMenuRef.current?.contains(event.target)
@@ -97,7 +94,7 @@ export function ProjectLibrary({
         setWsMenuOpen(false);
       }
     };
-    const onKeyDown = (event: KeyboardEvent) => {
+    const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
@@ -115,14 +112,14 @@ export function ProjectLibrary({
 
   const projects = useMemo(
     () =>
-      [...(result?.projects ?? [])].sort(
+      [...rawProjects].sort(
         (left, right) =>
           Number(pinnedProjectIds.includes(right.id)) -
             Number(pinnedProjectIds.includes(left.id)) ||
           right.lastModifiedAt.localeCompare(left.lastModifiedAt) ||
           left.name.localeCompare(right.name),
       ),
-    [pinnedProjectIds, result],
+    [pinnedProjectIds, rawProjects],
   );
 
   const hasQuery = query.trim().length > 0;
@@ -161,35 +158,121 @@ export function ProjectLibrary({
     [sessions],
   );
 
-  const attentionItems = attention;
+  const handleAddWorkspaceClick = (): void => {
+    if (window.pioneerDesktop) {
+      void onAddProject();
+    } else {
+      setManualError(null);
+      setPathModalOpen(true);
+    }
+  };
 
-  if (status === 'loading' && result === null)
-    return <p role="status">正在加载工作区…</p>;
+  const submitManualProject = async (): Promise<void> => {
+    const trimmed = manualPath.trim();
+    if (!trimmed) {
+      setManualError('请输入服务端主机上的绝对目录路径。');
+      return;
+    }
+    setManualError(null);
+    try {
+      await onAddProjectPath(trimmed, manualTitle.trim() || undefined);
+      setManualPath('');
+      setManualTitle('');
+      setPathModalOpen(false);
+    } catch (err: unknown) {
+      setManualError(err instanceof Error ? err.message : '添加工作区失败');
+    }
+  };
 
-  if (result?.rootPath == null) {
+  if (projects.length === 0 && !busy) {
     return (
       <section aria-busy={busy} className="library library-first-use">
-        <h1>选择工作区文件夹</h1>
-        <p>将所选文件夹下的子目录作为工作区管理。</p>
-        <button
-          className="button button--primary"
-          disabled={busy}
-          onClick={() => void chooseRoot()}
-          type="button"
-        >
-          选择文件夹…
-        </button>
-        {busy ? (
-          <p aria-live="polite" role="status">
-            正在扫描文件夹…
-          </p>
-        ) : null}
+        <h1>添加你的第一个工作区</h1>
+        <p>
+          选择本机任意项目目录，即可创建多驱动智能体线程并复用真实终端与 Git
+          Diff。
+        </p>
+        <div className="library-actions">
+          <button
+            className="button button--primary"
+            disabled={busy}
+            onClick={handleAddWorkspaceClick}
+            type="button"
+          >
+            添加工作区…
+          </button>
+          <button
+            className="button"
+            disabled={busy}
+            onClick={() => void onRefresh()}
+            type="button"
+          >
+            刷新
+          </button>
+        </div>
         {error ? <p role="alert">{error}</p> : null}
+        {pathModalOpen ? (
+          <Modal
+            title="添加工作区路径"
+            onClose={() => {
+              setPathModalOpen(false);
+            }}
+          >
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submitManualProject();
+              }}
+            >
+              <label className="search-field">
+                <span>目录路径（服务端主机绝对路径）</span>
+                <input
+                  type="text"
+                  value={manualPath}
+                  placeholder="例如 D:\Project\MyRepo 或 /home/user/repo"
+                  onChange={(event) => {
+                    setManualPath(event.currentTarget.value);
+                  }}
+                />
+              </label>
+              <label className="search-field">
+                <span>显示名称（可选）</span>
+                <input
+                  type="text"
+                  value={manualTitle}
+                  placeholder="留空自动使用目录名"
+                  onChange={(event) => {
+                    setManualTitle(event.currentTarget.value);
+                  }}
+                />
+              </label>
+              {manualError ? (
+                <p role="alert" className="form-error">
+                  {manualError}
+                </p>
+              ) : null}
+              <div className="modal-actions">
+                <button type="submit" className="button button--primary">
+                  添加
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => {
+                    setPathModalOpen(false);
+                  }}
+                >
+                  取消
+                </button>
+              </div>
+            </form>
+          </Modal>
+        ) : null}
       </section>
     );
   }
 
-  const topAttention = attentionItems[0];
+  const topAttention = attention[0];
   const topTint = topAttention
     ? V22_COVER_TINT[projectCoverKind(topAttention.session.project)]
     : null;
@@ -210,7 +293,7 @@ export function ProjectLibrary({
         <div className="library-masthead__copy">
           <p className="library-eyebrow">
             <span className="v22-seal-dot" aria-hidden="true" />
-            {result.projects.length} 个工作区 · {activeTriageCount} 个进行中
+            {projects.length} 个工作区 · {activeTriageCount} 个进行中
           </p>
           <h1 id="library-title">今天想推进哪一件事？</h1>
         </div>
@@ -251,34 +334,28 @@ export function ProjectLibrary({
             <button
               className="button"
               disabled={busy}
-              onClick={() => void rescan()}
+              onClick={() => void onRefresh()}
               type="button"
             >
               刷新项目
             </button>
             <button
-              className="button"
+              className="button button--primary"
               disabled={busy}
-              onClick={() => void chooseRoot()}
+              onClick={handleAddWorkspaceClick}
               type="button"
             >
-              更换文件夹…
+              添加工作区…
             </button>
           </div>
         </div>
       </header>
 
-      {busy ? (
-        <p aria-live="polite" role="status">
-          {operation === 'choosing'
-            ? '正在切换文件夹…'
-            : operation === 'rescanning'
-              ? '正在刷新项目…'
-              : '正在加载项目…'}
+      {error ? (
+        <p role="alert" className="v22-banner v22-banner--bad">
+          {error}
         </p>
       ) : null}
-
-      <CatalogNotice error={error} stale={stale} warnings={result.warnings} />
 
       {!hasQuery && topAttention?.reason && topTint ? (
         <button
@@ -309,9 +386,9 @@ export function ProjectLibrary({
             · {topAttention.reason}
           </span>
           <span className="v22-spacer" />
-          {attentionItems.length > 1 ? (
+          {attention.length > 1 ? (
             <span className="v22-attention-strip__more">
-              还有 {attentionItems.length - 1} 项
+              还有 {attention.length - 1} 项
             </span>
           ) : null}
           <span className="v22-attention-strip__cta">
@@ -321,7 +398,7 @@ export function ProjectLibrary({
         </button>
       ) : null}
 
-      {!hasQuery && !stale && selected && selectedTint ? (
+      {!hasQuery && selected && selectedTint ? (
         <section
           aria-label="在新线程中直接发起任务"
           className="v22-quick-launch"
@@ -521,13 +598,16 @@ export function ProjectLibrary({
             </h2>
             <span className="library-wall__hint">双击打开最近会话</span>
           </div>
-          {filteredProjects.length === 0 ? (
-            <p className="library-empty-search">
-              当前文件夹下没有子目录，请切换文件夹或添加项目后刷新。
-            </p>
-          ) : (
-            <div aria-label="项目" className="poster-grid">
-              {filteredProjects.map((project) => (
+          <div aria-label="项目" className="poster-grid">
+            {filteredProjects.map((project) => {
+              const wsSessions = projectSessions(sessions, project.id);
+              const runningCount = wsSessions.filter(
+                (item) =>
+                  item.serverStatus === 'running' ||
+                  item.serverStatus === 'starting' ||
+                  item.serverStatus === 'queued',
+              ).length;
+              return (
                 <ProjectPoster
                   key={project.id}
                   onOpenRecent={(target) => {
@@ -542,15 +622,13 @@ export function ProjectLibrary({
                   pinned={pinnedProjectIds.includes(project.id)}
                   project={project}
                   readOnly={readOnlyProjectIds.includes(project.id)}
+                  runningCount={runningCount}
                   selected={selected?.id === project.id}
-                  sessions={projectSessions(sessions, project.id)}
-                  unavailableReason={
-                    stale ? '目录已失效，请刷新后重试。' : undefined
-                  }
+                  sessions={wsSessions}
                 />
-              ))}
-            </div>
-          )}
+              );
+            })}
+          </div>
         </section>
       ) : null}
 
@@ -583,42 +661,23 @@ export function ProjectLibrary({
                     ? '只读工作区'
                     : '设为只读'}
                 </button>
-                {!stale ? (
-                  <button
-                    className="button library-detail__new"
-                    onClick={() => {
-                      onCreateSession(selected);
-                    }}
-                    type="button"
-                  >
-                    新建会话
-                  </button>
-                ) : null}
+                <button
+                  className="button library-detail__new"
+                  onClick={() => {
+                    onCreateSession(selected);
+                  }}
+                  type="button"
+                >
+                  新建会话
+                </button>
               </div>
             </header>
 
-            {stale ? (
-              <div className="library-unavailable" role="alert">
-                <strong>目录暂不可用</strong>
-                <p>请刷新工作区后再开始新任务。</p>
-                <button
-                  className="button"
-                  disabled={busy}
-                  onClick={() => void rescan()}
-                  type="button"
-                >
-                  刷新
-                </button>
-              </div>
-            ) : null}
-
             <SessionList
               emptyCopy={
-                stale
-                  ? '目录暂不可用，可查看历史会话。'
-                  : readOnlyProjectIds.includes(selected.id)
-                    ? '只读工作区，仅支持读取与分析。'
-                    : '在上方快速发起输入任务，或点击「新建会话」开始。'
+                readOnlyProjectIds.includes(selected.id)
+                  ? '只读工作区，仅支持读取与分析。'
+                  : '在上方快速发起输入任务，或点击「新建会话」开始。'
               }
               onOpen={onOpenSession}
               openIds={openIds}
@@ -637,6 +696,64 @@ export function ProjectLibrary({
             />
           </aside>
         </div>
+      ) : null}
+
+      {pathModalOpen ? (
+        <Modal
+          title="添加工作区路径"
+          onClose={() => {
+            setPathModalOpen(false);
+          }}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitManualProject();
+            }}
+          >
+            <label className="search-field">
+              <span>目录路径（服务端主机绝对路径）</span>
+              <input
+                type="text"
+                value={manualPath}
+                placeholder="例如 D:\Project\MyRepo"
+                onChange={(event) => {
+                  setManualPath(event.currentTarget.value);
+                }}
+              />
+            </label>
+            <label className="search-field">
+              <span>显示名称（可选）</span>
+              <input
+                type="text"
+                value={manualTitle}
+                placeholder="留空自动使用目录名"
+                onChange={(event) => {
+                  setManualTitle(event.currentTarget.value);
+                }}
+              />
+            </label>
+            {manualError ? (
+              <p role="alert" className="form-error">
+                {manualError}
+              </p>
+            ) : null}
+            <div className="modal-actions">
+              <button type="submit" className="button button--primary">
+                添加
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setPathModalOpen(false);
+                }}
+              >
+                取消
+              </button>
+            </div>
+          </form>
+        </Modal>
       ) : null}
     </section>
   );

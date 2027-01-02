@@ -7,7 +7,7 @@ import { createWindowControls } from '../../apps/desktop/src/main/window-control
 import { registerWindowIpc } from '../../apps/desktop/src/main/window-ipc';
 import { resolveWindowRestoreBounds } from '../../apps/desktop/src/main/window-restore-bounds';
 import { WINDOW_IPC_CHANNELS } from '../../apps/desktop/src/shared/window-state';
-import type { IpcInvokeEventLike } from '../../apps/desktop/src/main/ipc';
+import type { IpcInvokeEventLike } from '../../apps/desktop/src/main/shell-ipc';
 
 function harness() {
   const events = new EventEmitter();
@@ -56,7 +56,7 @@ function harness() {
   });
   const handlers = new Map<
     string,
-    (event: IpcInvokeEventLike, ...args: unknown[]) => Promise<unknown>
+    (event: IpcInvokeEventLike, ...args: unknown[]) => unknown
   >();
   const removeHandler = vi.fn((channel: string) => {
     handlers.delete(channel);
@@ -73,10 +73,20 @@ function harness() {
     },
   });
   const event = { sender: contents, senderFrame: frame };
-  const invoke = (channel: string, args: unknown[] = [], sender = event) => {
+  const invoke = (
+    channel: string,
+    args: unknown[] = [],
+    sender = event,
+  ): Promise<unknown> => {
     const handler = handlers.get(channel);
     if (!handler) throw new Error('Window handler missing: ' + channel);
-    return handler(sender, ...args);
+    try {
+      return Promise.resolve(handler(sender, ...args));
+    } catch (error) {
+      return Promise.reject(
+        error instanceof Error ? error : new Error(String(error)),
+      );
+    }
   };
   return {
     native,

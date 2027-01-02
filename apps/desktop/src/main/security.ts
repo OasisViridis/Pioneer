@@ -1,26 +1,50 @@
 import type { BrowserWindow } from 'electron';
 
 export const PACKAGED_CONTENT_SECURITY_POLICY =
-  "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+  "default-src 'self'; script-src 'self'; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*; style-src 'self' 'unsafe-inline'; img-src 'self' data: http://127.0.0.1:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 
 function websocketOrigin(origin: string): string {
   return origin.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:');
+}
+
+function normalizeHttpOrigin(origin: string | undefined): string | undefined {
+  if (origin === undefined || origin.length === 0) return undefined;
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+    return url.origin;
+  } catch {
+    return undefined;
+  }
 }
 
 export function isPackagedRendererUrl(entryUrl: string): boolean {
   return new URL(entryUrl).protocol === 'file:';
 }
 
-/** Packaged pages use the renderer meta CSP; development receives an exact Forge-origin HTTP header CSP. */
-export function contentSecurityPolicy(entryUrl: string): string {
-  if (isPackagedRendererUrl(entryUrl)) return PACKAGED_CONTENT_SECURITY_POLICY;
+export function contentSecurityPolicy(
+  entryUrl: string,
+  extraHttpOrigin?: string,
+): string {
+  const extraOrigin = normalizeHttpOrigin(extraHttpOrigin);
+  const extraConnect =
+    extraOrigin === undefined
+      ? ''
+      : ` ${extraOrigin} ${websocketOrigin(extraOrigin)}`;
+  if (isPackagedRendererUrl(entryUrl)) {
+    if (!extraConnect) return PACKAGED_CONTENT_SECURITY_POLICY;
+    return PACKAGED_CONTENT_SECURITY_POLICY.replace(
+      'http://localhost:* ws://localhost:*',
+      `http://localhost:* ws://localhost:*${extraConnect}`,
+    );
+  }
   const origin = new URL(entryUrl).origin;
   return [
     "default-src 'self'",
     "script-src 'self' 'unsafe-eval'",
-    `connect-src 'self' ${origin} ${websocketOrigin(origin)}`,
+    `connect-src 'self' ${origin} ${websocketOrigin(origin)} http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*${extraConnect}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    "img-src 'self' data: http://127.0.0.1:*",
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",
@@ -28,12 +52,6 @@ export function contentSecurityPolicy(entryUrl: string): string {
   ].join('; ');
 }
 
-/**
- * Dev Webpack serves `/main_window` and 301-redirects to `/main_window/`; the
- * packaged renderer is a file URL that may carry a hash route. Allow only
- * that exact entry URL shape (ignoring the fragment) on any origin-based
- * entry, and only the identical file path/search for packaged entries.
- */
 export function isAllowedRedirectUrl(
   targetUrl: string,
   entryUrl: string,
@@ -67,6 +85,7 @@ export function isAllowedRedirectUrl(
 export function secureMainWindow(
   mainWindow: BrowserWindow,
   entryUrl: string,
+  extraHttpOrigin?: string,
 ): void {
   mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
     if (targetUrl !== entryUrl) event.preventDefault();
@@ -78,13 +97,16 @@ export function secureMainWindow(
     event.preventDefault();
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  if (!isPackagedRendererUrl(entryUrl)) {
+  const extraOrigin = normalizeHttpOrigin(extraHttpOrigin);
+  if (!isPackagedRendererUrl(entryUrl) || extraOrigin !== undefined) {
     mainWindow.webContents.session.webRequest.onHeadersReceived(
       (details, callback) => {
         callback({
           responseHeaders: {
             ...details.responseHeaders,
-            'Content-Security-Policy': [contentSecurityPolicy(entryUrl)],
+            'Content-Security-Policy': [
+              contentSecurityPolicy(entryUrl, extraOrigin),
+            ],
           },
         });
       },

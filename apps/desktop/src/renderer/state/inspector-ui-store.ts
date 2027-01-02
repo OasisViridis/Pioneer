@@ -1,7 +1,4 @@
-import type {
-  PanelId,
-  SessionId,
-} from '../../shared/contracts/session-workspace';
+import type { PanelId, SessionId } from '../../shared/contracts/workspace';
 import {
   createInspectorState,
   inspectorReducer,

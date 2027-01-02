@@ -1,21 +1,20 @@
 import {
   isTrustedSender,
-  type CatalogIpcDependencies,
   type IpcInvokeEventLike,
-} from './ipc';
+  type IpcMainLike,
+  type WindowLike,
+} from './shell-ipc';
 import { WINDOW_IPC_CHANNELS, WindowStateSchema } from '../shared/window-state';
 import { EmptyIpcRequestSchema } from '../shared/validation';
 import type { createWindowControls } from './window-controls';
-interface WindowIpcDependencies extends Pick<
-  CatalogIpcDependencies,
-  'ipcMain' | 'expectedRendererUrl'
-> {
-  ipcMain: CatalogIpcDependencies['ipcMain'] & {
-    removeHandler(channel: string): void;
-  };
-  mainWindow: CatalogIpcDependencies['mainWindow'] & { isDestroyed(): boolean };
-  controls: ReturnType<typeof createWindowControls>;
+
+interface WindowIpcDependencies {
+  readonly ipcMain: IpcMainLike;
+  readonly expectedRendererUrl: string;
+  readonly mainWindow: WindowLike;
+  readonly controls: ReturnType<typeof createWindowControls>;
 }
+
 /** Exactly six fixed zero-payload operations; never an arbitrary window method. */
 export function registerWindowIpc(
   dependencies: WindowIpcDependencies,
