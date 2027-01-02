@@ -35,3 +35,9 @@
 [33] NIELSEN J. Progressive disclosure[EB/OL]. Nielsen Norman Group, (2006-12-03)[2026-12-17]. https://www.nngroup.com/articles/progressive-disclosure/.
 [34] Electron. Electron security tutorial[EB/OL]. [2026-12-17]. https://electronjs.org/docs/latest/tutorial/security.
 [35] OWASP. OWASP top 10 for agentic applications for 2026[EB/OL]. (2025-12-09)[2026-12-17]. https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/.
+[36] Node.js. `node:sqlite` 模块官方文档与稳定性说明[EB/OL]. `[待核验一手来源：补充准确 URL、发布日期与引用日期]`.
+[37] IETF. RFC 8693: OAuth 2.0 Token Exchange[S/OL]. `[待核验一手来源：补充作者、发布日期、DOI/URL 与引用日期]`.
+[38] Agent Client Protocol (ACP) 规范与 Registry[EB/OL]. `[待核验一手来源：补充维护方、准确 URL 与引用日期]`.
+[39] Jujutsu (`jj`) 版本控制系统与操作日志（op log）官方文档[EB/OL]. `[待核验一手来源：补充准确 URL 与引用日期]`.
+[40] T3 Tools Inc. T3 Code（MIT 许可）开源项目，commit `ecbdded58f2653f4a8fb67b3cb418cabc9eca7b2`[CP/OL]. https://github.com/pingdotgg/t3code `[待核验一手来源：补充引用日期与许可核对备注，归属见仓库 THIRD-PARTY-NOTICES.md]`.
+[41] Effect 框架与 `node-pty` / Windows ConPTY 官方文档[EB/OL]. `[待核验一手来源：补充准确 URL、版本日期与引用日期]`.
