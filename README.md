@@ -22,7 +22,7 @@ Pioneer 是一个基于 TypeScript 的模块化智能体交互系统，桌面外
 | :--- | :--- |
 | 桌面外壳与打包 | Electron 44 · Electron Forge · Webpack（`--bootstrap-fd 0` 启动 `@pioneer/server`） |
 | 控制平面与持久化 | `@pioneer/server`（Effect 4 · Node.js 24 SQLite · WebSocket RPC · ConPTY） |
-| 前端界面（桌面 + Web） | React 19 · TypeScript 6 · Vite（`@pioneer/web`）· Style Dictionary V22 Tokens |
+| 前端界面（桌面 + Web） | React 19 · TypeScript 6 · Webpack 5 + `build.mjs`（`@pioneer/web`）· Style Dictionary V22 Tokens |
 | 智能体驱动与扩展 | 在线 ADR-0005 Auto-Review（Pi 扩展）+ 可选 `GuardedJjVcsDriver`；多驱动支持 Claude Code / Codex / Pi / ACP；`@t3tools/provider-pi/pioneer` 3 槽微内核与 `m5a/v1` 导出库 |
 
 ## 快速开始
