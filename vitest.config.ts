@@ -1,11 +1,13 @@
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
-const desktopReact = fileURLToPath(
-  new URL('./apps/desktop/node_modules/react', import.meta.url),
+const desktopRequire = createRequire(
+  new URL('./apps/desktop/package.json', import.meta.url),
 );
-const desktopReactDom = fileURLToPath(
-  new URL('./apps/desktop/node_modules/react-dom', import.meta.url),
+const desktopReact = dirname(desktopRequire.resolve('react/package.json'));
+const desktopReactDom = dirname(
+  desktopRequire.resolve('react-dom/package.json'),
 );
 
 export default defineConfig({
