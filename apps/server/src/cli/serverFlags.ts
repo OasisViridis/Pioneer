@@ -43,6 +43,10 @@ const bootstrapFdFlag = Flag.Int("bootstrap-fd").pipe(
   Flag.withDescription("Read one-time bootstrap secrets from the given file descriptor."),
   Flag.optional,
 );
+export const bootstrapParentPortFlag = Flag.Boolean("bootstrap-parent-port").pipe(
+  Flag.withDescription("Read one-time bootstrap secrets from Electron process.parentPort IPC."),
+  Flag.optional,
+);
 const autoBootstrapProjectFromCwdFlag = Flag.Boolean("auto-bootstrap-project-from-cwd").pipe(
   Flag.withDescription(
     "Create a project for the current working directory on startup when missing.",
@@ -88,6 +92,7 @@ export const sharedServerCommandFlags = {
   devUrl: devUrlFlag,
   noBrowser: noBrowserFlag,
   bootstrapFd: bootstrapFdFlag,
+  bootstrapParentPort: bootstrapParentPortFlag,
   autoBootstrapProjectFromCwd: autoBootstrapProjectFromCwdFlag,
   logWebSocketEvents: logWebSocketEventsFlag,
   tailscaleServeEnabled: tailscaleServeFlag,

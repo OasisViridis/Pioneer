@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { utilityProcess, type UtilityProcess } from 'electron';
 import crypto from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import net from 'node:net';
@@ -50,20 +51,34 @@ function getFreeLoopbackPort(): Promise<number> {
   });
 }
 
-function findServerEntry(isPackaged: boolean): string {
+export function findServerEntry(isPackaged: boolean): string {
   const configured = process.env.PIONEER_SERVER_ENTRY?.trim();
   if (configured !== undefined && configured.length > 0) {
     return path.resolve(configured);
   }
 
-  const candidates: string[] = [];
-  if (isPackaged && typeof process.resourcesPath === 'string') {
-    candidates.push(
-      path.join(process.resourcesPath, 'server', 'dist', 'bin.mjs'),
-      path.join(process.resourcesPath, 'server', 'src', 'bin.ts'),
+  if (isPackaged) {
+    const packagedCandidates: string[] = [];
+    if (
+      typeof process.resourcesPath === 'string' &&
+      process.resourcesPath.length > 0
+    ) {
+      packagedCandidates.push(
+        path.join(process.resourcesPath, 'server', 'bin.mjs'),
+        path.join(process.resourcesPath, 'server', 'dist', 'bin.mjs'),
+      );
+    }
+    for (const candidate of packagedCandidates) {
+      if (existsSync(candidate)) return candidate;
+    }
+    throw new Error(
+      `Could not locate packaged @pioneer/server bundle (checked: ${
+        packagedCandidates.join(', ') || 'process.resourcesPath unset'
+      })`,
     );
   }
 
+  const candidates: string[] = [];
   let current = process.cwd();
   for (let depth = 0; depth < 6; depth += 1) {
     candidates.push(path.join(current, 'apps', 'server', 'src', 'bin.ts'));
@@ -275,8 +290,14 @@ export interface ManagedServerOptions {
   readonly seedWorkspaceRoot?: string | null;
 }
 
+function isNodeChildProcess(
+  child: ChildProcess | UtilityProcess,
+): child is ChildProcess {
+  return 'stdin' in child;
+}
+
 export class ServerSupervisor {
-  private child: ChildProcess | null = null;
+  private child: ChildProcess | UtilityProcess | null = null;
   private connection: ServerConnectionInfo | null = null;
   private exitCode: number | null = null;
   private readonly logs: string[] = [];
@@ -324,27 +345,8 @@ export class ServerSupervisor {
 
     const childEnv = buildManagedServerChildEnv(process.env);
 
-    const rawNodeBin = process.env.PIONEER_NODE_BINARY?.trim();
-    const nodeBin =
-      rawNodeBin !== undefined && rawNodeBin.length > 0 ? rawNodeBin : 'node';
-    const args = [
-      serverEntry,
-      'serve',
-      '--bootstrap-fd',
-      '0',
-      ...(options.allowedOrigin !== undefined
-        ? ['--dev-url', options.allowedOrigin]
-        : []),
-    ];
-
-    const child = spawn(nodeBin, args, {
-      cwd: path.resolve(path.dirname(serverEntry), '../../..'),
-      env: childEnv,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      windowsHide: true,
-    });
-    const bootstrapPayload = JSON.stringify({
-      mode: 'desktop',
+    const bootstrap = {
+      mode: 'desktop' as const,
       noBrowser: true,
       port,
       t3Home: serverBaseDir,
@@ -352,19 +354,67 @@ export class ServerSupervisor {
       desktopBootstrapToken: bootstrapToken,
       tailscaleServeEnabled: false,
       tailscaleServePort: 443,
-    });
-    child.stdin.end(`${bootstrapPayload}\n`);
-    this.child = child;
+    };
     this.exitCode = null;
-    child.stdout.on('data', (chunk: Buffer) => {
-      this.pushLog(`[out] ${chunk.toString('utf8')}`);
-    });
-    child.stderr.on('data', (chunk: Buffer) => {
-      this.pushLog(`[err] ${chunk.toString('utf8')}`);
-    });
-    child.on('exit', (code) => {
-      this.exitCode = code ?? 1;
-    });
+
+    if (options.isPackaged) {
+      const serverArgs = [
+        'serve',
+        '--bootstrap-parent-port',
+        ...(options.allowedOrigin !== undefined
+          ? ['--dev-url', options.allowedOrigin]
+          : []),
+      ];
+      const child = utilityProcess.fork(serverEntry, serverArgs, {
+        cwd: serverBaseDir,
+        env: childEnv,
+        stdio: 'pipe',
+      });
+      this.child = child;
+      child.once('spawn', () => {
+        child.postMessage(bootstrap);
+      });
+      child.stdout?.on('data', (chunk: Buffer | string) => {
+        this.pushLog(`[out] ${chunk.toString()}`);
+      });
+      child.stderr?.on('data', (chunk: Buffer | string) => {
+        this.pushLog(`[err] ${chunk.toString()}`);
+      });
+      child.on('exit', (code) => {
+        this.exitCode = code;
+      });
+    } else {
+      const rawNodeBin = process.env.PIONEER_NODE_BINARY?.trim();
+      const nodeBin =
+        rawNodeBin !== undefined && rawNodeBin.length > 0 ? rawNodeBin : 'node';
+      const args = [
+        serverEntry,
+        'serve',
+        '--bootstrap-fd',
+        '0',
+        ...(options.allowedOrigin !== undefined
+          ? ['--dev-url', options.allowedOrigin]
+          : []),
+      ];
+
+      const child = spawn(nodeBin, args, {
+        cwd: path.resolve(path.dirname(serverEntry), '../../..'),
+        env: childEnv,
+        stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true,
+      });
+      child.stdin.end(`${JSON.stringify(bootstrap)}\n`);
+      this.child = child;
+      child.stdout.on('data', (chunk: Buffer) => {
+        this.pushLog(`[out] ${chunk.toString('utf8')}`);
+      });
+      child.stderr.on('data', (chunk: Buffer) => {
+        this.pushLog(`[err] ${chunk.toString('utf8')}`);
+      });
+      child.on('exit', (code) => {
+        this.exitCode = code ?? 1;
+      });
+    }
 
     const descriptor = await waitForServerEnvironment(
       httpBaseUrl,
@@ -415,12 +465,19 @@ export class ServerSupervisor {
     this.child = null;
     this.connection = null;
     if (child === null) return;
-    if (child.exitCode !== null) return;
+    if (this.exitCode !== null) return;
+    if (isNodeChildProcess(child) && child.exitCode !== null) return;
 
     const exited = new Promise<void>((resolve) => {
-      child.once('exit', () => {
-        resolve();
-      });
+      if (isNodeChildProcess(child)) {
+        child.once('exit', () => {
+          resolve();
+        });
+      } else {
+        child.once('exit', () => {
+          resolve();
+        });
+      }
     });
 
     if (process.platform === 'win32' && child.pid !== undefined) {
@@ -442,7 +499,8 @@ export class ServerSupervisor {
       });
     } else {
       try {
-        child.kill('SIGTERM');
+        if (isNodeChildProcess(child)) child.kill('SIGTERM');
+        else child.kill();
       } catch {
         // Ignore if already exited.
       }
@@ -459,7 +517,8 @@ export class ServerSupervisor {
 
     if (timedOut) {
       try {
-        child.kill('SIGKILL');
+        if (isNodeChildProcess(child)) child.kill('SIGKILL');
+        else child.kill();
       } catch {
         // Best-effort cleanup.
       }
