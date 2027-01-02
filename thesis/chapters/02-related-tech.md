@@ -14,7 +14,7 @@
 
 TypeScript 通过静态类型推断、判别联合类型（Discriminated Unions）及严格空值检查，能够在编译阶段拦截大量字段拼写错误、空指针引用与状态分支遗漏[24, 25]。本工程仓库统一采用 TypeScript `6.0.3`（桌面端与 Web 端执行 `tsc --noEmit` 严格检查）；针对重度使用 Effect 服务依赖注入与错误通道建模的服务端 `@pioneer/server` 及驱动包 `@t3tools/provider-pi`，进一步采用 `effect-tsgo`（`@effect/tsgo 0.76.2` 配合 `tsc@7.0.2`）执行类型检查，以在编译期静态校验环境依赖是否完整满足。
 
-由于 TypeScript 在编译为 JavaScript 后会完全擦除类型信息，静态类型本身无法拦截来自损坏磁盘记录、外部 HTTP/WS 载荷、CLI 输出或模型返回中的非法结构[26]。因此，系统在所有跨进程、网络 RPC 与持久化边界处结合运行时 Schema 校验框架（桌面与 Web 侧使用 Zod `4.5.4`，服务端及契约包使用 Zod `4.6.5` 与 `effect/Schema`），形成“编译期静态约束 + 边界期运行时反序列化校验”的双重防线。
+由于 TypeScript 在编译为 JavaScript 后会完全擦除类型信息，静态类型本身无法拦截来自损坏磁盘记录、外部 HTTP/WS 载荷、CLI 输出或模型返回中的非法结构[26]。因此，系统在所有跨进程、网络 RPC 与持久化边界处结合运行时 Schema 校验框架（桌面与 Web 侧使用 Zod `4.5.4`，服务端 `@pioneer/server` 使用 Zod `^4.6.5`［锁定解析 `4.6.7`］，契约包 `packages/contracts` 仅使用 `effect/Schema`），形成“编译期静态约束 + 边界期运行时反序列化校验”的双重防线。
 
 ### 2.2.2 Electron 瘦外壳与独立本地控制平面拓扑
 

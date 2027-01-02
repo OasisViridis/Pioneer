@@ -51,7 +51,7 @@ Monorepo 工作区主要分包及其职责边界如表 4-1 所示。
 | 底部终端抽屉 | 默认高 240 px（拖拽 140–520 px，`Ctrl+J` 或 `/终端`） | 真实本机 ConPTY/PTY Shell 会话，`cwd` 随会话工作树切换 | `attachTerminal` / `writeTerminal` / `clearTerminal` |
 | 全局覆盖层 | `Ctrl+K` / `Alt+,` | 命令面板、收件箱通知、设置页（6 个偏好字段、6 个分类页签、配对码生成） | 本地偏好 + 生成配对码 RPC |
 
-在布局稳定性设计上，系统严格执行四项不变量：① **仅用户动作改变界面布局**（后台事件与权限请求到达不自动抢夺焦点或强制弹开抽屉）；② **关闭标签或收起面板不等于删除记录或停止远端线程**（`CLOSE_TAB` 仅更新 `openSessionIds` 与 `closedSessionIds`）；③ **状态表达严禁猜测**（显式区分 `idle`、`queued`、`running`、`waiting`、`completed`、`failed`、`stopped` 等服务端投影态）；④ **装饰性视觉元素不承担交互或状态指示职责**。同时需说明，`outputs` 面板在当前工程构建中承载工作区文件预览（非旧版写后读回审阅），`context` 面板不再维护已退役的 SHA-256 外发材料清单（Egress Manifest），且 V22 排队条列表 UI、验收交付面板与检查器 Sheet 模式（`isInspectorSheetMode`）尚未实现。
+在布局稳定性设计上，系统严格执行四项不变量：① **仅用户动作改变界面布局**（后台事件与权限请求到达不自动抢夺焦点或强制弹开抽屉）；② **关闭标签或收起面板不等于删除记录或停止远端线程**（`CLOSE_TAB` 仅更新 `openSessionIds` 与 `closedSessionIds`）；③ **状态表达严禁猜测**（显式区分 `idle`、`queued`、`running`、`waiting`、`completed`、`failed`、`stopped` 等服务端投影态）；④ **装饰性视觉元素不承担交互或状态指示职责**。同时需说明，`outputs` 面板在当前工程构建中承载工作区文件预览（非旧版写后读回审阅），`context` 面板不再维护已退役的 SHA-256 外发材料清单（Egress Manifest），且 V22 排队条列表 UI、验收交付面板与检查器 Sheet 模式（`isInspectorSheetMode`）尚未在界面接线。
 
 ## 4.3 三轨执行层与三槽 Pi 微内核设计
 
@@ -116,4 +116,4 @@ Monorepo 工作区主要分包及其职责边界如表 4-1 所示。
 
 ## 4.6 展览与工程双构建隔离设计（ADR-0001）
 
-为使答辩与展览演示用离线交互剧本（`apps/desktop/src/renderer/exhibition/`）绝不污染生产工程包，同时防止真实产品调用代码渗入离线展演包，系统维持编译期双构建隔离设计。两套构建使用独立启动入口（`electron-forge start` 与 `scripts/exhibition-forge.cjs`）、独立 Webpack 常量定义与独立打包输出目录（`out/` 与 `out-exhibition/`），并由 `tools/exhibition/verify-build-isolation.mjs` 在无人工介入条件下编译四组生产模式 bundle（工程主进程/渲染层、展览主进程/渲染层），扫描并断言展览标记零泄漏至工程构建、工程标记零泄漏至展览构建。
+为使答辩与展览演示用离线交互剧本（`apps/desktop/src/renderer/exhibition/`）绝不污染生产工程包，同时防止真实产品调用代码渗入离线展演包，系统维持编译期双构建隔离设计。两套构建使用独立启动入口（`electron-forge start` 与 `apps/desktop/scripts/exhibition-forge.cjs`）、独立 Webpack 常量定义与独立打包输出目录（`out/` 与 `out-exhibition/`），并由 `tools/exhibition/verify-build-isolation.mjs` 在无人工介入条件下编译四组生产模式 bundle（工程主进程/渲染层、展览主进程/渲染层），扫描并断言展览标记零泄漏至工程构建、工程标记零泄漏至展览构建。

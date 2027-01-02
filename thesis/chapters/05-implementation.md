@@ -12,7 +12,7 @@
 | 运行与包管理 | Node.js / pnpm | `>=24`（实测 `v24.17.0`）/ `11.7.0` | 原生 `node:sqlite` 与 hoisted workspace |
 | 桌面壳与打包 | Electron / Electron Forge | `44.2.0` / `7.11.2`（fuses `2.1.3`） | 桌面宿主窗口、安全熔丝与 Webpack 打包 |
 | 前端与构建 | React / Webpack / ts-loader | `19.2.8` / `5.110.3` / `9.6.2` | 桌面渲染层与 `@pioneer/web` 同源构建 |
-| 类型与校验 | TypeScript / `@effect/tsgo` / Zod | `6.0.3` / `0.76.2` / `4.5.4`（server `^4.6.5`） | 严格静态检查、Effect 依赖图检查与边界校验 |
+| 类型与校验 | TypeScript / `@effect/tsgo` / Zod | `6.0.3` / `0.76.2` / `4.5.4`（server `^4.6.5`，锁定解析 `4.6.7`） | 严格静态检查、Effect 依赖图检查与边界校验（`packages/contracts` 仅用 `effect/Schema`） |
 | 服务端核心 | `effect` / `node-pty` | `4.2.2` / `1.2.0-beta.15` | 异步资源编排与 ConPTY/PTY 伪终端 |
 | 驱动 SDK | `@earendil-works/pi-agent-core`、`pi-ai` / `pi-coding-agent` | `1.4.0` / `1.10.0` | Pi 微内核依赖与外部 `pi` CLI RPC 运行时 |
 | 外部原生驱动 | `@anthropic-ai/claude-agent-sdk` | `0.3.326` | Claude Code 原生协议适配器 |
@@ -139,7 +139,7 @@ const initRepository: VcsDriver.VcsDriver["Service"]["initRepository"] = () =>
 
 ## 5.4 V22 桌面端与同源 Web SPA 实现
 
-前端渲染层位于 `apps/desktop/src/renderer/`，核心状态与网络适配层包括 `pioneer-store.ts`（管理项目、线程投影、标签 MRU、Dock 布局与 `provider.switch`）、`client/pioneer-server-client.ts`（封装 HTTP 换票与鉴权 WS RPC 订阅）、`state/composer-commands.ts`（定义 `/改动`、`/预览`、`/文件`、`/日志`、`/上下文`、`/能力`、`/终端`、`/完全访问`、`/自动审查`、`/逐次询问`、`/分叉` 共 11 条斜杠命令）与 `state/command-palette.ts`。`components/` 目录下共实现 22 个模块化组件，其中 `SessionWorkbench.tsx` 编排主轴、检查器与 `Ctrl+J` 终端抽屉，`ProjectLibrary.tsx` 与 `ProjectPoster.tsx` 呈现书封首页，`Conversation.tsx` 与 `PermissionCard.tsx` 实现流式对话、模型菜单、四档权限菜单与就地权限卡（`Y`/`N`/`Esc` 快捷键响应，按钮为“允许本次”/“拒绝”），`DockSurface.tsx` 实现双列检查器调节与窄视口 Modal 降级，`AgentChanges.tsx` 渲染统一检查点 Diff，`RunDetailPanels.tsx` 提供上下文、运行日志、驱动能力与工作区文件预览，`TerminalDrawer.tsx` 实现真实本机 PTY 交互（默认高 240 px，拖拽范围 140–520 px），`SettingsView.tsx` 与 `V22Overlays.tsx` 承担设置、配对码生成、命令面板与收件箱。
+前端渲染层位于 `apps/desktop/src/renderer/`，核心状态与网络适配层包括 `pioneer-store.ts`（管理项目、线程投影、标签 MRU、Dock 布局与 `provider.switch`）、`client/pioneer-server-client.ts`（封装 HTTP 换票与鉴权 WS RPC 订阅）、`state/composer-commands.ts`（定义 `/改动`、`/预览`、`/文件`、`/日志`、`/上下文`、`/能力`、`/终端`、`/完全访问`、`/自动审查`、`/逐次询问`、`/分叉` 共 11 条斜杠命令）与 `state/command-palette.ts`。`components/` 目录下共包含 22 个源文件（21 个 `.tsx` 组件模块与 `library-model.ts`），其中 `SessionWorkbench.tsx` 编排主轴、检查器与 `Ctrl+J` 终端抽屉，`ProjectLibrary.tsx` 与 `ProjectPoster.tsx` 呈现书封首页，`Conversation.tsx` 与 `PermissionCard.tsx` 实现流式对话、模型菜单、四档权限菜单与就地权限卡（`Y`/`N`/`Esc` 快捷键响应，按钮为“允许本次”/“拒绝”），`DockSurface.tsx` 实现双列检查器调节与窄视口 Modal 降级，`AgentChanges.tsx` 渲染统一检查点 Diff，`RunDetailPanels.tsx` 提供上下文、运行日志、驱动能力与工作区文件预览，`TerminalDrawer.tsx` 实现真实本机 PTY 交互（默认高 240 px，拖拽范围 140–520 px），`SettingsView.tsx` 与 `V22Overlays.tsx` 承担设置、配对码生成、命令面板与收件箱。
 
 同源 Web 客户端位于 `apps/web/`，构建脚本为 `node build.mjs`（基于 Webpack 5 + `ts-loader`，并非 Vite）。`apps/web/src/WebConnectShell.tsx` 直接导入并复用桌面端的 `<App />`、`authenticateWithBootstrapToken` 与 `V22Mark`，支持通过 `#token=` 或手动填入服务端地址与配对令牌建立连接，连接状态持久化于 `sessionStorage`；编译产物由 `@pioneer/server` 在同源 HTTP 服务下静态托管。设计 Token 则由 `tools/design-tokens.mjs` 调用 Style Dictionary 从 `design/tokens/pioneer.tokens.json` 生成 CSS 变量与强类型定义，并由 `pnpm design:check` 校验 72 项 Token、资源引用与映射一致性。
 
@@ -147,7 +147,7 @@ const initRepository: VcsDriver.VcsDriver["Service"]["initRepository"] = () =>
 
 本节严格区分“已接入在线运行时”与“仅库级契约验证”的两类产物：
 
-1. **在线运行时接缝（`packages/provider-pi/src/server/mcpInjection.ts` + `mcpExtension.ts`）**：`PiDriver` 适配器在拉起外部 `pi` CLI `--mode rpc` 时调用 `buildPiRpcLaunch`（`mcpInjection.ts`），将当前会话 `runtimeMode` 原样写入 `T3_PI_RUNTIME_MODE_ENV`（不把 `auto` 静默降级为 `approval-required`），同时剥离继承的 `T3_MCP_*` 凭据并注入当前会话 MCP 扩展路径。`mcpExtension.ts` 注册 `pi.on("tool_call", ...)` 钩子：先跨所有模式运行 Tier 1 确定性检查（`autoReviewFlagReason`），再按 `full-access`、内置只读工具、`auto-accept-edits` 放行，`auto` 模式则调用 `evaluateAutoReviewJudge` 向 `PIONEER_AUTO_REVIEW_JUDGE_URL` 发送带 3 s 超时的 HTTP POST 请求，任何异常均 Fail-Closed 转交 `ctx.ui.confirm`。核心钩子实现如代码清单 5-4 所示。
+1. **在线运行时接缝（`packages/provider-pi/src/server/mcpInjection.ts` + `mcpExtension.ts`）**：`PiDriver` 适配器在拉起外部 `pi` CLI `--mode rpc` 时调用 `buildPiRpcLaunch`（`mcpInjection.ts`），将当前会话 `runtimeMode` 原样写入环境变量 `"T3_PI_RUNTIME_MODE"`（TS 常量 `T3_PI_RUNTIME_MODE_ENV`，不把 `auto` 静默降级为 `approval-required`），同时剥离继承的 `T3_MCP_*` 凭据并注入当前会话 MCP 扩展路径。`mcpExtension.ts` 注册 `pi.on("tool_call", ...)` 钩子：先跨所有模式运行 Tier 1 确定性检查（`autoReviewFlagReason`），再按 `full-access`、内置只读工具、`auto-accept-edits` 放行，`auto` 模式则调用 `evaluateAutoReviewJudge` 向 `PIONEER_AUTO_REVIEW_JUDGE_URL` 发送带 3 s 超时的 HTTP POST 请求，任何异常均 Fail-Closed 转交 `ctx.ui.confirm`。核心钩子实现如代码清单 5-4 所示。
 
 代码清单: 代码清单 5-4 在线 Pi `tool_call` 事件两级 Auto-Review 拦截逻辑（摘自 `packages/provider-pi/src/server/mcpExtension.ts`）
 ```ts
@@ -157,7 +157,7 @@ const initRepository: VcsDriver.VcsDriver["Service"]["initRepository"] = () =>
     if (toolName === "tool_search" && hasBuiltinToolSearch()) return;
 
     // ADR-0005 Tier 1 deterministic guard runs across every runtime mode before any auto-allow.
-    let reviewNote = autoReviewFlagReason(toolName, input, ctx.cwd);
+    let reviewNote = await autoReviewFlagReason(toolName, input, ctx.cwd);
 
     if (reviewNote === null) {
       if (mode === "full-access") return;
@@ -193,11 +193,11 @@ const initRepository: VcsDriver.VcsDriver["Service"]["initRepository"] = () =>
   });
 ```
 
-2. **库级微内核与 `m5a/v1` 导出模块（`packages/provider-pi/src/pioneer/`）**：导出 `PioneerPiMicrokernel`、`OnDemandContextAssembler`、`FixedPrefixContextAssembler`、`DefaultToolSkillRegistry`（`microkernel.ts`），`createAutoReviewHook` 与策略常量（`autoReview.ts`），以及 `buildM5aCaptureBundle`、`writeM5aCaptureBundle`（`m5aCaptureExporter.ts`）。**实现边界声明**：全仓库引用核对显示上述导出目前仅在 `tests/contract/pioneer-microkernel-and-autoreview.test.ts` 中被契约测试验证，尚未接入桌面或服务端的在线对话主循环；同时 `tools/experiments/export-capture.mjs`（`pnpm experiment:export`）现为接收旧格式 NDJSON 文件的离线 CLI 脚本，原主进程实验导出 IPC 已随架构迁移移除。
+2. **库级微内核与 `m5a/v1` 导出模块（`packages/provider-pi/src/pioneer/`）**：导出 `PioneerPiMicrokernel`、`OnDemandContextAssembler`、`FixedPrefixContextAssembler`、`DefaultToolSkillRegistry`（`microkernel.ts`），`createAutoReviewHook` 与策略常量（`autoReview.ts`），以及 `buildM5aCaptureBundle`、`writeM5aCaptureBundle`（`m5aCaptureExporter.ts`）。**实现边界声明**：全仓库引用核对显示微内核类、拦截钩子工厂与 `m5a/v1` 导出器目前仅在 `tests/contract/pioneer-microkernel-and-autoreview.test.ts` 中被契约测试验证，尚未接入桌面或服务端的在线对话主循环（`autoReview.ts` 中的 `AUTO_REVIEW_POLICY_RULES` 常量例外，已被在线 `mcpExtensionSource.ts` 直接导入并内嵌至 Tier 1 规则）；同时 `tools/experiments/export-capture.mjs`（`pnpm experiment:export`）现为接收旧格式 NDJSON 文件的离线 CLI 脚本，原主进程实验导出 IPC 已随架构迁移移除。
 
 ## 5.6 实验导出管线与关键工程问题复盘
 
-`tools/experiments/` 下包含 4 个顶层脚本与 `lib/` 下 6 个辅助模块（共覆盖 13 个受哈希冻结清单监控的协议与工具文件）：`export-capture.mjs`（脱敏导出 `capture.json` / `journal.ndjson` / `events.ndjson`）、`build-dataset.mjs`（校验语料 SHA-256 清单、脱敏正则扫描与确定性评分，写出 `dataset.jsonl`、`answers.ndjson` 与 `build-report.json`）、`analyze.mjs`（校验冻结哈希与 `answers.ndjson` 复算一致性，产出三层分母统计）以及 `freeze.mjs`（生成与校验 `freeze-manifest.json`）。
+`tools/experiments/` 下包含 4 个顶层 `.mjs` 脚本（其中 3 个纳入冻结清单，另含后增 `export-capture.mjs`）与 `lib/` 下 7 个 `.mjs` 模块（其中 6 个纳入冻结清单，另含后增 `lib/export-capture.mjs`；另有类型声明 `record.d.mts`），共配合 4 份协议 JSON 覆盖 13 个受哈希冻结清单监控的协议与工具文件：`export-capture.mjs`（脱敏导出 `capture.json` / `journal.ndjson` / `events.ndjson`）、`build-dataset.mjs`（校验语料 SHA-256 清单、脱敏正则扫描与确定性评分，写出 `dataset.jsonl`、`answers.ndjson` 与 `build-report.json`）、`analyze.mjs`（校验冻结哈希与 `answers.ndjson` 复算一致性，产出三层分母统计）以及 `freeze.mjs`（生成与校验 `freeze-manifest.json`）。
 
 重构与联调期间遇到的四类代表性工程问题及“现象—原因—处理—验证”复盘如表 5-2 所示。
 

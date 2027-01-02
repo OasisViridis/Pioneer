@@ -9,7 +9,7 @@
 表: 表6-1 现行分层验证体系与证据边界对照表（对齐 `TEST_INFRA.md`）
 | 验证层级 | 执行命令 | 测试对象与运行环境 | 证明边界（能证明 / 不能证明） |
 | :--- | :--- | :--- | :--- |
-| **契约测试** | `pnpm test:contract` | 25 个 Vitest 测试文件：桌面壳 IPC、安全基线、V22 工作台与覆盖层、`@t3tools/provider-pi/pioneer` 三槽微内核与 `m5a/v1` 导出库、在线 `mcpExtension` Auto-Review 接缝、`GuardedJjVcsDriver`（本机含 `jj` 时执行真实 `jj` CLI 检查点捕获/对比/回滚） | 证明模块接口、状态机与接缝契约；不含完整 Electron GUI 渲染 |
+| **契约测试** | `pnpm test:contract` | 26 个 Vitest 测试文件：桌面壳 IPC、安全基线、V22 工作台与覆盖层、`@t3tools/provider-pi/pioneer` 三槽微内核与 `m5a/v1` 导出库、在线 `mcpExtension` Auto-Review 接缝、`GuardedJjVcsDriver`（本机含 `jj` 时执行真实 `jj` CLI 检查点捕获/对比/回滚） | 证明模块接口、状态机与接缝契约；不含完整 Electron GUI 渲染 |
 | **原型测试** | `pnpm test:prototype` | 冻结的 M1 模拟器（Prototype Tests，210 项用例）及静态/对抗探针 | **仅证明历史 M1 原型状态机行为，不是 Electron 或 E2E 证据** |
 | **服务端实时冒烟** | `pnpm smoke:server` | `apps/server/smoke.ts` 拉起真实 `@pioneer/server`（loopback HTTP/WS + `statev2.sqlite`） | 证明 401 拒绝、RFC 8693 换票、WS 票据、快照 RPC、Git 探测与真实 PTY 创建 |
 | **真实 E2E** | `pnpm test:e2e` | 先构建 `@pioneer/web` 与 `@pioneer/desktop`，再由 Playwright 驱动真实 Electron（`--bootstrap-fd 0`）对接 `@pioneer/server` | 证明主进程—预加载—渲染层与真实服务端全链路（深色首帧、V22 交互、配对码、Web 静态托管、文件预览、模式切换、真实 ConPTY `Ctrl+J` 与跨重启 SQLite 持久化） |
@@ -28,7 +28,7 @@
 
 ## 6.2 工程功能、安全边界与打包验证结果
 
-依据仓库提交记录 `docs/testing/2026-12-29-replatform-decision-log.tsv`（第 27 行），在 Option 2 重构完成提交 `6fad98f` 上曾记录过一轮全门禁实跑结果（随后 `fb3015f` 仅提交了该决策日志 TSV，未修改任何源代码；当前工作树基线 `3ed118d` 仅修正了 `vitest.config.ts` 中 hoisted React 解析与 `tests/contract/hash-tree.test.ts` 的 Windows junction 链接）。本论文不将历史提交日志冒充定稿提交的最终重跑结果，表 6-2 如实区分历史记录基线与定稿前待重跑回填槽位。
+依据仓库提交记录 `docs/testing/2026-12-29-replatform-decision-log.tsv`（第 30 行 verify 记录，即第 27 条数据行），在 Option 2 重构完成提交 `6fad98f` 上曾记录过一轮全门禁实跑结果（随后 `fb3015f` 仅提交了该决策日志 TSV，未修改任何源代码；`3ed118d` 修正了 `vitest.config.ts` 中 hoisted React 解析与 `tests/contract/hash-tree.test.ts` 的 Windows junction 链接；PR 1 后续修复提交 `e6ca556`–`a0dfceb` 进一步补齐了 `PI_PRESENTATION` `"auto"` 模式声明、缺失环境变量 Fail-Closed 默认值 `"approval-required"`、`realpath` 符号链接越界加固、控制平面环境令牌剥离、CSP 源规范化以及流式期间 HTTP 重同步合并与 401 断连，并将契约测试扩充至 26 个文件 / 216 项用例）。本论文不将历史提交日志冒充定稿提交的最终重跑结果，表 6-2 如实区分历史记录基线与定稿前待重跑回填槽位。
 
 表: 表6-2 工程质量门禁记录与定稿重跑回填表
 | 门禁项目 | 历史基线记录（`6fad98f`，引自 `decision-log.tsv`） | 论文定稿提交实跑回填 |
@@ -60,7 +60,7 @@
 
 ### 6.3.2 受控先导工具链验证（`evidenceKind=controlled`）
 
-为在未获真实 Provider 授权前检验导出—建集—评分—分析管线完整性，仓库运行了基于合成采集包的受控先导（`docs/experiments/m5a/pilot-controlled/`，全部行标记 `evidenceKind=controlled`、`provider=none`）。其**唯一合法结论**是验证了工具链与分类边界正确性：`build-dataset.mjs` 接受 2 个采集包、拒绝 0 个，写出 18 行 `dataset.jsonl` 与 12 条 `answers.ndjson`（语料清单校验通过）；`analyze.mjs` 退出码 0，`plannedDenominator=18`、`executedCount=16`，覆盖了缺 `usage`（保持 `null`）、`failed`（`MODEL_FAILED` / `RUN_DEADLINE`）、`stopped`（`user`）、`unknown`（`host_restarted`）与 `not_run`（`AUTHORIZATION_MISSING` / `PROVIDER_UNAVAILABLE`）边界，`answers.ndjson` 复算 12/12 一致，且 `freeze --verify` 通过 13 个冻结文件校验。**遵照学术诚实红线，本章不引用任何受控先导中的合成完成率、合成 token 或合成耗时数字，也不将其视为模型或 Harness 效能证据。**
+为在未获真实 Provider 授权前检验导出—建集—评分—分析管线完整性，仓库运行了基于合成采集包的受控先导（`docs/experiments/m5a/pilot-controlled/`，全部行标记 `evidenceKind=controlled`、`provider=none`）。其**唯一合法结论**是验证了工具链与分类边界正确性：`build-dataset.mjs` 接受 2 个采集包、拒绝 0 个，写出 18 行 `dataset.jsonl` 与 12 条 `answers.ndjson`（语料清单校验通过）；`analyze.mjs` 退出码 0，`plannedDenominator=18`、`executedCount=16`，覆盖了缺 `usage`（保持 `null`）、`failed`（`MODEL_FAILED` / `RUN_DEADLINE`）、`stopped`（`user`）、`unknown`（`host_restarted`）与 `not_run`（`AUTHORIZATION_MISSING` / `PROVIDER_UNAVAILABLE`）边界，`answers.ndjson` 复算 12/12 一致，且 13 个冻结清单内文件哈希全部匹配（仓库内另含 2 个后增导出脚本 `export-capture.mjs` 与 `lib/export-capture.mjs`，导致现行工作树下 `freeze --verify` 因未跟踪文件差异退出码为 1）。**遵照学术诚实红线，本章不引用任何受控先导中的合成完成率、合成 token 或合成耗时数字，也不将其视为模型或 Harness 效能证据。**
 
 ### 6.3.3 真实模型先导（`#132`）状态：`NOT_RUN`
 
