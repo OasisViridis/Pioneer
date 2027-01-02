@@ -55,7 +55,6 @@ export interface SessionTabStripProps {
   onNavBack?: () => void;
   onNavForward?: () => void;
   projects?: readonly ProjectSummary[];
-  readOnlyProjectIds?: readonly string[];
   pinnedProjectIds?: readonly string[];
   onCreateSession?: (project: ProjectSummary) => void;
   onOpenCommandPalette?: () => void;
@@ -108,7 +107,6 @@ export function SessionTabStrip({
   onNavBack,
   onNavForward,
   projects = [],
-  readOnlyProjectIds = [],
   pinnedProjectIds = [],
   onCreateSession,
   onOpenCommandPalette,
@@ -143,10 +141,6 @@ export function SessionTabStrip({
   const sessionById = useMemo(
     () => new Map(state.sessions.map((session) => [session.id, session])),
     [state.sessions],
-  );
-  const readOnlySet = useMemo(
-    () => new Set(readOnlyProjectIds),
-    [readOnlyProjectIds],
   );
   const pinnedSet = useMemo(
     () => new Set(pinnedProjectIds),
@@ -192,10 +186,10 @@ export function SessionTabStrip({
           session.title,
           session.project.name,
           workspaceMonogram(session.project.name),
-          readOnlySet.has(session.project.id) ? '只读' : '本地工作区',
+          '本地工作区',
         ]),
       ),
-    [readOnlySet, searchQuery, state.sessions],
+    [searchQuery, state.sessions],
   );
 
   const buckets = useMemo(() => {
@@ -416,7 +410,6 @@ export function SessionTabStrip({
     const isOpenTab = openSessionSet.has(session.id);
     const selected = state.activeTabId === session.id;
     const isEditing = editingId === session.id;
-    const isReadOnly = readOnlySet.has(session.project.id);
     const status = sessionStatusView(session);
     const tint = V22_COVER_TINT[projectCoverKind(session.project)];
     const source = session.branchOrigin
@@ -585,13 +578,9 @@ export function SessionTabStrip({
           )}
 
           <span className="v22-thread-row__footer">
-            <span
-              className={
-                'v22-env-pill' + (isReadOnly ? ' v22-env-pill--readonly' : '')
-              }
-            >
-              <V22Icon name={isReadOnly ? 'lock' : 'folder'} size={9} />
-              {isReadOnly ? '只读' : '本地工作区'}
+            <span className="v22-env-pill">
+              <V22Icon name="folder" size={9} />
+              本地工作区
             </span>
             {!isOpenTab ? (
               <span className="v22-closed-pill">未打开</span>
@@ -826,7 +815,6 @@ export function SessionTabStrip({
               ) : groupByProject ? (
                 groupedActive.map(({ project, items }) => {
                   const isCollapsed = collapsedProjectIds.includes(project.id);
-                  const isReadOnly = readOnlySet.has(project.id);
                   return (
                     <div key={project.id} className="v22-ws-group">
                       <button
@@ -852,7 +840,6 @@ export function SessionTabStrip({
                         <span className="v22-ws-group__name">
                           {project.name}
                         </span>
-                        {isReadOnly ? <V22Icon name="lock" size={10} /> : null}
                         <span className="v22-ws-group__count">
                           {items.length}
                         </span>

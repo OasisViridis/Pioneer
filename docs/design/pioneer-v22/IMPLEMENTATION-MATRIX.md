@@ -25,8 +25,8 @@
 ## 2. 工程构建既有底座（不得削弱）
 
 - **安全与进程边界**：窄 `window.pioneerDesktop` preload（仅 5 个固定 shell 通道 + `window` 窗口控制），`sandbox: true`、`contextIsolation: true`、关闭 `nodeIntegration`（`apps/desktop/src/main/window.ts` 的 `buildMainWindowWebPreferences`），`security.ts` 导航/权限限制、壳 IPC `sender` 校验与打包 CSP；renderer 业务数据经 Bearer 鉴权 HTTP/WS RPC 连接 `@pioneer/server`（`apps/desktop/src/preload/index.ts`）。
-- **多驱动在线运行与事前审核**：`@pioneer/server` 注册 Codex / Claude Code / Pi / ACP Registry 驱动（`apps/server/src/provider/builtInDrivers.ts`）；Pi 在线循环为外部 Pi CLI RPC + `mcpExtension.ts` 前置 `tool_call` 审核（`mcpInjection.ts` 透传 `runtimeMode`），支持默认 `full-access` 及 `auto` / `auto-accept-edits` / `approval-required`。V22 权限卡支持 `Y`/`N`/`Esc`（UI 无 `S` 按钮；部分驱动后端支持 `acceptForSession`）。另有契约测试库 `PioneerPiMicrokernel`（含三槽与 m5a 只读工具）与纯函数 `autoReview.ts` 在 `@t3tools/provider-pi/pioneer` 提供，但未接入在线对话循环。注意 renderer 的只读工作区勾选目前仅存本地 `localStorage` 并锁 UI 档位，尚未作为参数传入服务端钩子强制拦截。
-- **持久化与跨重启恢复**：项目、线程、消息、运行事件与检查点记录持久化于服务端 SQLite（`statev2.sqlite`，跨重启线程保留有 Real E2E 覆盖）；打开标签、MRU、dock 布局、草稿、置顶与本地只读标记存于 renderer `localStorage`（`pioneer.v22.ui-state.v1`），偏好存于 `pioneer.v22.preferences.v1`，主题另持久化至 `userData/pioneer-theme.json`。旧 v9 `session-state-store` 与运行墓碑 JSON 存储已删除，原关闭屏障现为 `closeBlockedReason: () => null`。
+- **多驱动在线运行与事前审核**：`@pioneer/server` 注册 Codex / Claude Code / Pi / ACP Registry 驱动（`apps/server/src/provider/builtInDrivers.ts`）；Pi 在线循环为外部 Pi CLI RPC + `mcpExtension.ts` 前置 `tool_call` 审核（`mcpInjection.ts` 透传 `runtimeMode`），支持默认 `full-access` 及 `auto` / `auto-accept-edits` / `approval-required`。V22 权限卡支持 `Y`/`N`/`Esc`（UI 无 `S` 按钮；部分驱动后端支持 `acceptForSession`）。另有契约测试库 `PioneerPiMicrokernel`（含三槽与 m5a 只读工具）与纯函数 `autoReview.ts` 在 `@t3tools/provider-pi/pioneer` 提供，但未接入在线对话循环。工程前端不提供仅存 `localStorage` 的「只读工作区」开关，权限统一通过 `Runtime Mode` 控制。
+- **持久化与跨重启恢复**：项目、线程、消息、运行事件与检查点记录持久化于服务端 SQLite（`statev2.sqlite`，跨重启线程保留有 Real E2E 覆盖）；打开标签、MRU、dock 布局、草稿与置顶存于 renderer `localStorage`（`pioneer.v22.ui-state.v1`），偏好存于 `pioneer.v22.preferences.v1`，主题另持久化至 `userData/pioneer-theme.json`。旧 v9 `session-state-store` 与运行墓碑 JSON 存储已删除，原关闭屏障现为 `closeBlockedReason: () => null`。
 - **原生目录选择与项目添加**：`window.pioneerDesktop.selectDirectory()` 调原生目录对话框返回绝对路径（或 `null`），renderer 经 `PioneerServerClient` 调服务端 `project.create` 添加工作区（`pioneer-store.ts`、`client/pioneer-server-client.ts`）。旧 `selectRoot/getCatalog/rescan` 扫描接口已移除；`docs/testing/m2-native-picker-smoke.md` 仅为 M2 旧构建人工证据，不外推当前构建。
 - **真实运行事件与改动审阅**：服务端事件溯源投影提供消息流与工具活动（`RunLogPanel`）、运行时权限请求（流内 `PermissionCard`）、VCS 分支/脏状态与按轮次检查点 Diff（`getFullThreadDiff` → `AgentChanges`）以及工作区文件预览（`WorkspaceFilesPanel`）。旧 `run-host` / `result-review` / `RunOutputs` 写后读回链路已移除。
 - **深色主题层**：PR #166 落地 `dark-theme.css` 覆盖层、主题偏好持久化、旧设置迁移与原生窗口底色同步（#164/#165）；PR #174 采纳中性曜石黑 Neutral Obsidian Palette C 并落地冷启动首帧防浅色闪屏（原生 `backgroundColor` + preload `--pioneer-initial-theme=` + 零特异性 first-paint CSS）；PR #179 增加 `forced-colors.css` 高对比度层与 200% DPI CSS 修正。**已审阅视觉回归基线仍开放于 #167；物理真机人工验收仍开放于 #172。**
@@ -54,14 +54,14 @@
 | 抬头（丁香灰紫眉标点 + Serif 30px 问候 + 统一搜索） | `exhibition/Home.tsx` | `ProjectLibrary.tsx` 已迁入 V22 眉标、问候、统一搜索与真实目录/会话过滤 | `已实现（真实数据）` | #142（PR #150） |
 | 「此刻待处理」单行优先条 | `exhibition/Home.tsx` | `ProjectLibrary.tsx` 接入真实待处理聚合（由 `buildPrioritizedInbox` 驱动） | `已实现（真实数据）` | #142 / #157 |
 | 居中快速发起任务栏（工作区下拉 + 输入框 + Enter） | `exhibition/Home.tsx` | `v22-quick-launch` 已接入真实工作区目录并创建真实会话；PR #175（#168）移除重复首页输入并保留真实快速发起 | `已实现（真实数据）` | #142 / #162；#168（PR #175）已完成 |
-| 书封质感海报墙（`3:4` 书封 + 线稿版画 + `-4deg` 丁香灰紫印章） | `exhibition/Home.tsx` (`Cover`, `Plate`) | `ProjectPoster.tsx` 已使用 `V22_COVER_TINT`、版画 `V22CoverPlate`、`v22-cover__seal` 与真实目录/置顶/只读/不可用态；PR #175（#168）清理旧 v5 徽标与冗余工具行 | `已实现（真实数据）` | #142 / #150 / #158；#168（PR #175）已完成 |
+| 书封质感海报墙（`3:4` 书封 + 线稿版画 + `-4deg` 丁香灰紫印章） | `exhibition/Home.tsx` (`Cover`, `Plate`) | `ProjectPoster.tsx` 已使用 `V22_COVER_TINT`、版画 `V22CoverPlate`、`v22-cover__seal` 与真实目录/置顶/不可用态；PR #175（#168）清理旧 v5 徽标与冗余工具行 | `已实现（真实数据）` | #142 / #150 / #158；#168（PR #175）已完成 |
 | 3 枚预置场景胶囊（`PLAY_SCENARIO`） | `exhibition/Home.tsx`、`scenarios.ts` | 严禁进入工程构建 | `展览专属` | 保持隔离 |
 
 ### 3.3 线程顶栏、对话流与就地授权
 
 | V22 设计项 | 展览 Demo 参照 | 工程构建现状 | 状态 | 归属 / 备注 |
 | --- | --- | --- | --- | --- |
-| 44px 线程顶栏（面包屑/内联重命名/分叉胶囊/环境/状态/工具） | `exhibition/Thread.tsx` | `SessionWorkbench.tsx` + `SessionTitle.tsx` 已迁入 V22 顶栏、分叉胶囊、环境与运行状态；顶栏另有真实「终端」按钮、本地工作区/只读保护标签，分支名来自 `detail.vcsStatus?.branch` | `部分实现（残余）` | #143（PR #151）；部分顶栏信息按 V22 响应式断点简化 |
+| 44px 线程顶栏（面包屑/内联重命名/分叉胶囊/环境/状态/工具） | `exhibition/Thread.tsx` | `SessionWorkbench.tsx` + `SessionTitle.tsx` 已迁入 V22 顶栏、分叉胶囊、环境与运行状态；顶栏另有真实「终端」按钮与本地工作区标签，分支名来自 `detail.vcsStatus?.branch` | `部分实现（残余）` | #143（PR #151）；部分顶栏信息按 V22 响应式断点简化 |
 | 760px 对话流（6 种 Block、流式输出、文件芯片、回底胶囊） | `exhibition/Conversation.tsx` | `Conversation.tsx` 通过服务端订阅渲染真实流式用户/助手文本消息（当前助手消息为纯文本气泡 + 复制按钮，无文件芯片）、工具活动折叠摘要与就地权限卡，支持 `<96px` 回底跟随、复制与从来源分叉；尚未实现 V22 的 6 类 Block 分型（如模型切换 `divider` 块）与按任意消息索引分叉（当前 `forkThread` 用 `latest_stable`） | `部分实现（残余）` | #143（PR #151）；不伪造展览 Block 类型 |
 | 就地权限卡（四行事实表 + `Y/S/N/Esc` + 折叠态） | `exhibition/Conversation.tsx` (`Approval`) | 工程构建已将 `PermissionCard` 接入真实服务端待决请求（`Conversation.tsx`），四行事实为操作/范围/接收方/有效期，按钮为「允许本次」「拒绝」，支持 `Y`/`N`/`Esc`；无 `S` 按钮（部分驱动后端支持 `acceptForSession` 但未在 V22 UI 暴露）。设置页另保留禁用的 4 态设计预览。残余：卡片标题/副文案当前固定为读取确认文案，未按写/命令类型变化 | `部分实现（残余）` | #143（PR #151）；单次工具调用有效期 |
 | 空线程 Hazel 静默插画 + 起手建议 | `exhibition/Conversation.tsx` (`Empty`) | `HazelCompanion.tsx` 与 V22 空线程欢迎语已接入；PR #175（#168）清理旧版徽标与冗余工具行，但 V22 起手建议卡片仍未迁入 | `部分实现（残余）` | #143 / #168（PR #175）；装饰仍为单次静默、不可点击 |

@@ -145,7 +145,6 @@ export function CommandPalette({
   suppressFocusRestore = false,
   state,
   projects,
-  readOnlyProjectIds,
   sidebarCollapsed,
   canGoBack,
   canGoForward,
@@ -166,7 +165,6 @@ export function CommandPalette({
   suppressFocusRestore?: boolean;
   state: SessionWorkspaceState;
   projects: readonly ProjectSummary[];
-  readOnlyProjectIds: readonly string[];
   sidebarCollapsed: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
@@ -217,7 +215,6 @@ export function CommandPalette({
       searchInputRef={searchInputRef}
       state={state}
       projects={projects}
-      readOnlyProjectIds={readOnlyProjectIds}
       sidebarCollapsed={sidebarCollapsed}
       canGoBack={canGoBack}
       canGoForward={canGoForward}
@@ -244,7 +241,6 @@ function CommandPaletteDialog({
   searchInputRef,
   state,
   projects,
-  readOnlyProjectIds,
   sidebarCollapsed,
   canGoBack,
   canGoForward,
@@ -264,7 +260,6 @@ function CommandPaletteDialog({
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   state: SessionWorkspaceState;
   projects: readonly ProjectSummary[];
-  readOnlyProjectIds: readonly string[];
   sidebarCollapsed: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
@@ -339,7 +334,6 @@ function CommandPaletteDialog({
   );
 
   const commands = useMemo<readonly ResolvedPaletteCommand[]>(() => {
-    const readOnlySet = new Set(readOnlyProjectIds);
     const list: ResolvedPaletteCommand[] = [];
 
     for (const session of state.sessions) {
@@ -515,14 +509,13 @@ function CommandPaletteDialog({
     }
 
     for (const project of projects) {
-      const isReadOnly = readOnlySet.has(project.id);
       list.push({
         id: `workspace-new-${project.id}`,
         group: 'workspace',
         label: `在 ${project.name} 新建线程`,
-        hint: isReadOnly ? '只读工作区' : '新建会话',
+        hint: '新建会话',
         keywords: [project.name, ...project.technologies, '新建'],
-        icon: isReadOnly ? 'lock' : 'compose',
+        icon: 'compose',
         execute: () => {
           onClose(true);
           onCreateSession(project, () => {
@@ -550,7 +543,6 @@ function CommandPaletteDialog({
     onToggleInspector,
     onToggleSidebar,
     projects,
-    readOnlyProjectIds,
     sidebarCollapsed,
     state.sessions,
     query,

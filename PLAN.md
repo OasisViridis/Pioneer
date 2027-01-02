@@ -64,7 +64,7 @@ M5 工程打磨已合入：#156–#158、#160–#162、#164–#165、#168–#170
    - 在线 Tier 1/2 扩展钩子只覆盖 Pi 进程，Claude Code / Codex 走各自 adapter 的权限与 `runtimeMode` 逻辑；
    - V22 权限卡未暴露 `S` 会话批准按钮（部分驱动后端支持 `acceptForSession`）；
    - 非 Git 单文件原子日志降级不存在（非 Git 普通目录检查点标记 `missing`）；
-   - 服务端 Checkpoint 回滚服务无 V22 UI 回滚按钮；renderer 的「只读工作区」勾选仅保存在 `localStorage` 并锁 UI 档位，未作为参数传入服务端钩子强制拦截。
+   - 服务端 Checkpoint 回滚服务无 V22 UI 回滚按钮；工程工作区不提供仅存 `localStorage` 的 UI-only「只读工作区」开关，权限统一通过 `Runtime Mode` 控制。
 3. **阶段 3 · 通用 ACP 驱动与远程访问（代码已落地，外部实机验证待补）**：`AcpRegistryDriver`（`packages/provider-acp`）、配对码生成、loopback `@pioneer/web` 静态托管与配对认证已实现并有 Real E2E 覆盖；但局域网/Tailscale 下真实手机或外部浏览器配对操控尚无确定性 E2E 证据，列为剩余实机验证而非「尚未接入 ACP」。
 4. **阶段 4 · 双轨实验与论文封版**：执行冻结的 `m5a/v1` 对比实验（[#132](https://github.com/OasisViridis/Pioneer/issues/132)，当前 `NOT_RUN`），补充内置客制化 Pi 对比外部原生驱动及多驱动架构变化成本实证，完成论文与答辩归档（[#133](https://github.com/OasisViridis/Pioneer/issues/133)）。
 

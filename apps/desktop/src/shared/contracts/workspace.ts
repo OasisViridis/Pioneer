@@ -199,6 +199,5 @@ export interface SessionWorkspaceState {
   activeTabId: SessionTabId;
   mruTabIds: SessionTabId[];
   pinnedProjectIds?: string[];
-  readOnlyProjectIds?: string[];
   closedSessionIds?: SessionId[];
 }

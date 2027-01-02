@@ -19,7 +19,6 @@ export interface ProjectPosterProps {
   sessions: Session[];
   selected: boolean;
   pinned: boolean;
-  readOnly: boolean;
   runningCount?: number;
   onSelect: (project: ProjectSummary) => void;
   onOpenRecent: (project: ProjectSummary) => void;
@@ -32,7 +31,6 @@ export function ProjectPoster({
   sessions,
   selected,
   pinned,
-  readOnly,
   runningCount = 0,
   onSelect,
   onOpenRecent,
@@ -68,9 +66,7 @@ export function ProjectPoster({
   return (
     <article
       className={
-        'project-poster' +
-        (selected ? ' project-poster--selected' : '') +
-        (readOnly ? ' project-poster--readonly' : '')
+        'project-poster' + (selected ? ' project-poster--selected' : '')
       }
     >
       <div className="project-poster__frame">
@@ -109,11 +105,6 @@ export function ProjectPoster({
             <span className="v22-cover__seal">
               {workspaceMonogram(project.name)}
             </span>
-            {readOnly ? (
-              <span className="v22-cover__lock">
-                <V22Icon name="lock" size={11} />
-              </span>
-            ) : null}
             {runningCount > 0 ? (
               <span className="project-poster__running">
                 {runningCount} 运行中
@@ -123,12 +114,6 @@ export function ProjectPoster({
           <span className="project-poster__body">
             <span className="project-poster__name">
               <span className="project-poster__title-text">{project.name}</span>
-              {readOnly ? (
-                <span className="project-poster__lock">
-                  <V22Icon name="lock" size={9} />
-                  只读
-                </span>
-              ) : null}
               {pinned ? (
                 <V22Icon
                   name="pin"

@@ -13,7 +13,7 @@
 
 1. **本文是 Pioneer 当前唯一的前端交互与产品行为规范**，正式取代 v5 时期的 [PIONEER-V5-PRODUCT-SPEC.md](../PIONEER-V5-PRODUCT-SPEC.md)。v5、F9/`925:3`、Hazel v3.2 与 Wonderwall 旧规范仅作历史证据，不得再决定新界面。
 2. **设计目标 ≠ 工程实现证明。** 本文规格由 2026-12-08 定稿的展览可交互 Demo 提炼固化而来。展览构建中的执行器、模型列表、文件系统、Git 改动、受限终端、验收与交付均为离线模拟数据；工程构建的真实能力与安全边界以 `apps/desktop`、`apps/server`、[README.md](../../../README.md)、[TEST_INFRA.md](../../../TEST_INFRA.md) 与 [IMPLEMENTATION-MATRIX.md](IMPLEMENTATION-MATRIX.md) 为准。
-3. **真实安全边界高于设计稿。** 当交互便利性与安全边界冲突时，Electron `sandbox` / `contextIsolation`、窄 `window.pioneerDesktop` 壳桥、控制面 RPC Bearer 鉴权、工作区边界与敏感路径/高危命令事前拦截优先。注：ADR-0005 已取代早期单文件 `edit_file` 64 KiB、Run 级外发 SHA-256 清单与一刀切只读/询问起步的约束，现行 Runtime Mode（默认 `full-access`）与 Checkpoint 边界以 [ADR-0005](../../adr/0005-auto-review-credentials-and-checkpoints.md)、`apps/server` 和迁移矩阵为准；只读保护范围须同时核对当前代码实现（当前只读工作区勾选仅存 renderer `localStorage` 并锁 UI 档位）。
+3. **真实安全边界高于设计稿。** 当交互便利性与安全边界冲突时，Electron `sandbox` / `contextIsolation`、窄 `window.pioneerDesktop` 壳桥、控制面 RPC Bearer 鉴权、工作区边界与敏感路径/高危命令事前拦截优先。注：ADR-0005 已取代早期单文件 `edit_file` 64 KiB、Run 级外发 SHA-256 清单与一刀切只读/询问起步的约束，现行 Runtime Mode（默认 `full-access`）与 Checkpoint 边界以 [ADR-0005](../../adr/0005-auto-review-credentials-and-checkpoints.md)、`apps/server` 和迁移矩阵为准；工程工作区不提供仅存 renderer `localStorage` 的 UI-only 只读工作区开关，权限直接经 `Runtime Mode` 控制。
 4. **不写进度计数。** 里程碑状态见 [ROADMAP.md](../../../themasterplan/ROADMAP.md)，当前排期见 [PLAN.md](../../../PLAN.md)，执行工单见 GitHub Issues。
 
 ---
@@ -84,7 +84,7 @@ Application Window（主窗口 / 独立窗口，上限 8 窗）
 
 | 对象 | 关键字段与含义 | 边界约束 |
 | --- | --- | --- |
-| **Workspace（工作区）** | `id`, `name`, `kind (code\|doc\|map\|image)`, `summary`, `pathLabel`, `branch`, `technologies[]`, `pinned`, `readOnly`, `starterPrompts[]` | 只读工作区强制锁定写入能力与执行环境为「只读归档」 |
+| **Workspace（工作区）** | `id`, `name`, `kind (code\|doc\|map\|image)`, `summary`, `pathLabel`, `branch`, `technologies[]`, `pinned`, `readOnly`, `starterPrompts[]` | `readOnly` 仅属于冻结展览 Demo 模型；工程构建已移除 UI-only 只读工作区开关，统一使用 `Runtime Mode` 控制权限 |
 | **Thread / Session（线程）** | `id`, `workspaceId`, `title`, `customTitle`, `branchOrigin`, `triageState`, `phase`, `model`, `permMode`, `environment`, `blocks[]`, `draft`, `queuedFollowUps[]`, `contextUsagePct`, `rightPanel*`, `term*` | 线程是对话、草稿、上下文、面板状态与运行记录的持久载体 |
 | **TriageState（分拣状态）** | `'active' \| 'snoozed' \| 'settled'` | 只影响侧栏归类与提醒，不删除线程内容 |
 | **Phase（运行阶段，10 态）** | `'empty' \| 'running' \| 'permission' \| 'denied' \| 'stopping' \| 'stopped' \| 'applied' \| 'verifying' \| 'verified' \| 'delivered'` | 每个阶段有固定状态点色系与中文标签（见 §4.2） |
@@ -207,7 +207,7 @@ Application Window（主窗口 / 独立窗口，上限 8 窗）
   - 权限类：`/只读`、`/写入前询问`、`/自动`
   - 线程类：`/分叉`
 - **`@` 上下文引用**：任意词首输入 `@` 过滤当前上下文候选（路径与摘要），选中后插入 `@path `；已加入项标注「已加入」。
-- **底栏控件**：模型选择器、权限档位选择器（设计文案为 `只读 / 写入前询问 / 自动`，选中「自动」时芯片高亮为 `gold-soft` 警示底；**当前工程构建默认档位为完全访问 `full-access`（ADR-0005），用户可切换 `auto` / `auto-accept-edits` / `approval-required` 四项；只读工作区在 UI 上锁定询问档位**）、执行环境选择器（`本地沙箱 / 独立工作树`，只读工作区锁定显示「只读归档」，运行中禁止切换）、环形上下文占用计（`≥80%` 由藏蓝切为 `berry` 警示色，点击打开「上下文」面板）、停止钮与发送钮。
+- **底栏控件**：模型选择器、权限档位选择器（设计文案为 `只读 / 写入前询问 / 自动`，选中「自动」时芯片高亮为 `gold-soft` 警示底；**当前工程构建默认档位为完全访问 `full-access`（ADR-0005），用户可切换 `auto` / `auto-accept-edits` / `approval-required` 四项**）、执行环境选择器（`本地沙箱 / 独立工作树`，只读工作区锁定显示「只读归档」，运行中禁止切换）、环形上下文占用计（`≥80%` 由藏蓝切为 `berry` 警示色，点击打开「上下文」面板）、停止钮与发送钮。
 
 ### 4.6 右侧检查器（`Inspector` · 6 大 Surface）
 

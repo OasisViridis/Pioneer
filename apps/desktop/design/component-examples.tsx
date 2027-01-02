@@ -23,7 +23,6 @@ export function WorkspacePosterExamples(
     sessions: [],
     selected: false,
     pinned: false,
-    readOnly: false,
     onSelect: onOpen,
     onOpenRecent: onOpen,
     onTogglePin: () => undefined,

@@ -57,7 +57,6 @@ interface PersistedUiState {
   openSessionIds: SessionId[];
   activeTabId: SessionTabId;
   mruTabIds: SessionTabId[];
-  readOnlyProjectIds: string[];
   closedSessionIds: SessionId[];
   sessionUi: Record<string, PersistedSessionUi>;
 }
@@ -66,7 +65,6 @@ const DEFAULT_PERSISTED_UI: PersistedUiState = {
   openSessionIds: [],
   activeTabId: LIBRARY_TAB_ID,
   mruTabIds: [LIBRARY_TAB_ID],
-  readOnlyProjectIds: [],
   closedSessionIds: [],
   sessionUi: {},
 };
@@ -103,9 +101,6 @@ function loadUiState(): PersistedUiState {
         parsed.mruTabIds.length > 0
           ? parsed.mruTabIds
           : [LIBRARY_TAB_ID],
-      readOnlyProjectIds: Array.isArray(parsed.readOnlyProjectIds)
-        ? parsed.readOnlyProjectIds
-        : [],
       closedSessionIds: Array.isArray(parsed.closedSessionIds)
         ? parsed.closedSessionIds
         : [],
@@ -578,7 +573,6 @@ export class PioneerStore {
         activeTabId,
         mruTabIds,
         pinnedProjectIds,
-        readOnlyProjectIds: this.uiState.readOnlyProjectIds,
         closedSessionIds: this.uiState.closedSessionIds.filter((id) =>
           sessionIds.has(id),
         ),
@@ -1259,10 +1253,7 @@ export class PioneerStore {
   ): Promise<SessionId> {
     const threadId = `thr-${crypto.randomUUID().slice(0, 12)}`;
     const modelSelection = this.defaultModelSelection();
-    const isReadOnly = this.uiState.readOnlyProjectIds.includes(project.id);
-    const runtimeMode: RuntimeMode = isReadOnly
-      ? 'approval-required'
-      : DEFAULT_RUNTIME_MODE;
+    const runtimeMode: RuntimeMode = DEFAULT_RUNTIME_MODE;
     const draft = options?.initialDraft?.trim() ?? '';
     const trimmedTitle = options?.title?.trim();
     const title =
@@ -1710,18 +1701,6 @@ export class PioneerStore {
             pinned: action.pinned,
           })
           .catch(() => undefined);
-        return;
-      }
-      case 'SET_PROJECT_READ_ONLY': {
-        this.mutateUi((ui) => {
-          const current = ui.readOnlyProjectIds;
-          const next = action.readOnly
-            ? current.includes(action.projectId)
-              ? current
-              : [...current, action.projectId]
-            : current.filter((id) => id !== action.projectId);
-          return { ...ui, readOnlyProjectIds: next };
-        });
         return;
       }
       case 'UPDATE_DRAFT': {

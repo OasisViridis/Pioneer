@@ -166,11 +166,6 @@
     0 0 0 1px rgb(255 255 255 / 12%);
 }
 
-:root[data-theme='dark'] .v22-cover__lock {
-  background: color-mix(in oklab, var(--pioneer-background) 82%, transparent);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 10%);
-}
-
 :root[data-theme='dark'] .v22-ws-badge,
 :root[data-theme='dark'] .library-home .workspace-mark--small,
 :root[data-theme='dark'] .session-list__items .workspace-mark--small {

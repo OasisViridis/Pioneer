@@ -165,31 +165,20 @@ test('V22 global overlays: Command Palette Ctrl+K, Alt+, Settings, slash & real 
       BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 840);
     });
 
-    // (1) Read-only pinned poster: .v22-cover__lock and .project-poster__pin do not overlap.
+    // (1) Pinned poster: pinning alpha-app exposes the pressed pin button with valid bounds.
     const alphaPoster = page.locator('.project-poster', {
       hasText: 'alpha-app',
     });
     await alphaPoster
       .getByRole('button', { name: '打开项目 alpha-app' })
       .click();
-    await page.getByRole('button', { name: '设为只读', exact: true }).click();
     await alphaPoster.getByRole('button', { name: '置顶 alpha-app' }).click();
-    const lockBox = await alphaPoster.locator('.v22-cover__lock').boundingBox();
-    const pinBox = await alphaPoster
-      .locator('.project-poster__pin')
-      .boundingBox();
-    expect(lockBox).not.toBeNull();
+    const unpinButton = alphaPoster.getByRole('button', {
+      name: '取消置顶 alpha-app',
+    });
+    await expect(unpinButton).toHaveAttribute('aria-pressed', 'true');
+    const pinBox = await unpinButton.boundingBox();
     expect(pinBox).not.toBeNull();
-    if (lockBox && pinBox) {
-      const overlaps =
-        pinBox.x < lockBox.x + lockBox.width &&
-        pinBox.x + pinBox.width > lockBox.x &&
-        pinBox.y < lockBox.y + lockBox.height &&
-        pinBox.y + pinBox.height > lockBox.y;
-      expect(overlaps, 'Pin button must not overlap read-only cover lock').toBe(
-        false,
-      );
-    }
 
     // (2) IME keyCode === 229 Escape must not clear Home search input.
     const homeSearch = page.getByRole('searchbox', {

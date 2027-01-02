@@ -108,18 +108,16 @@ test('capture V22 + @pioneer/server dark-mode visual candidates (1440x900)', asy
     ).toBeVisible();
     await waitForFontsAndPaint(page);
 
-    // 1. Home book covers (alpha-app read-only + pinned, beta-notes, quick-launch, sidebar)
+    // 1. Home book covers (alpha-app pinned, beta-notes, quick-launch, sidebar)
     const alphaPoster = page.locator('.project-poster', {
       hasText: 'alpha-app',
     });
     await alphaPoster
       .getByRole('button', { name: '打开项目 alpha-app', exact: true })
       .click();
-    await page.getByRole('button', { name: '设为只读', exact: true }).click();
     await alphaPoster
       .getByRole('button', { name: '置顶 alpha-app', exact: true })
       .click();
-    await expect(alphaPoster.locator('.v22-cover__lock')).toBeVisible();
     await expect(
       alphaPoster.getByRole('button', { name: '取消置顶 alpha-app' }),
     ).toHaveAttribute('aria-pressed', 'true');
