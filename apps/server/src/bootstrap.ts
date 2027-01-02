@@ -12,6 +12,12 @@ import * as Schema from "effect/Schema";
 import { decodeJsonResult } from "@t3tools/shared/schemaJson";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
+import {
+  PARENT_PORT_TIMEOUT_CODE,
+  PARENT_PORT_UNAVAILABLE_CODE,
+  takeParentPortBootstrapMessage,
+} from "./bootstrapParentPort.ts";
+
 export class BootstrapFdStatError extends Schema.TaggedError<BootstrapFdStatError>()(
   "BootstrapFdStatError",
   {
@@ -63,11 +69,35 @@ export class BootstrapEnvelopeDecodeError extends Schema.TaggedError<BootstrapEn
   }
 }
 
+export class BootstrapParentPortUnavailableError extends Schema.TaggedError<BootstrapParentPortUnavailableError>()(
+  "BootstrapParentPortUnavailableError",
+  {
+    cause: Schema.Defect(),
+  },
+) {
+  override get message(): string {
+    return "--bootstrap-parent-port requires an Electron utilityProcess parentPort, but process.parentPort is unavailable.";
+  }
+}
+
+export class BootstrapParentPortTimeoutError extends Schema.TaggedError<BootstrapParentPortTimeoutError>()(
+  "BootstrapParentPortTimeoutError",
+  {
+    timeoutMs: Schema.Number,
+  },
+) {
+  override get message(): string {
+    return `Timed out after ${String(this.timeoutMs)}ms waiting for bootstrap envelope on process.parentPort.`;
+  }
+}
+
 export const BootstrapError = Schema.Union([
   BootstrapFdStatError,
   BootstrapInputStreamOpenError,
   BootstrapEnvelopeReadError,
   BootstrapEnvelopeDecodeError,
+  BootstrapParentPortUnavailableError,
+  BootstrapParentPortTimeoutError,
 ]);
 export type BootstrapError = typeof BootstrapError.Type;
 
@@ -144,6 +174,45 @@ export const readBootstrapEnvelope = Effect.fn("readBootstrapEnvelope")(function
     return Effect.sync(cleanup);
   }).pipe(Effect.timeoutOption(timeoutMs), Effect.map(Option.flatten));
 });
+
+export const readBootstrapEnvelopeFromParentPort = Effect.fn("readBootstrapEnvelopeFromParentPort")(
+  function* <A, I>(
+    schema: Schema.Codec<A, I>,
+    options?: {
+      timeoutMs?: number;
+    },
+  ): Effect.fn.Return<Option.Option<A>, BootstrapError> {
+    const timeoutMs = options?.timeoutMs ?? 5_000;
+    const data = yield* Effect.tryPromise({
+      try: () => takeParentPortBootstrapMessage(timeoutMs),
+      catch: (error) => {
+        const code =
+          typeof error === "object" && error !== null && "code" in error
+            ? (error as { readonly code: unknown }).code
+            : undefined;
+        if (code === PARENT_PORT_TIMEOUT_CODE) {
+          return new BootstrapParentPortTimeoutError({ timeoutMs });
+        }
+        if (code === PARENT_PORT_UNAVAILABLE_CODE) {
+          return new BootstrapParentPortUnavailableError({ cause: error });
+        }
+        return new BootstrapParentPortUnavailableError({ cause: error });
+      },
+    });
+
+    const text = typeof data === "string" ? data : (JSON.stringify(data) ?? "");
+    const parsed = decodeJsonResult(schema)(text);
+    if (Result.isSuccess(parsed)) {
+      return Option.some(parsed.success);
+    }
+    return yield* Effect.fail(
+      new BootstrapEnvelopeDecodeError({
+        fd: -1,
+        cause: parsed.failure,
+      }),
+    );
+  },
+);
 
 const isUnavailableBootstrapFdError = Predicate.compose(
   Predicate.hasProperty("code"),

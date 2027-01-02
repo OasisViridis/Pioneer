@@ -4,6 +4,7 @@ import * as NodeModule from "node:module";
 import * as NodeSea from "node:sea";
 import * as NodeURL from "node:url";
 
+import { armParentPortBootstrap } from "./bootstrapParentPort.ts";
 import { isEntrypoint } from "./entrypoint.ts";
 
 // Loads the CLI outside the launcher's module graph. Packaged builds embed it as a raw asset.
@@ -52,6 +53,11 @@ if (
     runtimeMain: import.meta.main,
   })
 ) {
+  // Arm parentPort IPC before loadCliMain() imports the heavy CLI graph; utilityProcess.fork has no writable stdin.
+  if (process.argv.includes("--bootstrap-parent-port")) {
+    armParentPortBootstrap();
+  }
+
   // oxlint-disable-next-line t3code/no-global-process-runtime -- The bootstrap runs before the CLI runtime.
   if (process.platform === "linux") {
     // Write /proc/self/comm instead of setting process.title so /proc/self/cmdline and

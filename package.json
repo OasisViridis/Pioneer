@@ -25,6 +25,7 @@
     "typecheck:provider-pi": "pnpm --filter @t3tools/provider-pi exec effect-tsgo tsc@7.0.2 --noEmit -p tsconfig.json",
     "smoke:server": "pnpm --filter @pioneer/server smoke",
     "package:smoke": "pnpm --filter @pioneer/desktop build",
+    "smoke:packaged": "node apps/desktop/scripts/smoke-packaged-server.cjs",
     "verify:repository": "node --test tests/repository/normalization.test.mjs",
     "prepare": "node -e \"try { require('child_process').execSync('git config core.hooksPath .githooks'); } catch {}\"",
     "test:prototype": "node tests/prototype/verify-prototype.js && node tests/prototype/adversarial-probes.js && node tests/prototype/adversarial-stress-probe.js && node tests/prototype/link-details-probe.js",

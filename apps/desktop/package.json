@@ -8,7 +8,8 @@
     "start": "electron-forge start",
     "start:exhibition": "node scripts/exhibition-forge.cjs start",
     "package:exhibition": "node scripts/exhibition-forge.cjs package",
-    "build": "electron-forge package && node scripts/prepare-source-launch.cjs",
+    "bundle:server": "node scripts/prepare-server-bundle.cjs",
+    "build": "node scripts/prepare-server-bundle.cjs && electron-forge package && node scripts/prepare-source-launch.cjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

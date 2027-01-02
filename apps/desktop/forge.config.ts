@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { WebpackPlugin } from '@electron-forge/plugin-webpack';
 
@@ -19,6 +20,7 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses') as {
 const config = {
   packagerConfig: {
     asar: true,
+    extraResource: [path.resolve(__dirname, 'build/server')],
     download: {
       // Electron is pinned, so keep its official release checksums with the package config.
       // This preserves checksum validation when the release manifest is temporarily unreachable.
