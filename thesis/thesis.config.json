@@ -1,0 +1,42 @@
+{
+  "titleZh": "基于TypeScript的模块化智能体交互系统设计与实现",
+  "titleEn": "Design and Implementation of a Modular Agent Interaction System in TypeScript",
+  "subtitle": "本科毕业论文（设计）",
+  "school": "",
+  "college": "",
+  "major": "数字媒体技术",
+  "grade": "",
+  "author": "",
+  "studentId": "",
+  "advisor": "",
+  "date": "2027 年 5 月",
+  "headerText": "基于TypeScript的模块化智能体交互系统设计与实现",
+  "page": {
+    "widthCm": 21.0,
+    "heightCm": 29.7,
+    "topMarginCm": 2.54,
+    "bottomMarginCm": 2.54,
+    "leftMarginCm": 3.17,
+    "rightMarginCm": 3.17,
+    "headerDistanceCm": 1.5,
+    "footerDistanceCm": 1.75
+  },
+  "typography": {
+    "zhBodyFont": "宋体",
+    "zhHeadingFont": "黑体",
+    "enFont": "Times New Roman",
+    "codeFont": "Consolas",
+    "bodySizePt": 12.0,
+    "lineSpacing": 1.5,
+    "firstLineIndentPt": 24.0,
+    "h1SizePt": 15.0,
+    "h2SizePt": 14.0,
+    "h3SizePt": 12.0,
+    "h4SizePt": 12.0,
+    "captionSizePt": 10.5,
+    "tableSizePt": 10.5,
+    "refSizePt": 10.5,
+    "footerSizePt": 9.0,
+    "headerSizePt": 9.0
+  }
+}
