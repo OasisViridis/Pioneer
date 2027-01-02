@@ -6,12 +6,13 @@
 
 | Level | Scope and evidence boundary | Command |
 | --- | --- | --- |
-| **Contract Tests** | Deterministic TypeScript suites covering desktop shell IPC (`apps/desktop/src/main/shell-ipc.ts`), window lifecycle/controls/background/restore bounds, security hardening, forced-colors and 200% DPI guards, V22 workbench/overlay/permission-card/triage state, exhibition build & demo engine, the `@t3tools/provider-pi/pioneer` 3-slot microkernel + `m5a/v1` capture export library, the live `mcpInjection`/`mcpExtension` ADR-0005 Auto-Review runtime seam, and `GuardedJjVcsDriver` (verifies `initRepository` refusal + Git-only non-detection everywhere, plus live `jj` op capture/diff/restore when `jj` CLI is installed locally). | `pnpm test:contract` |
+| **Contract Tests** | Deterministic TypeScript suites covering desktop shell IPC (`apps/desktop/src/main/shell-ipc.ts`), window lifecycle/controls/background/restore bounds, security hardening, forced-colors and 200% DPI guards, V22 workbench/overlay/permission-card/triage state, packaged `utilityProcess` `--bootstrap-parent-port` bootstrap (`server-bootstrap-parent-port.test.ts`), exhibition build & demo engine, the `@t3tools/provider-pi/pioneer` 3-slot microkernel + `m5a/v1` capture export library, the live `mcpInjection`/`mcpExtension` ADR-0005 Auto-Review runtime seam, and `GuardedJjVcsDriver` (verifies `initRepository` refusal + Git-only non-detection everywhere, plus live `jj` op capture/diff/restore when `jj` CLI is installed locally). | `pnpm test:contract` |
 | **Prototype Tests** | The frozen M1 simulator: the moved 210-case suite plus static and adversarial probes. It verifies historical prototype behavior only, not an Electron product. | Executable now: `pnpm test:prototype`. |
 | **Server Live Smoke** | Boots the real `@pioneer/server` process (`apps/server/smoke.ts`) over loopback HTTP/WS with SQLite `statev2.sqlite`, verifying 401 rejection, RFC 8693 Bearer token exchange, WS auth ticket minting, shell snapshot RPC, Git VCS probing, and live PTY terminal creation. | `pnpm smoke:server` |
 | **Real E2E** | Builds `@pioneer/web` and `@pioneer/desktop`, then Playwright launches the real Electron process chain (`--bootstrap-fd 0` `DesktopBackendBootstrap`) against a live `@pioneer/server`. Covers dark-theme cold start, offline fonts, design mappings/decoration, V22 inspector/overlays, window lifecycle, pairing-code minting, `@pioneer/web` static HTTP serving, workspace file preview, runtime mode switching (`/自动审查` / `/完全访问`), real ConPTY bottom terminal (`Ctrl+J`), and cross-restart SQLite thread persistence. E2E windows render transparently off-taskbar unless `PIONEER_E2E_SHOW_WINDOW=1` is set. | `pnpm test:e2e` |
 | **Experiment Tooling Tests** | Deterministic Node tests for the frozen M5-A experiment pipeline under `tools/experiments`: capture export redaction/de-identification, dataset field invariants, missing-usage retention, failure/stop/timeout/tombstone/not-run classification, and freeze-manifest drift. Validates tooling only; not model behavior or experiment evidence. | `pnpm test:experiments` |
 | **Exhibition Build Isolation** | Verifies zero product marker leaks into exhibition builds and zero exhibition marker leaks into engineering builds. | `pnpm exhibition:verify` |
+| **Packaged Server Smoke** | Launches the packaged Electron `.exe` with stripped `PATH` (`C:\Windows\System32;C:\Windows`, zero external `node.exe`) and verifies `FuseV1Options.RunAsNode: false`, `utilityProcess` `--bootstrap-parent-port` startup, CDP UI, ConPTY terminal, and SQLite persistence. | `pnpm smoke:packaged` |
 
 ## Aggregate gate
 
@@ -22,7 +23,7 @@ The primary gate is `pnpm check`. It runs, in order: `design:check`; `format:che
 ## Retired legacy suites
 
 - **Legacy Packaged Acceptance (`prepare-acceptance-run.mjs`)**: Retired when the legacy pre-replatform desktop IPC/run-journal layer was replaced by `@pioneer/server` (T3 Code MIT core). Historical M4/M5 notes remain under `docs/testing/`.
-- **Pre-replatform Visual Regression (`design-visual.e2e.spec.ts`)**: Intentionally retired with the legacy IPC harness (there is currently no automated pixel-diff gate); historical PR #175 light-theme PNGs stay archived in `tests/e2e/visual-baselines/` until fresh V22 + `@pioneer/server` baselines are captured and reviewed.
+- **Pre-replatform Visual Regression (`design-visual.e2e.spec.ts`)**: Intentionally retired with the legacy IPC harness (there is currently no automated pixel-diff CI gate); historical PR #175 light-theme PNGs stay archived in `tests/e2e/visual-baselines/`, and 6 reviewed 1440×900 dark-theme PNG baselines captured via `pnpm design:visual:candidate` are stored in `tests/e2e/visual-baselines/v22-dark/` (PR #187/#189/#190).
 
 ## Evidence boundaries
 
@@ -49,6 +50,8 @@ pnpm smoke:server       # live @pioneer/server HTTP/WS/SQLite/Git/PTY smoke chec
 pnpm test:e2e           # build @pioneer/web + @pioneer/desktop and run real Electron Playwright E2E
 pnpm test:experiments   # frozen M5-A experiment export/dataset/analysis/freeze tooling tests
 pnpm exhibition:verify  # verify engineering vs exhibition build marker isolation
+pnpm design:visual:candidate # capture 1440x900 V22 dark candidate PNGs via Playwright
+pnpm smoke:packaged     # verify packaged .exe utilityProcess launch with stripped PATH
 pnpm package:smoke      # final Electron package build smoke
 pnpm check              # full aggregate quality gate in the order above
 pnpm check:m15          # retained M1.5 repository/prototype regression gate

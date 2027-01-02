@@ -63,36 +63,46 @@ export function isTrustedSender(
 }
 ```
 
-3. **受控服务端托管（`server-supervisor.ts`）**：`ServerSupervisor.start()` 动态申请 `127.0.0.1` 空闲端口，生成 32 字节高熵引导令牌，删除继承环境变量中的 `ELECTRON_RUN_AS_NODE` 与 `T3CODE_DEV_AUTH_TOKEN`，以 `--bootstrap-fd 0` 启动 `@pioneer/server` 子进程并通过标准输入管道单向写入引导 JSON；随后轮询 `/.well-known/t3/environment` 就绪并通过 `POST /oauth/token` 完成 RFC 8693 换票（如代码清单 5-2 所示）。退出阶段 `stop()` 在 Windows 下执行 `taskkill /pid <pid> /T /F` 并等待进程树退出，避免子进程残留导致的 SQLite 文件锁竞争。
+3. **受控服务端托管与打包态 `utilityProcess` 启动（`server-supervisor.ts`、`prepare-server-bundle.cjs`、`bootstrapParentPort.ts`）**：`ServerSupervisor.start()` 动态申请 `127.0.0.1` 空闲端口，生成 32 字节高熵引导令牌，删除继承环境变量中的 `ELECTRON_RUN_AS_NODE` 与 `T3CODE_DEV_AUTH_TOKEN`。开发态下以 `--bootstrap-fd 0` 启动 `@pioneer/server` 源码入口并通过标准输入管道单向写入引导 JSON；**打包态下（PR #191）**，构建脚本 `apps/desktop/scripts/prepare-server-bundle.cjs` 通过 Rolldown `1.2.7` 将 `@pioneer/server` 打包为单文件 ESM 资源 `resources/server/bin.mjs`（20.47 MiB），连同 `@pioneer/web` 静态产物 `client/`（25.28 MiB）及运行期原生外部依赖 `node_modules/`（含 `node-pty` 等，33.07 MiB；合计 78.82 MiB）经 Electron Forge `extraResource` 随包分发。打包运行期保持安全熔丝 `FuseV1Options.RunAsNode: false`（偏移字节 48）与 `EnableNodeCliInspectArguments: false` 不变，由 `utilityProcess.fork(serverEntry, ['serve', '--bootstrap-parent-port'])` 启动并在 `spawn` 后经 `child.postMessage(bootstrap)` 移交引导载荷（如代码清单 5-2 所示）。服务端就绪后轮询 `/.well-known/t3/environment` 并通过 `POST /oauth/token` 完成 RFC 8693 换票；退出阶段 `stop()` 在 Windows 下执行 `taskkill /pid <pid> /T /F` 并等待进程树退出，避免子进程残留导致的 SQLite 文件锁竞争。需诚实说明：在保持 `RunAsNode: false` 的前提下，部分可选辅助子进程（`__document-text`、`__shell-open`、工作树清理及设备垫片）若尝试依赖 `ELECTRON_RUN_AS_NODE=1`，将在打包态退化或输出告警，系统选择保留安全熔丝而不放宽该限制。
 
-代码清单: 代码清单 5-2 `ServerSupervisor` 经 `--bootstrap-fd 0` 启动并移交引导令牌（摘自 `apps/desktop/src/main/server-supervisor.ts`）
+代码清单: 代码清单 5-2 `ServerSupervisor` 开发态与打包态双模式启动引导（摘自 `apps/desktop/src/main/server-supervisor.ts`）
 ```ts
-const args = [
-  serverEntry,
-  'serve',
-  '--bootstrap-fd',
-  '0',
-  ...(options.allowedOrigin !== undefined
-    ? ['--dev-url', options.allowedOrigin]
-    : []),
-];
-const child = spawn(nodeBin, args, {
-  cwd: path.resolve(path.dirname(serverEntry), '../../..'),
-  env: childEnv,
-  stdio: ['pipe', 'pipe', 'pipe'],
-  windowsHide: true,
-});
-const bootstrapPayload = JSON.stringify({
-  mode: 'desktop',
-  noBrowser: true,
-  port,
-  t3Home: serverBaseDir,
-  host: '127.0.0.1',
-  desktopBootstrapToken: bootstrapToken,
-  tailscaleServeEnabled: false,
-  tailscaleServePort: 443,
-});
-child.stdin.end(`${bootstrapPayload}\n`);
+if (options.isPackaged) {
+  const serverArgs = [
+    'serve',
+    '--bootstrap-parent-port',
+    ...(options.allowedOrigin !== undefined
+      ? ['--dev-url', options.allowedOrigin]
+      : []),
+  ];
+  const child = utilityProcess.fork(serverEntry, serverArgs, {
+    cwd: serverBaseDir,
+    env: childEnv,
+    stdio: 'pipe',
+  });
+  this.child = child;
+  child.once('spawn', () => {
+    child.postMessage(bootstrap);
+  });
+} else {
+  const args = [
+    serverEntry,
+    'serve',
+    '--bootstrap-fd',
+    '0',
+    ...(options.allowedOrigin !== undefined
+      ? ['--dev-url', options.allowedOrigin]
+      : []),
+  ];
+  const child = spawn(nodeBin, args, {
+    cwd: path.resolve(path.dirname(serverEntry), '../../..'),
+    env: childEnv,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+  child.stdin.end(`${JSON.stringify(bootstrap)}\n`);
+  this.child = child;
+}
 ```
 
 ## 5.3 独立控制平面 `@pioneer/server` 核心实现
@@ -139,7 +149,7 @@ const initRepository: VcsDriver.VcsDriver["Service"]["initRepository"] = () =>
 
 ## 5.4 V22 桌面端与同源 Web SPA 实现
 
-前端渲染层位于 `apps/desktop/src/renderer/`，核心状态与网络适配层包括 `pioneer-store.ts`（管理项目、线程投影、标签 MRU、Dock 布局与 `provider.switch`）、`client/pioneer-server-client.ts`（封装 HTTP 换票与鉴权 WS RPC 订阅）、`state/composer-commands.ts`（定义 `/改动`、`/预览`、`/文件`、`/日志`、`/上下文`、`/能力`、`/终端`、`/完全访问`、`/自动审查`、`/逐次询问`、`/分叉` 共 11 条斜杠命令）与 `state/command-palette.ts`。`components/` 目录下共包含 22 个源文件（21 个 `.tsx` 组件模块与 `library-model.ts`），其中 `SessionWorkbench.tsx` 编排主轴、检查器与 `Ctrl+J` 终端抽屉，`ProjectLibrary.tsx` 与 `ProjectPoster.tsx` 呈现书封首页，`Conversation.tsx` 与 `PermissionCard.tsx` 实现流式对话、模型菜单、四档权限菜单与就地权限卡（`Y`/`N`/`Esc` 快捷键响应，按钮为“允许本次”/“拒绝”），`DockSurface.tsx` 实现双列检查器调节与窄视口 Modal 降级，`AgentChanges.tsx` 渲染统一检查点 Diff，`RunDetailPanels.tsx` 提供上下文、运行日志、驱动能力与工作区文件预览，`TerminalDrawer.tsx` 实现真实本机 PTY 交互（默认高 240 px，拖拽范围 140–520 px），`SettingsView.tsx` 与 `V22Overlays.tsx` 承担设置、配对码生成、命令面板与收件箱。
+前端渲染层位于 `apps/desktop/src/renderer/`，核心状态与网络适配层包括 `pioneer-store.ts`（管理项目、线程投影、标签 MRU、Dock 布局与 `provider.switch`）、`client/pioneer-server-client.ts`（封装 HTTP 换票与鉴权 WS RPC 订阅）、`state/composer-commands.ts`（定义 `/改动`、`/预览`、`/文件`、`/日志`、`/上下文`、`/能力`、`/终端`、`/完全访问`、`/自动审查`、`/逐次询问`、`/分叉` 共 11 条斜杠命令）与 `state/command-palette.ts`。`components/` 目录下共包含 22 个源文件（21 个 `.tsx` 组件模块与 `library-model.ts`），其中 `SessionWorkbench.tsx` 编排主轴、检查器与 `Ctrl+J` 终端抽屉，`ProjectLibrary.tsx` 与 `ProjectPoster.tsx` 呈现书封首页，`Conversation.tsx` 与 `PermissionCard.tsx` 实现流式对话、模型菜单、四档权限菜单与就地权限卡（`Y`/`N`/`Esc` 快捷键响应，按钮为“允许本次”/“拒绝”），`DockSurface.tsx` 实现双列检查器调节与窄视口 Modal 降级，`AgentChanges.tsx` 渲染统一检查点 Diff，`RunDetailPanels.tsx` 提供上下文、运行日志、驱动能力与工作区文件预览，`TerminalDrawer.tsx` 实现真实本机 PTY 交互（默认高 240 px，拖拽范围 140–520 px），`SettingsView.tsx` 与 `V22Overlays.tsx` 承担设置、配对码生成、命令面板与收件箱；PR #188 移除了仅存在于渲染层的 `readOnlyProjectIds` 只读工作区开关与锁定样式，PR #190 将旧版静态四态权限卡设计预览从常规设置页移出（仅在测试专用哈希 `#design-preview=permission-card` 下挂载）。
 
 同源 Web 客户端位于 `apps/web/`，构建脚本为 `node build.mjs`（基于 Webpack 5 + `ts-loader`，并非 Vite）。`apps/web/src/WebConnectShell.tsx` 直接导入并复用桌面端的 `<App />`、`authenticateWithBootstrapToken` 与 `V22Mark`，支持通过 `#token=` 或手动填入服务端地址与配对令牌建立连接，连接状态持久化于 `sessionStorage`；编译产物由 `@pioneer/server` 在同源 HTTP 服务下静态托管。设计 Token 则由 `tools/design-tokens.mjs` 调用 Style Dictionary 从 `design/tokens/pioneer.tokens.json` 生成 CSS 变量与强类型定义，并由 `pnpm design:check` 校验 72 项 Token、资源引用与映射一致性。
 
@@ -208,3 +218,4 @@ const initRepository: VcsDriver.VcsDriver["Service"]["initRepository"] = () =>
 | P2 | 桌面端重启 E2E 偶发 `server-owner.sqlite` 锁冲突，且令牌不宜经环境变量传递 | 旧启动方式依赖 `T3CODE_DEV_AUTH_TOKEN` 与非同步终止，Windows 子进程树退出滞后持锁 | 切换为 `--bootstrap-fd 0` `DesktopBackendBootstrap` 管道传票，并在 `ServerSupervisor.stop()` 显式等待 `taskkill /T /F` | 跨重启与静态 Web 托管 Real E2E 通过（见 `2026-12-29-replatform-decision-log.tsv`） |
 | P3 | 在底部终端 `Ctrl+J` 打开后立即键入命令偶发 `TerminalNotRunningError` | 前端在服务端 PTY attach 状态尚未返回 `running` 前即直接下发写入 RPC | 在 `TerminalDrawer.tsx` 内引入启动期命令缓冲队列，待终端就绪后按序冲刷 | `pioneer-v22-server.e2e.spec.ts` 真实 ConPTY `echo` 校验通过 |
 | P4 | 代码审阅发现 `mcpInjection.ts` 曾将 `auto` 模式降级且 `mcpExtension.ts` 缺少全档位 Tier 1 拦截 | 初次接入接缝时保守将未知模式映射到 `approval-required`，策略规则仅存在于库模块未内嵌到扩展源码 | 停止强转 `auto`，将规范化 Tier 1 敏感路径/越界/高危命令规则嵌入 `mcpExtension.ts` 并补齐 `auto-review-seam.smoke.ts` 实时裁判测试 | 提交 `6fad98f` 修复后契约测试增至 194/194（含实时 Auto-Review 接缝） |
+| P5 | 打包态 Electron `.exe` 在无系统 `node.exe` 环境下无法启动源码态 `bin.ts`，且安全熔丝禁用 `RunAsNode` | `ServerSupervisor` 原仅依赖外部 `node` 执行 TypeScript 源码；若放宽 `FuseV1Options.RunAsNode` 会削弱打包安全性 | 新增 `prepare-server-bundle.cjs`（Rolldown `1.2.7` 单文件 ESM + `extraResource` 分发 78.82 MiB）与 `bootstrapParentPort.ts`，打包态改用 `utilityProcess.fork` 配合 `--bootstrap-parent-port` 启动并保持 `RunAsNode: false` | PR #191（`31e45e1`）合入；新增 `server-bootstrap-parent-port.test.ts` 与 `pnpm smoke:packaged`（剥离 `PATH` 为 `C:\Windows\System32;C:\Windows` 经 CDP 验证 `utilityProcess` + ConPTY + SQLite） |

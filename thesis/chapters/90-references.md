@@ -35,9 +35,10 @@
 [33] NIELSEN J. Progressive disclosure[EB/OL]. Nielsen Norman Group, (2006-12-03)[2026-12-17]. https://www.nngroup.com/articles/progressive-disclosure/.
 [34] Electron. Electron security tutorial[EB/OL]. [2026-12-17]. https://electronjs.org/docs/latest/tutorial/security.
 [35] OWASP. OWASP top 10 for agentic applications for 2026[EB/OL]. (2025-12-09)[2026-12-17]. https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/.
-[36] Node.js. `node:sqlite` 模块官方文档与稳定性说明[EB/OL]. `[待核验一手来源：补充准确 URL、发布日期与引用日期]`.
-[37] IETF. RFC 8693: OAuth 2.0 Token Exchange[S/OL]. `[待核验一手来源：补充作者、发布日期、DOI/URL 与引用日期]`.
-[38] Agent Client Protocol (ACP) 规范与 Registry[EB/OL]. `[待核验一手来源：补充维护方、准确 URL 与引用日期]`.
-[39] Jujutsu (`jj`) 版本控制系统与操作日志（op log）官方文档[EB/OL]. `[待核验一手来源：补充准确 URL 与引用日期]`.
-[40] T3 Tools Inc. T3 Code（MIT 许可）开源项目，commit `ecbdded58f2653f4a8fb67b3cb418cabc9eca7b2`[CP/OL]. https://github.com/pingdotgg/t3code `[待核验一手来源：补充引用日期与许可核对备注，归属见仓库 THIRD-PARTY-NOTICES.md]`.
-[41] Effect 框架与 `node-pty` / Windows ConPTY 官方文档[EB/OL]. `[待核验一手来源：补充准确 URL、版本日期与引用日期]`.
+[36] Node.js. SQLite (`node:sqlite`) — Node.js API documentation[EB/OL]. [2027-01-03]. https://nodejs.org/api/sqlite.html.
+[37] JONES M, NADALIN A, CAMPBELL B, et al. OAuth 2.0 token exchange: RFC 8693[S/OL]. IETF, (2020-01)[2027-01-03]. DOI: 10.17487/RFC8693. https://www.rfc-editor.org/rfc/rfc8693.
+[38] Agent Client Protocol. Agent Client Protocol documentation and registry[EB/OL]. [2027-01-03]. https://agentclientprotocol.com/get-started/introduction; https://agentclientprotocol.com/get-started/registry.
+[39] Jujutsu Contributors. Operation log — Jujutsu (`jj`) documentation[EB/OL]. [2027-01-03]. https://docs.jj-vcs.dev/latest/operation-log/.
+[40] T3 Tools Inc. T3 Code (MIT License, commit `ecbdded58f2653f4a8fb67b3cb418cabc9eca7b2`)[CP/OL]. [2027-01-03]. https://github.com/pingdotgg/t3code.
+[41] Effectful Technologies Inc. Effect: TypeScript framework documentation[EB/OL]. [2027-01-03]. https://effect.website/.
+[42] Microsoft. Creating a pseudoconsole session (Windows Console / ConPTY) and `node-pty`[EB/OL]. [2027-01-03]. https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session; https://github.com/microsoft/node-pty.

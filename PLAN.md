@@ -1,6 +1,6 @@
 # Pioneer 开发计划
 
-> 唯一主计划 · 同步日期 2026-12-29（核对 SHA `fb3015f`，测试环境修复 `3ed118d`；Option 2 T3 Code MIT 核心底座重构 R1–R4 已在 `codex/arch-t3code-core-replatform` 分支落地，待 PR 合入 `main`；M5 仍开放 #167/#172/#132/#133）
+> 唯一主计划 · 同步日期 2027-01-03（核对合并主干 SHA `31e45e1`：PR #185–#191 均已合入 `main`，含打包态 `@pioneer/server` Rolldown 打包与 `utilityProcess` 启动、深色视觉候选基线采集及界面收敛；M5 仍开放 #172/#132/#133，#167 自动化像素 diff CI 仍未恢复）
 > 毕业设计课题：**基于TypeScript的模块化智能体交互系统设计与实现**
 > 源码位于 [apps/desktop](apps/desktop/)（Electron 瘦壳）、`apps/server`（`@pioneer/server` 控制面）与 `apps/web`（同源 Web SPA）；术语见 [GLOSSARY](GLOSSARY.md)；关键决策见 [docs/adr](docs/adr/)；当前视觉与交互基线见 [Pioneer V22](docs/design/pioneer-v22/README.md)。
 
@@ -58,7 +58,7 @@ M5 工程打磨已合入：#156–#158、#160–#162、#164–#165、#168–#170
 
 ### M5 架构升级路线：基于已完成 Option 2 replatform 基线的剩余收敛项（依据 ADR-0003～0005）
 
-1. **阶段 1 · 前后端分包与客制化 Pi（骨架已在分支落地，微内核在线替换待做）**：独立 `apps/server`（`@pioneer/server`，Node 24 `node:sqlite` 与鉴权 WS RPC）、同源 `apps/web`（复用 V22 `<App />`，Webpack 5 构建）、瘦 `apps/desktop`（`ServerSupervisor` 以 `--bootstrap-fd 0` 托管服务端）及 `apps/mobile` 占位目录已存在。`packages/contracts` 与 `packages/client-runtime` 是 T3 的 `@t3tools/*` 包；桌面仍保留 `apps/desktop/src/shared` 与自带 `PioneerServerClient`，未改名 `@pioneer/contracts` 也未切到 `packages/client-runtime`。三槽 Pi 微内核已作为 `@t3tools/provider-pi/pioneer` 库交付并通过契约测试，**尚未**替换在线对话循环（在线 Pi 为外部 `pi` CLI `--mode rpc` + `mcpExtension`）。
+1. **阶段 1 · 前后端分包与客制化 Pi（骨架与打包态独立启动已落地，微内核在线替换待做）**：独立 `apps/server`（`@pioneer/server`，Node 24 `node:sqlite` 与鉴权 WS RPC）、同源 `apps/web`（复用 V22 `<App />`，Webpack 5 构建）、瘦 `apps/desktop`（`ServerSupervisor` 开发态 `--bootstrap-fd 0`、打包态经 Rolldown `1.2.7` `resources/server/bin.mjs` + `extraResource` 与 Electron `utilityProcess` `--bootstrap-parent-port` 启动，保持 `RunAsNode: false` 安全熔丝，PR #191 + `pnpm smoke:packaged` 验证）及 `apps/mobile` 占位目录已存在。`packages/contracts` 与 `packages/client-runtime` 是 T3 的 `@t3tools/*` 包；桌面仍保留 `apps/desktop/src/shared` 与自带 `PioneerServerClient`，未改名 `@pioneer/contracts` 也未切到 `packages/client-runtime`。三槽 Pi 微内核已作为 `@t3tools/provider-pi/pioneer` 库交付并通过契约测试，**尚未**替换在线对话循环（在线 Pi 为外部 `pi` CLI `--mode rpc` + `mcpExtension`）。
 2. **阶段 2 · 头部原生驱动、事前自动审核与 Checkpoint（核心链路已落地，边界待收敛）**：Claude Code / Codex / Pi / ACP Registry 驱动注册（`BUILT_IN_DRIVERS`）、驱动分组模型菜单、跨 instance `provider.switch` + 服务端 `ContextHandoffService`、默认 `full-access`、在线 Pi `mcpExtension` Auto-Review、Git 检查点与受护 `GuardedJjVcsDriver`（`VcsDriverRegistry` 注册）已落地。仍需收敛：
    - 裁判模型目前用 `PIONEER_AUTO_REVIEW_JUDGE_URL` 环境变量配置，而非 Settings 页面 + `pi-ai` 通道；
    - 在线 Tier 1/2 扩展钩子只覆盖 Pi 进程，Claude Code / Codex 走各自 adapter 的权限与 `runtimeMode` 逻辑；
@@ -70,7 +70,7 @@ M5 工程打磨已合入：#156–#158、#160–#162、#164–#165、#168–#170
 
 ### 当前与后续开放项（M5–M6）
 
-1. **[M5] 已审阅视觉回归基线**（[#167](https://github.com/OasisViridis/Pioneer/issues/167)）：#167 的冷启动首帧防浅色闪屏与 Neutral Obsidian Palette C 已由 PR #174 落地；旧 `pnpm test:visual` 像素对比门禁已随重构前 harness 退役，剩余工作是在 V22 + `@pioneer/server` 链路上重新采集、审阅并确立浅色与深色视觉基线（历史浅色 PNG 仅作归档）。
+1. **[M5] 已审阅视觉回归基线**（[#167](https://github.com/OasisViridis/Pioneer/issues/167)）：#167 的冷启动首帧防浅色闪屏与 Neutral Obsidian Palette C 已由 PR #174 落地；PR #187/#189/#190 已新增 `pnpm design:visual:candidate` 并在 `tests/e2e/visual-baselines/v22-dark/` 固化 6 张经审阅的 1440×900 深色 PNG 基线（常规设置页已移除旧版静态权限卡预览，仅保留测试专用哈希）；旧 `pnpm test:visual` 自动化像素 diff CI 门禁仍退役未恢复。
 2. **[M5] Windows 真机 200% DPI、高对比度、真实中文输入法与深色模式人工验收**（[#172](https://github.com/OasisViridis/Pioneer/issues/172)）：承接 [#145](https://github.com/OasisViridis/Pioneer/issues/145) 的物理真机点验；PR #179 已落地 `forced-colors` 层、200% DPI CSS 修正与空白模板 [issue172-windows-manual-qa.md](docs/testing/issue172-windows-manual-qa.md)，但真机人工验收仍未完成，不得以自动测试替代。
 3. **[M5] 真实 Provider 对比实验**（[#132](https://github.com/OasisViridis/Pioneer/issues/132)）：当前状态 `NOT_RUN`，在获得真实 Provider 授权后，跑完同模型同任务的对比实验并生成论文图表。执行前须取得 [real-pilot-status.md](docs/experiments/m5a/real-pilot-status.md) §2 全部授权字段并遵守其 §5 表述禁区。
 4. **[M5/M6] 论文、封版与答辩**（[#133](https://github.com/OasisViridis/Pioneer/issues/133)）：完成论文初稿与终稿、录制终版答辩演示视频、冻结工程与数据归档。
