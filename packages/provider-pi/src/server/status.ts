@@ -53,10 +53,10 @@ import {
   type PiDiscoveredCommands,
 } from "./commands.ts";
 
-const PI_PRESENTATION = {
+export const PI_PRESENTATION = {
   displayName: "Pi",
   showInteractionModeToggle: false,
-  supportedRuntimeModes: ["approval-required", "auto-accept-edits", "full-access"],
+  supportedRuntimeModes: ["approval-required", "auto", "auto-accept-edits", "full-access"],
   reportsContextWindow: true,
 } as const;
 

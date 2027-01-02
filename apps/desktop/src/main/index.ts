@@ -82,243 +82,271 @@ if (
   }
 }
 
-const ownsProfile = app.requestSingleInstanceLock();
-if (!ownsProfile) app.exit(0);
-
-if (launchProfile !== null) {
+function resolveExtraHttpOrigin(): string | undefined {
+  const connection = supervisor.getConnection();
+  if (connection === null) return undefined;
   try {
-    launchProfile.prepareData();
-  } catch (error) {
-    dialog.showErrorBox(
-      'Pioneer 展览数据初始化失败',
-      error instanceof Error ? error.message : '无法写入展览种子数据。',
-    );
-    app.exit(1);
+    const url = new URL(connection.httpBaseUrl);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+    const host = url.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '[::1]' ||
+      host === '::1'
+    ) {
+      return undefined;
+    }
+    return url.origin;
+  } catch {
+    return undefined;
   }
 }
 
-const appLifecycle = createAppWindowCoordinator({
-  hasWindow: () => mainWindow !== null && !mainWindow.isDestroyed(),
-  trayAvailable: () => false,
-  open: () => {
-    openMainWindow();
-  },
-  focus: () => {
-    if (mainWindow !== null && !mainWindow.isDestroyed()) {
-      mainWindow.show();
-      mainWindow.focus();
+const ownsProfile = app.requestSingleInstanceLock();
+if (!ownsProfile) {
+  app.exit(0);
+} else {
+  startApplication();
+}
+
+function startApplication(): void {
+  if (launchProfile !== null) {
+    try {
+      launchProfile.prepareData();
+    } catch (error) {
+      dialog.showErrorBox(
+        'Pioneer 展览数据初始化失败',
+        error instanceof Error ? error.message : '无法写入展览种子数据。',
+      );
+      app.exit(1);
     }
-  },
-  close: () => {
-    if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.close();
-  },
-  quit: () => {
-    app.quit();
-  },
-  reportTrayUnavailable: () => undefined,
-  reportOperationFailure: (reason) => {
-    dialog.showErrorBox('Pioneer 无法完成窗口操作', reason);
-  },
-  settleAcceptedSaves: () => Promise.resolve(),
-});
-
-app.on('second-instance', () => {
-  appLifecycle.requestReopen();
-});
-
-let shutdownSettled = false;
-app.on('before-quit', (event) => {
-  if (!ownsProfile || appLifecycle.allowFinalQuit()) {
-    if (shutdownSettled) return;
-    event.preventDefault();
-    void supervisor
-      .stop()
-      .catch(() => undefined)
-      .finally(() => {
-        shutdownSettled = true;
-        app.quit();
-      });
-    return;
   }
-  event.preventDefault();
-  appLifecycle.requestQuit();
-});
 
-function openMainWindow(): void {
-  mainWindow = createMainWindow({
-    entryUrl: MAIN_WINDOW_WEBPACK_ENTRY,
-    preloadPath: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
-    window: launchProfile?.window,
-    theme: currentThemePreference,
-  });
-
-  const trustedWindow = mainWindow;
-  const applyWindowTheme = (theme: ThemePreference): void => {
-    currentThemePreference = theme;
-    if (!trustedWindow.isDestroyed()) {
-      trustedWindow.setBackgroundColor(
-        resolveWindowBackgroundColor(theme, nativeTheme.shouldUseDarkColors),
-      );
-    }
-  };
-  const handleNativeThemeUpdated = (): void => {
-    if (!trustedWindow.isDestroyed()) {
-      trustedWindow.setBackgroundColor(
-        resolveWindowBackgroundColor(
-          currentThemePreference,
-          nativeTheme.shouldUseDarkColors,
-        ),
-      );
-    }
-  };
-  nativeTheme.on('updated', handleNativeThemeUpdated);
-
-  const expectedRendererUrl =
-    new URL(MAIN_WINDOW_WEBPACK_ENTRY).protocol === 'file:'
-      ? MAIN_WINDOW_WEBPACK_ENTRY
-      : new URL(MAIN_WINDOW_WEBPACK_ENTRY).origin;
-
-  disposeShellIpc?.();
-  disposeWindowIpc?.();
-
-  const controls = createWindowControls({
-    window: trustedWindow,
-    notify: (state) => {
-      if (!trustedWindow.isDestroyed()) {
-        trustedWindow.webContents.send(WINDOW_STATE_CHANGED_CHANNEL, state);
+  const appLifecycle = createAppWindowCoordinator({
+    hasWindow: () => mainWindow !== null && !mainWindow.isDestroyed(),
+    trayAvailable: () => false,
+    open: () => {
+      openMainWindow();
+    },
+    focus: () => {
+      if (mainWindow !== null && !mainWindow.isDestroyed()) {
+        mainWindow.show();
+        mainWindow.focus();
       }
     },
-    requestQuit: () => {
-      appLifecycle.requestQuit();
+    close: () => {
+      if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.close();
     },
-    closeBlockedReason: () => null,
-    constrainRestoreBounds: (bounds) =>
-      resolveWindowRestoreBounds(
-        bounds,
-        screen.getAllDisplays().map((display) => display.workArea),
-      ),
+    quit: () => {
+      app.quit();
+    },
+    reportTrayUnavailable: () => undefined,
+    reportOperationFailure: (reason) => {
+      dialog.showErrorBox('Pioneer 无法完成窗口操作', reason);
+    },
+    settleAcceptedSaves: () => Promise.resolve(),
   });
 
-  const ipcAdapter = {
-    handle: (
-      channel: string,
-      handler: (event: never, ...args: unknown[]) => unknown,
-    ) => {
-      ipcMain.handle(channel, (event, ...args: unknown[]) =>
-        handler(event as never, ...args),
-      );
-    },
-    removeHandler: (channel: string) => {
-      ipcMain.removeHandler(channel);
-    },
-  };
-
-  disposeWindowIpc = registerWindowIpc({
-    ipcMain: ipcAdapter,
-    expectedRendererUrl,
-    mainWindow: trustedWindow,
-    controls,
+  app.on('second-instance', () => {
+    appLifecycle.requestReopen();
   });
 
-  if (launchProfile === null) {
-    disposeShellIpc = registerShellIpc({
+  let shutdownSettled = false;
+  app.on('before-quit', (event) => {
+    if (!ownsProfile || appLifecycle.allowFinalQuit()) {
+      if (shutdownSettled) return;
+      event.preventDefault();
+      void supervisor
+        .stop()
+        .catch(() => undefined)
+        .finally(() => {
+          shutdownSettled = true;
+          app.quit();
+        });
+      return;
+    }
+    event.preventDefault();
+    appLifecycle.requestQuit();
+  });
+
+  function openMainWindow(): void {
+    mainWindow = createMainWindow({
+      entryUrl: MAIN_WINDOW_WEBPACK_ENTRY,
+      preloadPath: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
+      window: launchProfile?.window,
+      theme: currentThemePreference,
+      extraHttpOrigin: resolveExtraHttpOrigin(),
+    });
+
+    const trustedWindow = mainWindow;
+    const applyWindowTheme = (theme: ThemePreference): void => {
+      currentThemePreference = theme;
+      if (!trustedWindow.isDestroyed()) {
+        trustedWindow.setBackgroundColor(
+          resolveWindowBackgroundColor(theme, nativeTheme.shouldUseDarkColors),
+        );
+      }
+    };
+    const handleNativeThemeUpdated = (): void => {
+      if (!trustedWindow.isDestroyed()) {
+        trustedWindow.setBackgroundColor(
+          resolveWindowBackgroundColor(
+            currentThemePreference,
+            nativeTheme.shouldUseDarkColors,
+          ),
+        );
+      }
+    };
+    nativeTheme.on('updated', handleNativeThemeUpdated);
+
+    const expectedRendererUrl =
+      new URL(MAIN_WINDOW_WEBPACK_ENTRY).protocol === 'file:'
+        ? MAIN_WINDOW_WEBPACK_ENTRY
+        : new URL(MAIN_WINDOW_WEBPACK_ENTRY).origin;
+
+    disposeShellIpc?.();
+    disposeWindowIpc?.();
+
+    const controls = createWindowControls({
+      window: trustedWindow,
+      notify: (state) => {
+        if (!trustedWindow.isDestroyed()) {
+          trustedWindow.webContents.send(WINDOW_STATE_CHANGED_CHANNEL, state);
+        }
+      },
+      requestQuit: () => {
+        appLifecycle.requestQuit();
+      },
+      closeBlockedReason: () => null,
+      constrainRestoreBounds: (bounds) =>
+        resolveWindowRestoreBounds(
+          bounds,
+          screen.getAllDisplays().map((display) => display.workArea),
+        ),
+    });
+
+    const ipcAdapter = {
+      handle: (
+        channel: string,
+        handler: (event: never, ...args: unknown[]) => unknown,
+      ) => {
+        ipcMain.handle(channel, (event, ...args: unknown[]) =>
+          handler(event as never, ...args),
+        );
+      },
+      removeHandler: (channel: string) => {
+        ipcMain.removeHandler(channel);
+      },
+    };
+
+    disposeWindowIpc = registerWindowIpc({
       ipcMain: ipcAdapter,
       expectedRendererUrl,
       mainWindow: trustedWindow,
-      picker: {
-        showOpenDialog: async () => {
-          if (!app.isPackaged && process.env.PIONEER_E2E === '1') {
-            if (process.env.PIONEER_E2E_PICKER_MODE === 'cancel') {
-              return { canceled: true, filePaths: [] };
+      controls,
+    });
+
+    if (launchProfile === null) {
+      disposeShellIpc = registerShellIpc({
+        ipcMain: ipcAdapter,
+        expectedRendererUrl,
+        mainWindow: trustedWindow,
+        picker: {
+          showOpenDialog: async () => {
+            if (!app.isPackaged && process.env.PIONEER_E2E === '1') {
+              if (process.env.PIONEER_E2E_PICKER_MODE === 'cancel') {
+                return { canceled: true, filePaths: [] };
+              }
+              const configured = process.env.PIONEER_E2E_PICKER_ROOT;
+              if (configured !== undefined && configured.length > 0) {
+                return { canceled: false, filePaths: [configured] };
+              }
             }
-            const configured = process.env.PIONEER_E2E_PICKER_ROOT;
-            if (configured !== undefined && configured.length > 0) {
-              return { canceled: false, filePaths: [configured] };
-            }
-          }
-          return dialog.showOpenDialog(trustedWindow, {
-            properties: ['openDirectory'],
-          });
+            return dialog.showOpenDialog(trustedWindow, {
+              properties: ['openDirectory'],
+            });
+          },
         },
-      },
-      getServerConnection: () => {
-        const connection = supervisor.getConnection();
-        if (connection === null) {
-          throw new Error('@pioneer/server is not connected');
-        }
-        return connection;
-      },
-      revealPath: (targetPath) => {
-        shell.showItemInFolder(targetPath);
-      },
-      setThemePreference: async (theme) => {
-        applyWindowTheme(theme);
-        await savePersistedTheme(app.getPath('userData'), theme);
-      },
-      getAppInfo: () => ({
-        version: app.getVersion(),
-        buildMode: app.isPackaged ? 'production' : 'development',
-        isPackaged: app.isPackaged,
-        userDataDir: app.getPath('userData'),
-        platform: process.platform,
-        themePreference: currentThemePreference,
-      }),
+        getServerConnection: () => {
+          const connection = supervisor.getConnection();
+          if (connection === null) {
+            throw new Error('@pioneer/server is not connected');
+          }
+          return connection;
+        },
+        revealPath: (targetPath) => {
+          shell.showItemInFolder(targetPath);
+        },
+        setThemePreference: async (theme) => {
+          applyWindowTheme(theme);
+          await savePersistedTheme(app.getPath('userData'), theme);
+        },
+        getAppInfo: () => ({
+          version: app.getVersion(),
+          buildMode: app.isPackaged ? 'production' : 'development',
+          isPackaged: app.isPackaged,
+          userDataDir: app.getPath('userData'),
+          platform: process.platform,
+          themePreference: currentThemePreference,
+        }),
+      });
+    }
+
+    trustedWindow.once('closed', () => {
+      nativeTheme.removeListener('updated', handleNativeThemeUpdated);
+      disposeShellIpc?.();
+      disposeShellIpc = null;
+      disposeWindowIpc?.();
+      disposeWindowIpc = null;
+      if (mainWindow === trustedWindow) mainWindow = null;
+      appLifecycle.windowClosed();
     });
   }
 
-  trustedWindow.once('closed', () => {
-    nativeTheme.removeListener('updated', handleNativeThemeUpdated);
-    disposeShellIpc?.();
-    disposeShellIpc = null;
-    disposeWindowIpc?.();
-    disposeWindowIpc = null;
-    if (mainWindow === trustedWindow) mainWindow = null;
-    appLifecycle.windowClosed();
+  void app.whenReady().then(async () => {
+    if (!ownsProfile) return;
+
+    const userDataDir = app.getPath('userData');
+    currentThemePreference = loadPersistedTheme(userDataDir);
+
+    if (launchProfile === null) {
+      try {
+        const devOrigin =
+          new URL(MAIN_WINDOW_WEBPACK_ENTRY).protocol === 'file:'
+            ? undefined
+            : new URL(MAIN_WINDOW_WEBPACK_ENTRY).origin;
+        await supervisor.start({
+          userDataDir,
+          isPackaged: app.isPackaged,
+          allowedOrigin: devOrigin,
+          seedWorkspaceRoot: e2eSeedRoot,
+        });
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        if (!app.isPackaged && process.env.PIONEER_E2E === '1') {
+          console.error('[pioneer-e2e] server start failed:', detail);
+        } else {
+          dialog.showErrorBox('Pioneer 控制面服务启动失败', detail);
+        }
+        app.exit(1);
+        return;
+      }
+    }
+
+    if (!appLifecycle.isQuitting()) openMainWindow();
+    appLifecycle.markReady();
+
+    app.on('activate', () => {
+      if (mainWindow === null || mainWindow.isDestroyed()) {
+        appLifecycle.requestReopen();
+      }
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      appLifecycle.requestQuit();
+    }
   });
 }
-
-void app.whenReady().then(async () => {
-  if (!ownsProfile) return;
-
-  const userDataDir = app.getPath('userData');
-  currentThemePreference = loadPersistedTheme(userDataDir);
-
-  if (launchProfile === null) {
-    try {
-      const devOrigin =
-        new URL(MAIN_WINDOW_WEBPACK_ENTRY).protocol === 'file:'
-          ? undefined
-          : new URL(MAIN_WINDOW_WEBPACK_ENTRY).origin;
-      await supervisor.start({
-        userDataDir,
-        isPackaged: app.isPackaged,
-        allowedOrigin: devOrigin,
-        seedWorkspaceRoot: e2eSeedRoot,
-      });
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      if (!app.isPackaged && process.env.PIONEER_E2E === '1') {
-        console.error('[pioneer-e2e] server start failed:', detail);
-      } else {
-        dialog.showErrorBox('Pioneer 控制面服务启动失败', detail);
-      }
-      app.exit(1);
-      return;
-    }
-  }
-
-  if (!appLifecycle.isQuitting()) openMainWindow();
-  appLifecycle.markReady();
-
-  app.on('activate', () => {
-    if (mainWindow === null || mainWindow.isDestroyed()) {
-      appLifecycle.requestReopen();
-    }
-  });
-});
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    appLifecycle.requestQuit();
-  }
-});

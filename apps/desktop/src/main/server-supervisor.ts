@@ -11,6 +11,25 @@ const BOOTSTRAP_TOKEN_TYPE =
   'urn:t3:params:oauth:token-type:environment-bootstrap';
 const ACCESS_TOKEN_TYPE = 'urn:ietf:params:oauth:token-type:access_token';
 const ORCHESTRATION_PROTOCOL_HEADER = 'x-t3-orchestration-protocol';
+const MANAGED_SERVER_STRIPPED_ENV = new Set([
+  'ELECTRON_RUN_AS_NODE',
+  'T3CODE_DEV_AUTH_TOKEN',
+  'PIONEER_SERVER_TOKEN',
+  'PIONEER_SERVER_ACCESS_TOKEN',
+]);
+
+export function buildManagedServerChildEnv(
+  baseEnv: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  const childEnv: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(baseEnv)) {
+    if (!MANAGED_SERVER_STRIPPED_ENV.has(key.toUpperCase())) {
+      childEnv[key] = value;
+    }
+  }
+  childEnv.T3CODE_LOG_LEVEL = baseEnv.PIONEER_SERVER_LOG_LEVEL ?? 'warn';
+  return childEnv;
+}
 
 function getFreeLoopbackPort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -303,10 +322,7 @@ export class ServerSupervisor {
     const httpBaseUrl = `http://127.0.0.1:${String(port)}`;
     const wsBaseUrl = `ws://127.0.0.1:${String(port)}`;
 
-    const childEnv: NodeJS.ProcessEnv = { ...process.env };
-    delete childEnv.ELECTRON_RUN_AS_NODE;
-    delete childEnv.T3CODE_DEV_AUTH_TOKEN;
-    childEnv.T3CODE_LOG_LEVEL = process.env.PIONEER_SERVER_LOG_LEVEL ?? 'warn';
+    const childEnv = buildManagedServerChildEnv(process.env);
 
     const rawNodeBin = process.env.PIONEER_NODE_BINARY?.trim();
     const nodeBin =

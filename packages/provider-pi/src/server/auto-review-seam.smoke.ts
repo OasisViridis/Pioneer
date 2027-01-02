@@ -1,4 +1,6 @@
+import * as NodeFS from "node:fs";
 import * as NodeHTTP from "node:http";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -75,8 +77,8 @@ async function main(): Promise<void> {
   const workspaceRoot = NodePath.resolve(process.cwd());
   let confirmCalls: Array<{ title: string; message: string }> = [];
   let nextConfirmAnswer = false;
-  const makeCtx = () => ({
-    cwd: workspaceRoot,
+  const makeCtx = (cwd: string = workspaceRoot) => ({
+    cwd,
     ui: {
       confirm(title: string, message: string) {
         confirmCalls.push({ title, message });
@@ -121,6 +123,45 @@ async function main(): Promise<void> {
   const fullAccessBlockedEscape =
     escapeInFullAccess?.block === true && confirmCalls.length === 1;
 
+  // Case C2: full-access through a directory junction/symlink escaping workspace root MUST require confirmation.
+  const linkRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "pioneer-autoreview-"));
+  const linkWorkspace = NodePath.join(linkRoot, "workspace");
+  const linkOutside = NodePath.join(linkRoot, "outside");
+  let fullAccessBlockedSymlinkEscape = false;
+  try {
+    NodeFS.mkdirSync(linkWorkspace);
+    NodeFS.mkdirSync(linkOutside);
+    NodeFS.writeFileSync(NodePath.join(linkOutside, "outside-data.txt"), "outside data\n");
+    NodeFS.symlinkSync(
+      linkOutside,
+      NodePath.join(linkWorkspace, "escape"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
+    process.env[T3_PI_RUNTIME_MODE_ENV] = "full-access";
+    confirmCalls = [];
+    nextConfirmAnswer = false;
+    const symlinkEscape = await toolCallHandler(
+      { toolName: "read", input: { path: "escape/outside-data.txt" } },
+      makeCtx(linkWorkspace),
+    );
+    const symlinkEscapeMissingTarget = await toolCallHandler(
+      { toolName: "read", input: { path: "escape/missing.txt" } },
+      makeCtx(linkWorkspace),
+    );
+    fullAccessBlockedSymlinkEscape =
+      symlinkEscape?.block === true &&
+      symlinkEscapeMissingTarget?.block === true &&
+      confirmCalls.length === 2 &&
+      confirmCalls.every((call) => call.message.includes("path outside workspace"));
+  } finally {
+    try {
+      NodeFS.rmSync(NodePath.join(linkWorkspace, "escape"), { force: true });
+    } catch {
+      // ignore cleanup errors
+    }
+    NodeFS.rmSync(linkRoot, { recursive: true, force: true });
+  }
+
   // Case D: `auto` mode with unconfigured judge MUST fail closed to confirmation.
   process.env[T3_PI_RUNTIME_MODE_ENV] = "auto";
   delete process.env.PIONEER_AUTO_REVIEW_JUDGE_URL;
@@ -134,6 +175,36 @@ async function main(): Promise<void> {
     unconfiguredJudge?.block === true &&
     confirmCalls.length === 1 &&
     (confirmCalls[0]?.message.includes("unconfigured") ?? false);
+
+  // Case D2: missing or invalid runtime mode env fails closed to approval-required.
+  delete process.env[T3_PI_RUNTIME_MODE_ENV];
+  confirmCalls = [];
+  nextConfirmAnswer = false;
+  const missingMode = await toolCallHandler(
+    { toolName: "bash", input: { command: "echo missing-mode" } },
+    makeCtx(),
+  );
+  const missingModeBlocked = missingMode?.block === true && confirmCalls.length === 1;
+  process.env[T3_PI_RUNTIME_MODE_ENV] = "not-a-mode";
+  confirmCalls = [];
+  nextConfirmAnswer = false;
+  const invalidMode = await toolCallHandler(
+    { toolName: "bash", input: { command: "echo invalid-mode" } },
+    makeCtx(),
+  );
+  const invalidModeBlocked = invalidMode?.block === true && confirmCalls.length === 1;
+  const defaultModeFailsClosed = missingModeBlocked && invalidModeBlocked;
+
+  // Case D3: explicit full-access still allows a non-risky shell command.
+  process.env[T3_PI_RUNTIME_MODE_ENV] = "full-access";
+  confirmCalls = [];
+  nextConfirmAnswer = false;
+  const safeBashInFullAccess = await toolCallHandler(
+    { toolName: "bash", input: { command: "echo allowed" } },
+    makeCtx(),
+  );
+  const fullAccessAllowsSafeBash =
+    safeBashInFullAccess === undefined && confirmCalls.length === 0;
 
   // Case E & F: Live local HTTP judge returning low-risk vs high-risk.
   let judgeRisk: "low" | "high" = "low";
@@ -157,6 +228,7 @@ async function main(): Promise<void> {
   }
 
   try {
+    process.env[T3_PI_RUNTIME_MODE_ENV] = "auto";
     process.env.PIONEER_AUTO_REVIEW_JUDGE_URL = `http://127.0.0.1:${String(address.port)}/judge`;
 
     judgeRisk = "low";
@@ -186,7 +258,10 @@ async function main(): Promise<void> {
         fullAccessBlockedEnv,
         autoEditsBlockedPem,
         fullAccessBlockedEscape,
+        fullAccessBlockedSymlinkEscape,
         autoUnconfiguredFailedClosed,
+        defaultModeFailsClosed,
+        fullAccessAllowsSafeBash,
         judgeLowAllowed,
         judgeHighBlocked,
       })}\n`,

@@ -52,13 +52,41 @@ function runtimeMode(): RuntimeMode {
     value === "auto" ||
     value === "full-access"
     ? value
-    : "full-access";
+    : "approval-required";
 }
 
 function isInside(root: string, target: string): boolean {
   return (
     target.startsWith(root.endsWith(NodePath.sep) ? root : root + NodePath.sep) && target !== root
   );
+}
+
+async function isRealPathInsideWorkspace(root: string, target: string): Promise<boolean> {
+  try {
+    const realRoot = await NodeFSP.realpath(root);
+    let candidate = target;
+    for (;;) {
+      const real = await NodeFSP.realpath(candidate).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return undefined;
+        throw error;
+      });
+      if (real !== undefined) return real === realRoot || isInside(realRoot, real);
+      // A dangling symlink is an existing entry even though realpath returned ENOENT.
+      const exists = await NodeFSP.lstat(candidate).then(
+        () => true,
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return false;
+          throw error;
+        },
+      );
+      if (exists) return false;
+      const parent = NodePath.dirname(candidate);
+      if (parent === candidate) return false;
+      candidate = parent;
+    }
+  } catch {
+    return false;
+  }
 }
 
 // Pi's built-in edit/write normalize these forms before resolving against cwd.
@@ -644,17 +672,29 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       pattern: new RegExp(spec.source, "i"),
     }));
 
-  const isPathInsideWorkspace = (workspaceRoot: string, rawTarget: string): boolean => {
+  const isPathInsideWorkspace = async (
+    workspaceRoot: string,
+    rawTarget: string,
+  ): Promise<boolean> => {
     const resolvedRoot = NodePath.resolve(workspaceRoot);
     const resolvedTarget = NodePath.isAbsolute(rawTarget)
       ? NodePath.resolve(rawTarget)
       : NodePath.resolve(resolvedRoot, rawTarget);
     const rel = NodePath.relative(resolvedRoot, resolvedTarget);
-    if (rel === "") return true;
-    return !rel.startsWith("..") && !NodePath.isAbsolute(rel);
+    if (
+      rel !== "" &&
+      (rel === ".." || rel.startsWith(`..${NodePath.sep}`) || NodePath.isAbsolute(rel))
+    ) {
+      return false;
+    }
+    return isRealPathInsideWorkspace(resolvedRoot, resolvedTarget);
   };
 
-  const autoReviewFlagReason = (toolName: string, input: unknown, cwd: string): string | null => {
+  const autoReviewFlagReason = async (
+    toolName: string,
+    input: unknown,
+    cwd: string,
+  ): Promise<string | null> => {
     if (typeof input === "object" && input !== null) {
       const rec = input as Record<string, unknown>;
       for (const key of [
@@ -676,7 +716,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
         ) {
           return `ADR-0005 deterministic block: sensitive path (${val})`;
         }
-        if (cwd.length > 0 && !isPathInsideWorkspace(cwd, val.trim())) {
+        if (cwd.length > 0 && !(await isPathInsideWorkspace(cwd, val.trim()))) {
           return `ADR-0005 deterministic block: path outside workspace (${val})`;
         }
       }
@@ -744,7 +784,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     if (toolName === "tool_search" && hasBuiltinToolSearch()) return;
 
     // ADR-0005 Tier 1 deterministic guard runs across every runtime mode before any auto-allow.
-    let reviewNote = autoReviewFlagReason(toolName, input, ctx.cwd);
+    let reviewNote = await autoReviewFlagReason(toolName, input, ctx.cwd);
 
     if (reviewNote === null) {
       if (mode === "full-access") return;

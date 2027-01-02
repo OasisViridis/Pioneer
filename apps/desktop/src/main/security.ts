@@ -7,6 +7,17 @@ function websocketOrigin(origin: string): string {
   return origin.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:');
 }
 
+function normalizeHttpOrigin(origin: string | undefined): string | undefined {
+  if (origin === undefined || origin.length === 0) return undefined;
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+    return url.origin;
+  } catch {
+    return undefined;
+  }
+}
+
 export function isPackagedRendererUrl(entryUrl: string): boolean {
   return new URL(entryUrl).protocol === 'file:';
 }
@@ -15,10 +26,11 @@ export function contentSecurityPolicy(
   entryUrl: string,
   extraHttpOrigin?: string,
 ): string {
+  const extraOrigin = normalizeHttpOrigin(extraHttpOrigin);
   const extraConnect =
-    extraHttpOrigin !== undefined && extraHttpOrigin.length > 0
-      ? ` ${extraHttpOrigin} ${websocketOrigin(extraHttpOrigin)}`
-      : '';
+    extraOrigin === undefined
+      ? ''
+      : ` ${extraOrigin} ${websocketOrigin(extraOrigin)}`;
   if (isPackagedRendererUrl(entryUrl)) {
     if (!extraConnect) return PACKAGED_CONTENT_SECURITY_POLICY;
     return PACKAGED_CONTENT_SECURITY_POLICY.replace(
@@ -85,14 +97,15 @@ export function secureMainWindow(
     event.preventDefault();
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  if (!isPackagedRendererUrl(entryUrl)) {
+  const extraOrigin = normalizeHttpOrigin(extraHttpOrigin);
+  if (!isPackagedRendererUrl(entryUrl) || extraOrigin !== undefined) {
     mainWindow.webContents.session.webRequest.onHeadersReceived(
       (details, callback) => {
         callback({
           responseHeaders: {
             ...details.responseHeaders,
             'Content-Security-Policy': [
-              contentSecurityPolicy(entryUrl, extraHttpOrigin),
+              contentSecurityPolicy(entryUrl, extraOrigin),
             ],
           },
         });

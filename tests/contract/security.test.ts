@@ -9,6 +9,7 @@ import {
   isPackagedRendererUrl,
   secureMainWindow,
 } from '../../apps/desktop/src/main/security';
+import { buildManagedServerChildEnv } from '../../apps/desktop/src/main/server-supervisor';
 
 type WillNavigateHandler = (
   event: { preventDefault: () => void },
@@ -207,5 +208,68 @@ describe('main window hardening', () => {
     const packagedWindow = createFakeWindow();
     secureMainWindow(packagedWindow.window, 'file:///C:/Pioneer/index.html');
     expect(packagedWindow.headersReceivedHandler()).toBeNull();
+  });
+
+  it('allows an external server HTTP origin and its websocket origin in connect-src CSP', () => {
+    const devEntry = 'http://localhost:3017/main_window';
+
+    const httpsPolicy = contentSecurityPolicy(
+      devEntry,
+      'https://remote.example:8443',
+    );
+    expect(httpsPolicy).toContain('https://remote.example:8443');
+    expect(httpsPolicy).toContain('wss://remote.example:8443');
+
+    const httpPolicy = contentSecurityPolicy(
+      devEntry,
+      'http://remote.example:8080',
+    );
+    expect(httpPolicy).toContain('http://remote.example:8080');
+    expect(httpPolicy).toContain('ws://remote.example:8080');
+    expect(httpPolicy).not.toContain('https://remote.example');
+
+    const packagedWithExtra = contentSecurityPolicy(
+      'file:///C:/Pioneer/index.html',
+      'https://remote.example',
+    );
+    expect(packagedWithExtra).toContain('https://remote.example');
+    expect(packagedWithExtra).toContain('wss://remote.example');
+    expect(packagedWithExtra).toContain('http://127.0.0.1:*');
+    expect(contentSecurityPolicy('file:///C:/Pioneer/index.html')).toBe(
+      PACKAGED_CONTENT_SECURITY_POLICY,
+    );
+
+    const devWindow = createFakeWindow();
+    secureMainWindow(devWindow.window, devEntry, 'https://remote.example');
+    const headersHandler = devWindow.headersReceivedHandler();
+    if (headersHandler === null) throw new Error('Missing CSP hook');
+    const callback = vi.fn();
+    headersHandler({ responseHeaders: {} }, callback);
+    expect(callback).toHaveBeenCalledWith({
+      responseHeaders: {
+        'Content-Security-Policy': [
+          contentSecurityPolicy(devEntry, 'https://remote.example'),
+        ],
+      },
+    });
+  });
+});
+
+describe('managed server child environment', () => {
+  it('scrubs control-plane auth tokens and Electron node-mode flags from the managed server child env', () => {
+    const env = buildManagedServerChildEnv({
+      PATH: 'C:/bin',
+      ELECTRON_RUN_AS_NODE: '1',
+      T3CODE_DEV_AUTH_TOKEN: 'dev-token',
+      PIONEER_SERVER_TOKEN: 'bootstrap-token',
+      PIONEER_SERVER_ACCESS_TOKEN: 'access-token',
+      PIONEER_SERVER_LOG_LEVEL: 'debug',
+    });
+    expect(env.PATH).toBe('C:/bin');
+    expect(env.ELECTRON_RUN_AS_NODE).toBeUndefined();
+    expect(env.T3CODE_DEV_AUTH_TOKEN).toBeUndefined();
+    expect(env.PIONEER_SERVER_TOKEN).toBeUndefined();
+    expect(env.PIONEER_SERVER_ACCESS_TOKEN).toBeUndefined();
+    expect(env.T3CODE_LOG_LEVEL).toBe('debug');
   });
 });

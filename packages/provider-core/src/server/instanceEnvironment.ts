@@ -39,12 +39,29 @@ export const withVendorCliInstallPath = Effect.fnUntraced(function* (
   return { ...env, [key]: [current, ...missing].join(delimiter) };
 });
 
+const CONTROL_PLANE_AUTH_ENV_NAMES = new Set([
+  "T3CODE_DEV_AUTH_TOKEN",
+  "PIONEER_SERVER_TOKEN",
+  "PIONEER_SERVER_ACCESS_TOKEN",
+]);
+
+/** Drops control-plane credentials so agent child processes cannot read them from the host env. */
+export function stripControlPlaneAuthEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  let stripped: NodeJS.ProcessEnv | undefined;
+  for (const key of Object.keys(env)) {
+    if (!CONTROL_PLANE_AUTH_ENV_NAMES.has(key.toUpperCase())) continue;
+    stripped ??= { ...env };
+    delete stripped[key];
+  }
+  return stripped ?? env;
+}
+
 export const mergeProviderInstanceEnvironment = Effect.fn(function* (
   environment: ProviderInstanceEnvironment | undefined,
   baseEnv: NodeJS.ProcessEnv = process.env,
 ) {
   // Commands the agent runs inherit this env; the AppImage mount's libraries would shadow the system's.
-  const hostEnv = stripAppImageRuntimeEnv(baseEnv);
+  const hostEnv = stripControlPlaneAuthEnvironment(stripAppImageRuntimeEnv(baseEnv));
   if (!environment || environment.length === 0) {
     return hostEnv;
   }

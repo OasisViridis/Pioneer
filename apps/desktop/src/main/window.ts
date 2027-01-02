@@ -60,6 +60,7 @@ export interface MainWindowOptions {
   preloadPath: string;
   window?: LaunchWindowOptions;
   theme?: ThemePreference;
+  extraHttpOrigin?: string;
 }
 
 /**
@@ -80,6 +81,7 @@ export const createMainWindow = ({
   preloadPath,
   window,
   theme = DEFAULT_SETTINGS_PREFERENCES.theme,
+  extraHttpOrigin,
 }: MainWindowOptions): BrowserWindow => {
   const background = usesBackgroundE2EWindow();
   const workArea =
@@ -116,7 +118,7 @@ export const createMainWindow = ({
     });
   }
 
-  secureMainWindow(mainWindow, entryUrl);
+  secureMainWindow(mainWindow, entryUrl, extraHttpOrigin);
   mainWindow.once('ready-to-show', () => {
     if (background) {
       mainWindow.showInactive();

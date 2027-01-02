@@ -303,6 +303,18 @@ export function buildPiRpcLaunch(input: {
   delete environment[T3_MCP_BEARER_ENV];
   delete environment[T3_MCP_BROWSER_TOOLS_ENV];
   delete environment[T3_PI_MCP_EXTENSION_PATH_ENV];
+  // Control-plane credentials must not reach the agent's Pi child process. The Auto-Review
+  // judge URL/token stay in the environment because this extension itself calls the judge.
+  for (const key of Object.keys(environment)) {
+    const normalized = key.toUpperCase();
+    if (
+      normalized === "T3CODE_DEV_AUTH_TOKEN" ||
+      normalized === "PIONEER_SERVER_TOKEN" ||
+      normalized === "PIONEER_SERVER_ACCESS_TOKEN"
+    ) {
+      delete environment[key];
+    }
+  }
 
   return {
     args,

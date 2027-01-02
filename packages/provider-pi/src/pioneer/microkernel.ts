@@ -251,24 +251,63 @@ export class DefaultToolSkillRegistry implements ToolSkillRegistry {
   }
 }
 
+function isPathInsideRoot(root: string, target: string): boolean {
+  const rel = NodePath.relative(root, target);
+  return (
+    rel === "" ||
+    (rel !== ".." && !rel.startsWith(`..${NodePath.sep}`) && !NodePath.isAbsolute(rel))
+  );
+}
+
+async function isRealPathInsideRoot(root: string, target: string): Promise<boolean> {
+  try {
+    const realRoot = await NodeFSP.realpath(root);
+    let candidate = target;
+    for (;;) {
+      const real = await NodeFSP.realpath(candidate).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return undefined;
+        throw error;
+      });
+      if (real !== undefined) return isPathInsideRoot(realRoot, real);
+      // A dangling symlink is an existing entry even though realpath returned ENOENT.
+      const exists = await NodeFSP.lstat(candidate).then(
+        () => true,
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return false;
+          throw error;
+        },
+      );
+      if (exists) return false;
+      const parent = NodePath.dirname(candidate);
+      if (parent === candidate) return false;
+      candidate = parent;
+    }
+  } catch {
+    return false;
+  }
+}
+
 /** Registers the three frozen m5a/v1 read-only tools (`read_file`, `list_directory`, `search_in_files`). */
 export function createM5aReadOnlyToolRegistry(): DefaultToolSkillRegistry {
   const registry = new DefaultToolSkillRegistry();
 
-  const resolveSafeTarget = (
+  const resolveSafeTarget = async (
     workspaceRoot: string,
     rawRel: string,
     allowed?: ReadonlySet<string>,
-  ): { ok: true; fullPath: string; relPath: string } | { ok: false; code: string } => {
+  ): Promise<{ ok: true; fullPath: string; relPath: string } | { ok: false; code: string }> => {
     const normalizedRel = rawRel.replaceAll("\\", "/").replace(/^\/+/, "");
     const resolvedRoot = NodePath.resolve(workspaceRoot);
     const fullPath = NodePath.resolve(resolvedRoot, normalizedRel);
     const rel = NodePath.relative(resolvedRoot, fullPath).replaceAll("\\", "/");
-    if (rel.startsWith("..") || NodePath.isAbsolute(rel)) {
+    if (!isPathInsideRoot(resolvedRoot, fullPath)) {
       return { ok: false, code: "PATH_OUTSIDE_PROJECT" };
     }
     if (allowed !== undefined && allowed.size > 0 && rel.length > 0 && !allowed.has(rel)) {
       return { ok: false, code: "MATERIAL_NOT_ALLOWED" };
+    }
+    if (!(await isRealPathInsideRoot(resolvedRoot, fullPath))) {
+      return { ok: false, code: "PATH_OUTSIDE_PROJECT" };
     }
     return { ok: true, fullPath, relPath: rel };
   };
@@ -291,7 +330,7 @@ export function createM5aReadOnlyToolRegistry(): DefaultToolSkillRegistry {
     async (args, ctx) => {
       const rawPath = typeof args.path === "string" ? args.path : "";
       if (!rawPath) return { status: "rejected", code: "INVALID_TOOL_REQUEST" };
-      const checked = resolveSafeTarget(
+      const checked = await resolveSafeTarget(
         ctx.workspaceRoot,
         rawPath,
         ctx.allowedRelativePaths,
@@ -319,7 +358,7 @@ export function createM5aReadOnlyToolRegistry(): DefaultToolSkillRegistry {
     },
     async (args, ctx) => {
       const rawPath = typeof args.path === "string" ? args.path : ".";
-      const checked = resolveSafeTarget(ctx.workspaceRoot, rawPath);
+      const checked = await resolveSafeTarget(ctx.workspaceRoot, rawPath);
       if (!checked.ok) return { status: "rejected", code: checked.code };
       try {
         const entries = await NodeFSP.readdir(checked.fullPath);
@@ -383,16 +422,18 @@ export function createM5aReadOnlyToolRegistry(): DefaultToolSkillRegistry {
         }
         return out;
       };
-      const targets =
+      const allowed =
         ctx.allowedRelativePaths !== undefined &&
         ctx.allowedRelativePaths.size > 0
-          ? [...ctx.allowedRelativePaths]
-          : await collectWorkspaceFiles(ctx.workspaceRoot);
+          ? ctx.allowedRelativePaths
+          : undefined;
+      const targets = allowed !== undefined ? [...allowed] : await collectWorkspaceFiles(ctx.workspaceRoot);
       const matches: string[] = [];
       for (const rel of targets) {
-        const full = NodePath.resolve(ctx.workspaceRoot, rel);
+        const checked = await resolveSafeTarget(ctx.workspaceRoot, rel, allowed);
+        if (!checked.ok) continue;
         try {
-          const content = await NodeFSP.readFile(full, "utf8");
+          const content = await NodeFSP.readFile(checked.fullPath, "utf8");
           const lines = content.split("\n");
           for (let index = 0; index < lines.length; index += 1) {
             const line = lines[index] ?? "";

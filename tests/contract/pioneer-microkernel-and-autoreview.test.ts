@@ -1,13 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import * as Effect from 'effect/Effect';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -23,6 +26,9 @@ import {
   evaluateDeterministicAutoReview,
   writeM5aCaptureBundle,
 } from '../../packages/provider-pi/src/pioneer/index.ts';
+import { mergeProviderInstanceEnvironment } from '../../packages/provider-core/src/server/instanceEnvironment.ts';
+import { buildPiRpcLaunch } from '../../packages/provider-pi/src/server/mcpInjection.ts';
+import { PI_PRESENTATION } from '../../packages/provider-pi/src/server/status.ts';
 
 describe('Pioneer 3-slot Pi Microkernel (ContextAssembler, ToolSkillRegistry, PreToolHook)', () => {
   it('supports swappable on-demand vs m5a/v1 fixed-prefix context assembly with UTF-8 safe truncation', async () => {
@@ -125,6 +131,144 @@ describe('Pioneer 3-slot Pi Microkernel (ContextAssembler, ToolSkillRegistry, Pr
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it('rejects symlink/junction escapes in read_file and search_in_files', async () => {
+    const tempRoot = mkdtempSync(
+      path.join(tmpdir(), 'pioneer-symlink-escape-'),
+    );
+    const workspace = path.join(tempRoot, 'workspace');
+    const outside = path.join(tempRoot, 'outside');
+    try {
+      mkdirSync(workspace);
+      mkdirSync(outside);
+      writeFileSync(
+        path.join(outside, 'outside-data.txt'),
+        'OUTSIDE_SECRET_TOKEN\n',
+        'utf8',
+      );
+      symlinkSync(
+        outside,
+        path.join(workspace, 'escape'),
+        process.platform === 'win32' ? 'junction' : 'dir',
+      );
+
+      const kernel = new PioneerPiMicrokernel({
+        contextAssembler: new OnDemandContextAssembler(),
+        registry: createM5aReadOnlyToolRegistry(),
+        preToolHooks: [createAutoReviewHook()],
+      });
+      const baseInvocation = {
+        sessionId: 'session:symlink',
+        runId: 'run:symlink',
+        workspaceRoot: workspace,
+        workspaceReadOnly: true,
+        runtimeMode: 'full-access' as const,
+        driverLabel: 'Pi Builtin',
+      };
+
+      const readEscape = await kernel.invokeTool({
+        ...baseInvocation,
+        callId: 'call-symlink-file',
+        toolName: 'read_file',
+        arguments: { path: 'escape/outside-data.txt' },
+        allowedRelativePaths: new Set(['escape/outside-data.txt']),
+      });
+      expect(readEscape.result).toEqual({
+        status: 'rejected',
+        code: 'PATH_OUTSIDE_PROJECT',
+      });
+
+      const readMissingThroughLink = await kernel.invokeTool({
+        ...baseInvocation,
+        callId: 'call-symlink-missing',
+        toolName: 'read_file',
+        arguments: { path: 'escape/missing.txt' },
+        allowedRelativePaths: new Set(['escape/missing.txt']),
+      });
+      expect(readMissingThroughLink.result).toEqual({
+        status: 'rejected',
+        code: 'PATH_OUTSIDE_PROJECT',
+      });
+
+      const searchEscape = await kernel.invokeTool({
+        ...baseInvocation,
+        callId: 'call-symlink-search',
+        toolName: 'search_in_files',
+        arguments: { query: 'OUTSIDE_SECRET_TOKEN' },
+        allowedRelativePaths: new Set(['escape/outside-data.txt']),
+      });
+      expect(searchEscape.result.status).toBe('succeeded');
+      expect(searchEscape.result.text ?? '').not.toContain(
+        'OUTSIDE_SECRET_TOKEN',
+      );
+    } finally {
+      try {
+        rmSync(path.join(workspace, 'escape'), { force: true });
+      } catch {
+        // ignore cleanup errors
+      }
+      rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Pi runtime mode advertisement', () => {
+  it('advertises auto so RuntimePolicy does not coerce Pi auto-review into approval-required', () => {
+    expect(PI_PRESENTATION.supportedRuntimeModes).toContain('auto');
+    expect([...PI_PRESENTATION.supportedRuntimeModes]).toEqual([
+      'approval-required',
+      'auto',
+      'auto-accept-edits',
+      'full-access',
+    ]);
+  });
+});
+
+describe('agent child process environment scrubbing', () => {
+  it('strips control-plane auth tokens from merged provider environment while preserving judge credentials', async () => {
+    const merged = await Effect.runPromise(
+      mergeProviderInstanceEnvironment(undefined, {
+        PATH: '/usr/bin',
+        T3CODE_DEV_AUTH_TOKEN: 'dev-token',
+        PIONEER_SERVER_TOKEN: 'bootstrap-token',
+        PIONEER_SERVER_ACCESS_TOKEN: 'access-token',
+        PIONEER_AUTO_REVIEW_JUDGE_URL: 'https://judge.invalid/review',
+        PIONEER_AUTO_REVIEW_JUDGE_TOKEN: 'judge-token',
+      }),
+    );
+    expect(merged.PATH).toBe('/usr/bin');
+    expect(merged.T3CODE_DEV_AUTH_TOKEN).toBeUndefined();
+    expect(merged.PIONEER_SERVER_TOKEN).toBeUndefined();
+    expect(merged.PIONEER_SERVER_ACCESS_TOKEN).toBeUndefined();
+    expect(merged.PIONEER_AUTO_REVIEW_JUDGE_URL).toBe(
+      'https://judge.invalid/review',
+    );
+    expect(merged.PIONEER_AUTO_REVIEW_JUDGE_TOKEN).toBe('judge-token');
+  });
+
+  it('strips control-plane tokens from Pi launch env while preserving judge settings', () => {
+    const launch = buildPiRpcLaunch({
+      launchArgs: [],
+      environment: {
+        KEEP_ME: '1',
+        T3CODE_DEV_AUTH_TOKEN: 'dev-token',
+        PIONEER_SERVER_TOKEN: 'bootstrap-token',
+        PIONEER_SERVER_ACCESS_TOKEN: 'access-token',
+        PIONEER_AUTO_REVIEW_JUDGE_URL: 'https://judge.invalid/review',
+        PIONEER_AUTO_REVIEW_JUDGE_TOKEN: 'judge-token',
+      },
+      mcpSession: undefined,
+      extensionPath: undefined,
+    });
+    expect(launch.env.KEEP_ME).toBe('1');
+    expect(launch.env.T3CODE_DEV_AUTH_TOKEN).toBeUndefined();
+    expect(launch.env.PIONEER_SERVER_TOKEN).toBeUndefined();
+    expect(launch.env.PIONEER_SERVER_ACCESS_TOKEN).toBeUndefined();
+    expect(launch.env.PIONEER_AUTO_REVIEW_JUDGE_URL).toBe(
+      'https://judge.invalid/review',
+    );
+    expect(launch.env.PIONEER_AUTO_REVIEW_JUDGE_TOKEN).toBe('judge-token');
   });
 });
 
@@ -371,7 +515,10 @@ describe('Live @t3tools/provider-pi ADR-0005 Auto-Review runtime seam', () => {
       fullAccessBlockedEnv: boolean;
       autoEditsBlockedPem: boolean;
       fullAccessBlockedEscape: boolean;
+      fullAccessBlockedSymlinkEscape: boolean;
       autoUnconfiguredFailedClosed: boolean;
+      defaultModeFailsClosed: boolean;
+      fullAccessAllowsSafeBash: boolean;
       judgeLowAllowed: boolean;
       judgeHighBlocked: boolean;
     };
@@ -382,7 +529,10 @@ describe('Live @t3tools/provider-pi ADR-0005 Auto-Review runtime seam', () => {
       fullAccessBlockedEnv: true,
       autoEditsBlockedPem: true,
       fullAccessBlockedEscape: true,
+      fullAccessBlockedSymlinkEscape: true,
       autoUnconfiguredFailedClosed: true,
+      defaultModeFailsClosed: true,
+      fullAccessAllowsSafeBash: true,
       judgeLowAllowed: true,
       judgeHighBlocked: true,
     });
