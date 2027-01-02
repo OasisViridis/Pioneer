@@ -450,14 +450,6 @@
   flex-shrink: 0;
 }
 
-.v22-env-pill--readonly {
-  background: color-mix(
-    in oklab,
-    var(--pioneer-surface-muted) 70%,
-    transparent
-  );
-}
-
 .v22-closed-pill {
   font-size: 10px;
   color: var(--pioneer-muted);

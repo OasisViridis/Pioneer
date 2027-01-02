@@ -53,7 +53,6 @@
   .v22-inbox-badge,
   .v22-pending-pill,
   .v22-env-pill,
-  .project-poster__lock,
   .project-poster__pin,
   .project-poster__kind,
   .project-poster__running,
@@ -74,7 +73,6 @@
   .v22-inbox-badge,
   .v22-pending-pill,
   .v22-env-pill,
-  .project-poster__lock,
   .project-poster__pin,
   .project-poster__kind,
   .project-poster__running,
@@ -259,10 +257,6 @@
   .v22-inspector-menu__item[aria-checked='true'] *,
   .v22-composer-menu__item[aria-checked='true'] * {
     color: HighlightText;
-  }
-
-  .v22-ws-menu__item[aria-checked='true'] .v22-ws-menu__ro {
-    border-color: HighlightText;
   }
 
   .settings-switch__track {

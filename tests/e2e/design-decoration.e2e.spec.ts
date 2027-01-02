@@ -188,7 +188,6 @@ test('S1 decoration follows the current single-workspace pool, geometry and empt
           openSessionIds: created,
           activeTabId: created[0],
           mruTabIds: [...created, 'library'],
-          readOnlyProjectIds: [],
           closedSessionIds: [],
           sessionUi: {},
         }),

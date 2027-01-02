@@ -22,7 +22,7 @@
         "exportName": "ProjectPoster",
         "path": "apps/desktop/src/renderer/components/ProjectPoster.tsx",
         "commit": null,
-        "blob": "21022d4627e3d60b02c1e07908e7d47806ae23a8",
+        "blob": "71496c204e182d30b74a9192bf5bfcdba327f5c8",
         "inAcceptedMain": false,
         "mainBlob": "5d906b384f7f1297182986844cd8882d148dccc9",
         "props": {
@@ -30,7 +30,6 @@
           "sessions": "Session[]",
           "selected": "boolean",
           "pinned": "boolean",
-          "readOnly": "boolean",
           "runningCount": "number | undefined",
           "onSelect": "(project: ProjectSummary) => void",
           "onOpenRecent": "(project: ProjectSummary) => void",
@@ -45,13 +44,12 @@
         "sessions",
         "selected",
         "pinned",
-        "readOnly",
         "onSelect",
         "onOpenRecent",
         "onTogglePin",
         "unavailableReason"
       ],
-      "example": "<ProjectPoster project={project} sessions={sessions} selected={selected} pinned={pinned} readOnly={readOnly} onSelect={onSelect} onOpenRecent={onOpenRecent} onTogglePin={onTogglePin} unavailableReason={unavailableReason} />",
+      "example": "<ProjectPoster project={project} sessions={sessions} selected={selected} pinned={pinned} onSelect={onSelect} onOpenRecent={onOpenRecent} onTogglePin={onTogglePin} unavailableReason={unavailableReason} />",
       "variants": [
         {
           "nodeId": "921:675",
@@ -235,7 +233,7 @@
         "exportName": "SessionTabStrip",
         "path": "apps/desktop/src/renderer/components/SessionTabStrip.tsx",
         "commit": null,
-        "blob": "3434857603cb75e3565896706e382cbcb8f3529a",
+        "blob": "066d4cc4033ed7e00e20023440820aa1ba4ad9a6",
         "inAcceptedMain": false,
         "mainBlob": "01ce7abe75914f3b6b5a7696b7c1de7428e1780d",
         "props": {
@@ -248,7 +246,6 @@
           "onNavBack": "(() => void) | undefined",
           "onNavForward": "(() => void) | undefined",
           "projects": "readonly ProjectSummary[] | undefined",
-          "readOnlyProjectIds": "readonly string[] | undefined",
           "pinnedProjectIds": "readonly string[] | undefined",
           "onCreateSession": "((project: ProjectSummary) => void) | undefined",
           "onOpenCommandPalette": "(() => void) | undefined",
@@ -479,13 +476,13 @@
     "tests/e2e/pioneer-v22-server.e2e.spec.ts"
   ],
   "evidenceFiles": {
-    "apps/desktop/design/component-examples.tsx": "79d0096446e6c9eb3a9b7307f33711904122d176",
-    "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "5b03cd618a776e72b50c033bf6da5f4aec39443a",
-    "apps/desktop/src/renderer/components/Conversation.tsx": "b35e9cb53795f86ae54ffd783ea17c090fc7e91d",
+    "apps/desktop/design/component-examples.tsx": "acb9ff0c5877455e8c976c8b7fb2e556e1cb2e04",
+    "apps/desktop/src/renderer/components/ProjectLibrary.tsx": "b2594c7cadb998cddfa3809cdaa89c684a228935",
+    "apps/desktop/src/renderer/components/Conversation.tsx": "7aa5660b2f1e1ed687c0ab69c2c7f35a8473a0f9",
     "apps/desktop/src/renderer/styles/app.css": "663141e831cc54af5d2d895914cfa1519880fef1",
     "apps/desktop/src/renderer/styles/session-workbench.css": "601e022f0e6006305207be49e3b898729c355418",
     "tests/e2e/design-mappings.e2e.spec.ts": "94d27fd012bd7206503f4383b27814716f5bf52e",
-    "tests/e2e/design-decoration.e2e.spec.ts": "e5a026f4065d6feba1d9cdb52aa44845ab025a03",
+    "tests/e2e/design-decoration.e2e.spec.ts": "82738fdb09043491f65b6f6624294581a6363bfe",
     "tests/e2e/pioneer-v22-server.e2e.spec.ts": "29f5651c087687ebdb4501e24dd38a4c0be67709"
   }
 }

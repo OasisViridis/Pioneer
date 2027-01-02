@@ -111,7 +111,6 @@ function runtimeRequestCopy(kind: string): {
 export function Conversation({
   session,
   dispatch,
-  workspaceReadOnly,
   sendShortcut,
   onBranch,
   onOpenInspectorPanel,
@@ -120,7 +119,6 @@ export function Conversation({
 }: {
   session: Session;
   dispatch: Dispatch<SessionWorkspaceAction>;
-  workspaceReadOnly: boolean;
   sendShortcut: 'ctrl-enter' | 'enter';
   onBranch: (sourceId: SessionId, messageIndex: number) => boolean;
   onOpenInspectorPanel: (panel: PanelId) => void;
@@ -370,11 +368,6 @@ export function Conversation({
       return;
     }
     if (command.kind === 'permission' && command.runtimeMode) {
-      if (workspaceReadOnly && command.runtimeMode !== 'approval-required') {
-        setComposerNotice('当前工作区已设为只读保护，已保持询问确认模式。');
-        setDraft('');
-        return;
-      }
       void pioneerStore
         .setRuntimeMode(session.id, command.runtimeMode)
         .catch((error: unknown) => {
@@ -429,13 +422,10 @@ export function Conversation({
     )?.name ??
     session.modelSelection.model;
 
-  const effectiveMode: RuntimeMode = workspaceReadOnly
-    ? 'approval-required'
-    : session.runtimeMode;
-  const modeLabel = workspaceReadOnly
-    ? '只读保护'
-    : (RUNTIME_MODE_OPTIONS.find((item) => item.value === effectiveMode)
-        ?.label ?? effectiveMode);
+  const effectiveMode: RuntimeMode = session.runtimeMode;
+  const modeLabel =
+    RUNTIME_MODE_OPTIONS.find((item) => item.value === effectiveMode)?.label ??
+    effectiveMode;
 
   const tokenUsage = detail.tokenUsage;
   const maxTokens = tokenUsage?.maxTokens ?? 0;
@@ -767,11 +757,7 @@ export function Conversation({
               ref={composerInputRef}
               aria-label="给 Agent 的消息"
               className="v22-composer__input"
-              placeholder={
-                workspaceReadOnly
-                  ? `在 ${session.project.name} 中提问或分析（只读保护）…`
-                  : `在 ${session.project.name} 中描述任务…`
-              }
+              placeholder={`在 ${session.project.name} 中描述任务…`}
               value={session.draft}
               rows={2}
               onChange={(event) => {
@@ -942,28 +928,18 @@ export function Conversation({
                     }
                     aria-haspopup="menu"
                     aria-expanded={openMenu === 'mode'}
-                    disabled={workspaceReadOnly}
-                    title={
-                      workspaceReadOnly
-                        ? '只读工作区不允许切换为自动写入模式'
-                        : '切换运行权限模式'
-                    }
+                    title="切换运行权限模式"
                     onClick={() => {
                       setOpenMenu((current) =>
                         current === 'mode' ? null : 'mode',
                       );
                     }}
                   >
-                    <V22Icon
-                      name={workspaceReadOnly ? 'lock' : 'shield'}
-                      size={12}
-                    />
+                    <V22Icon name="shield" size={12} />
                     <span>{modeLabel}</span>
-                    {!workspaceReadOnly ? (
-                      <V22Icon name="down" size={10} />
-                    ) : null}
+                    <V22Icon name="down" size={10} />
                   </button>
-                  {openMenu === 'mode' && !workspaceReadOnly ? (
+                  {openMenu === 'mode' ? (
                     <div
                       role="menu"
                       aria-label="选择运行权限模式"

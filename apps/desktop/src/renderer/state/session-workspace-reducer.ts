@@ -84,11 +84,6 @@ export type SessionWorkspaceAction = (
       projectId: string;
       pinned: boolean;
     }
-  | {
-      type: 'SET_PROJECT_READ_ONLY';
-      projectId: string;
-      readOnly: boolean;
-    }
   | SessionOperation
 ) & { occurredAt?: number };
 
@@ -407,16 +402,6 @@ export function sessionWorkspaceReducer(
       return pinnedProjectIds === state.pinnedProjectIds
         ? state
         : { ...state, pinnedProjectIds };
-    }
-    case 'SET_PROJECT_READ_ONLY': {
-      const readOnlyProjectIds = setProjectFlag(
-        state.readOnlyProjectIds,
-        action.projectId,
-        action.readOnly,
-      );
-      return readOnlyProjectIds === state.readOnlyProjectIds
-        ? state
-        : { ...state, readOnlyProjectIds };
     }
     case 'ACTIVATE_TAB': {
       if (

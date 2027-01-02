@@ -20,7 +20,10 @@ import {
   type PioneerToastEvent,
 } from '../../apps/desktop/src/renderer/state/pioneer-store';
 import type { ServerConnectionInfo } from '../../apps/desktop/src/shared/contracts/desktop-bridge';
-import type { ProjectSummary } from '../../apps/desktop/src/shared/contracts/workspace';
+import {
+  DEFAULT_RUNTIME_MODE,
+  type ProjectSummary,
+} from '../../apps/desktop/src/shared/contracts/workspace';
 
 class FakeWebSocket {
   static readonly CONNECTING = 0;
@@ -416,9 +419,9 @@ describe('PioneerStore state, ordering, preferences, and rollback regressions', 
     const noRestoreStore = new PioneerStore();
     expect(noRestoreStore.getSnapshot().workspace.openSessionIds).toEqual([]);
     expect(noRestoreStore.getSnapshot().workspace.activeTabId).toBe('library');
-    expect(noRestoreStore.getSnapshot().workspace.readOnlyProjectIds).toEqual([
-      'proj-ro',
-    ]);
+    expect('readOnlyProjectIds' in noRestoreStore.getSnapshot().workspace).toBe(
+      false,
+    );
     // Verify defaultStore did read open tab when unset (by calling refreshAll).
     return defaultStore.refreshAll().then(() => {
       expect(defaultStore.getSnapshot().workspace.openSessionIds).toEqual([
@@ -540,7 +543,18 @@ describe('PioneerStore state, ordering, preferences, and rollback regressions', 
     );
   });
 
-  it('creates read-only project threads in approval-required mode (MF-3 UI)', async () => {
+  it('ignores stale readOnlyProjectIds in localStorage and creates threads with DEFAULT_RUNTIME_MODE', async () => {
+    storage.setItem(
+      'pioneer.v22.ui-state.v1',
+      JSON.stringify({
+        openSessionIds: [],
+        activeTabId: 'library',
+        mruTabIds: ['library'],
+        readOnlyProjectIds: [TEST_PROJECT.id],
+        closedSessionIds: [],
+        sessionUi: {},
+      }),
+    );
     const store = new PioneerStore();
     const dispatched: Record<string, unknown>[] = [];
     vi.spyOn(store.client, 'dispatchCommand').mockImplementation((cmd) => {
@@ -552,14 +566,10 @@ describe('PioneerStore state, ordering, preferences, and rollback regressions', 
     );
     vi.spyOn(store.client, 'subscribeThread').mockReturnValue(() => undefined);
 
-    store.dispatch({
-      type: 'SET_PROJECT_READ_ONLY',
-      projectId: TEST_PROJECT.id,
-      readOnly: true,
-    });
-    await store.createThread(TEST_PROJECT, { title: 'ro-thread' });
+    expect('readOnlyProjectIds' in store.getSnapshot().workspace).toBe(false);
+    await store.createThread(TEST_PROJECT, { title: 'default-mode-thread' });
     expect(dispatched[0]?.type).toBe('thread.create');
-    expect(dispatched[0]?.runtimeMode).toBe('approval-required');
+    expect(dispatched[0]?.runtimeMode).toBe(DEFAULT_RUNTIME_MODE);
   });
 
   it('rolls back runtime mode, model selection, and failed messages with toast notifications (R9)', async () => {

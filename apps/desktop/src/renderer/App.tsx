@@ -349,7 +349,6 @@ export const App = ({
               onNavBack={handleNavBack}
               onNavForward={handleNavForward}
               projects={snapshot.projects}
-              readOnlyProjectIds={state.readOnlyProjectIds ?? []}
               pinnedProjectIds={state.pinnedProjectIds ?? []}
               onCreateSession={createSession}
               onOpenCommandPalette={() => {
@@ -420,15 +419,7 @@ export const App = ({
                         pinned,
                       });
                     }}
-                    onToggleReadOnly={(project, readOnly) => {
-                      dispatch({
-                        type: 'SET_PROJECT_READ_ONLY',
-                        projectId: project.id,
-                        readOnly,
-                      });
-                    }}
                     pinnedProjectIds={state.pinnedProjectIds ?? []}
-                    readOnlyProjectIds={state.readOnlyProjectIds ?? []}
                     sessions={state.sessions}
                     attention={inbox.attention}
                   />
@@ -456,10 +447,6 @@ export const App = ({
                       (session) =>
                         session.id === active.branchOrigin?.sessionId,
                     )}
-                    workspaceReadOnly={
-                      state.readOnlyProjectIds?.includes(active.project.id) ??
-                      false
-                    }
                     sendShortcut={settings.preferences.sendShortcut}
                     onBranch={(sourceId) => {
                       void pioneerStore.forkThread(sourceId);
@@ -505,7 +492,6 @@ export const App = ({
               suppressFocusRestore={paletteSuppressRestore}
               state={state}
               projects={snapshot.projects}
-              readOnlyProjectIds={state.readOnlyProjectIds ?? []}
               sidebarCollapsed={sidebarCollapsed}
               canGoBack={canNavigateBack(navHistory)}
               canGoForward={canNavigateForward(navHistory)}

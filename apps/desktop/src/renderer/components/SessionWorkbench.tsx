@@ -39,14 +39,12 @@ const panels: PanelId[] = [
 export function SessionWorkbench({
   session,
   sourceSession,
-  workspaceReadOnly,
   sendShortcut,
   onBranch,
   dispatch,
 }: {
   session: Session;
   sourceSession: Session | undefined;
-  workspaceReadOnly: boolean;
   sendShortcut: 'ctrl-enter' | 'enter';
   onBranch: (sourceId: SessionId, messageIndex: number) => boolean;
   dispatch: Dispatch<SessionWorkspaceAction>;
@@ -219,15 +217,9 @@ export function SessionWorkbench({
               <span>{branchName}</span>
             </span>
           ) : null}
-          <span
-            className={
-              'v22-env-pill v22-thread-env' +
-              (workspaceReadOnly ? ' v22-env-pill--readonly' : '')
-            }
-            title={workspaceReadOnly ? '只读工作区' : '本地工作区'}
-          >
-            <V22Icon name={workspaceReadOnly ? 'lock' : 'folder'} size={10} />
-            <span>{workspaceReadOnly ? '只读工作区' : '本地工作区'}</span>
+          <span className="v22-env-pill v22-thread-env" title="本地工作区">
+            <V22Icon name="folder" size={10} />
+            <span>本地工作区</span>
           </span>
           <span
             className="v22-thread-status"
@@ -453,7 +445,6 @@ export function SessionWorkbench({
             <Conversation
               session={session}
               dispatch={dispatch}
-              workspaceReadOnly={workspaceReadOnly}
               sendShortcut={sendShortcut}
               onBranch={onBranch}
               onOpenInspectorPanel={openInspectorPanel}

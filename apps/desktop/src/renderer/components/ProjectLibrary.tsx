@@ -37,11 +37,9 @@ export interface ProjectLibraryProps {
   attention: readonly RealInboxEntry[];
   openIds: SessionId[];
   pinnedProjectIds: string[];
-  readOnlyProjectIds: string[];
   onOpenSession: (id: SessionId) => void;
   onCreateSession: (project: ProjectSummary, draft?: string) => void;
   onTogglePin: (project: ProjectSummary, pinned: boolean) => void;
-  onToggleReadOnly: (project: ProjectSummary, readOnly: boolean) => void;
 }
 
 export function ProjectLibrary({
@@ -55,11 +53,9 @@ export function ProjectLibrary({
   attention,
   openIds,
   pinnedProjectIds,
-  readOnlyProjectIds,
   onOpenSession,
   onCreateSession,
   onTogglePin,
-  onToggleReadOnly,
 }: ProjectLibraryProps): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -276,9 +272,6 @@ export function ProjectLibrary({
   const topTint = topAttention
     ? V22_COVER_TINT[projectCoverKind(topAttention.session.project)]
     : null;
-  const selectedReadOnly = selected
-    ? readOnlyProjectIds.includes(selected.id)
-    : false;
   const selectedTint = selected
     ? V22_COVER_TINT[projectCoverKind(selected)]
     : null;
@@ -440,13 +433,6 @@ export function ProjectLibrary({
                 <span className="v22-quick-launch__ws-name">
                   {selected.name}
                 </span>
-                {selectedReadOnly ? (
-                  <V22Icon
-                    name="lock"
-                    size={11}
-                    className="v22-quick-launch__lock"
-                  />
-                ) : null}
                 <V22Icon
                   name="down"
                   size={11}
@@ -460,7 +446,6 @@ export function ProjectLibrary({
                   className="v22-ws-menu"
                 >
                   {projects.map((project, index) => {
-                    const isReadOnly = readOnlyProjectIds.includes(project.id);
                     const isCurrent = project.id === selected.id;
                     return (
                       <button
@@ -500,16 +485,13 @@ export function ProjectLibrary({
                         }}
                       >
                         <V22Icon
-                          name={isReadOnly ? 'lock' : 'folder'}
+                          name="folder"
                           size={13}
                           className="v22-ws-menu__icon"
                         />
                         <span className="v22-ws-menu__label">
                           {project.name}
                         </span>
-                        {isReadOnly ? (
-                          <span className="v22-ws-menu__ro">只读</span>
-                        ) : null}
                         {isCurrent ? (
                           <V22Icon
                             name="check"
@@ -528,11 +510,7 @@ export function ProjectLibrary({
               ref={quickLaunchInputRef}
               aria-label="发起新线程"
               className="v22-quick-launch__input"
-              placeholder={
-                selectedReadOnly
-                  ? `在 ${selected.name} 中提问或分析（只读）…`
-                  : `在 ${selected.name} 中描述任务…`
-              }
+              placeholder={`在 ${selected.name} 中描述任务…`}
               value={quickLaunchDraft}
               onChange={(event) => {
                 setQuickLaunchDraft(event.currentTarget.value);
@@ -621,7 +599,6 @@ export function ProjectLibrary({
                   onTogglePin={onTogglePin}
                   pinned={pinnedProjectIds.includes(project.id)}
                   project={project}
-                  readOnly={readOnlyProjectIds.includes(project.id)}
                   runningCount={runningCount}
                   selected={selected?.id === project.id}
                   sessions={wsSessions}
@@ -647,21 +624,6 @@ export function ProjectLibrary({
               </div>
               <div className="library-detail__actions">
                 <button
-                  aria-pressed={readOnlyProjectIds.includes(selected.id)}
-                  className="quiet-button library-detail__readonly"
-                  onClick={() => {
-                    onToggleReadOnly(
-                      selected,
-                      !readOnlyProjectIds.includes(selected.id),
-                    );
-                  }}
-                  type="button"
-                >
-                  {readOnlyProjectIds.includes(selected.id)
-                    ? '只读工作区'
-                    : '设为只读'}
-                </button>
-                <button
                   className="button library-detail__new"
                   onClick={() => {
                     onCreateSession(selected);
@@ -674,11 +636,7 @@ export function ProjectLibrary({
             </header>
 
             <SessionList
-              emptyCopy={
-                readOnlyProjectIds.includes(selected.id)
-                  ? '只读工作区，仅支持读取与分析。'
-                  : '在上方快速发起输入任务，或点击「新建会话」开始。'
-              }
+              emptyCopy="在上方快速发起输入任务，或点击「新建会话」开始。"
               onOpen={onOpenSession}
               openIds={openIds}
               sessions={selectedSessions}
