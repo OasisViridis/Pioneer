@@ -6,7 +6,7 @@ Candidate/baseline screenshots captured from real Windows Electron running Pione
 
 - **Reviewer:** Gemini Helium performed high-resolution multimodal visual inspection of the initial dark captures and the refreshed captures after removing the UI-only read-only workspace toggle.
 - **Scope caveat:** Issue #167's original brief requested Claude Opus 5.5 review. Physical Windows manual QA remains open in #172. This directory does not close #172 or assert physical human QA sign-off.
-- **Base commit:** `f9fb286ea89210231ebbb317c8679e5494583215` (following PR #187; refreshed 6 captures showing `alpha-app` after removing the UI-only read-only workspace toggle; `v22-dark-thread-1440.png` does not show `alpha-app` and is retained from `f9fb286ea89210231ebbb317c8679e5494583215`).
+- **Base commit:** `e8ff8e5171841883ce8f81077ef1aa933281f7f8` (5 captures refreshed for V22 polish covering `WorkspaceFilesPanel` segmented tabs, `.v22-composer-menu` width, `.settings-shortcuts` grid/`kbd` wrapping, and loopback pairing callout copy; `v22-dark-home-1440.png` and `v22-dark-palette-1440.png` are unaffected and retained from prior captures).
 - **Capture command:**
 
   ```powershell
@@ -21,15 +21,15 @@ Candidate/baseline screenshots captured from real Windows Electron running Pione
 
 ## Committed Artifacts
 
-| File                                          |  Bytes | SHA-256                                                            | View                                                                                                            |
-| --------------------------------------------- | -----: | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `v22-dark-home-1440.png`                      | 365386 | `e438ef28ce4eb3b34a46f1e19b4efb16d7c3452a9cde893d87984a5c69c5efae` | Home book covers (`alpha-app` pinned, `broken-metadata`, `beta-notes`), quick-launch, sidebar                   |
-| `v22-dark-thread-1440.png`                    | 116638 | `ad3a4ca3e687462fb8d174e3b0aca222418ab17abce362e52c438ac29e8a69cc` | Writable thread workbench (`dark-thread-review`), Hazel motif, floating Composer, runtime-mode dropdown         |
-| `v22-dark-inspector-terminal-1440.png`        | 147147 | `7009d67231391a5d3515269c48f5ef57f153dedce6f6eef8d5dd9962ca511f83` | Right Inspector `预览` (`README.md`) + bottom real ConPTY terminal (`Ctrl+J`, `echo PIONEER_DARK_OK`)           |
-| `v22-dark-settings-permissions-1440.png`      | 225662 | `f77af0ea9c23663169068446475b2d760983dab92d74e230f2e065da74cab8fb` | Settings -> `外观与动效` (`深色` selected), shortcut grid, top of 4-state `PermissionCard` preview              |
-| `v22-dark-settings-permission-cards-1440.png` | 282495 | `84099148beb54bd34237e521d5f25040b5ebfa0ef5ea6d70a4060d8a0afd53a0` | Settings scrolled to show all 4 `PermissionCard` states (`Awaiting`, `Denied`, `Expired`, `Approved`) unclipped |
-| `v22-dark-settings-connection-1440.png`       | 171694 | `c8ba97dfac271f618dd7dc3eafb7b44b92b6315804466296842feac0455dd70e` | Settings -> `连接与驱动` with live `已连接`, minted pairing token, and 3 probed drivers                         |
-| `v22-dark-palette-1440.png`                   | 152337 | `8fd4c0b2295b708cef63c2f536ad8a5e0abfd73e82f7280d3d478759bbcdce6b` | Command Palette (`Ctrl+K`) open over dark thread                                                                |
+| File                                          |  Bytes | SHA-256                                                            | View                                                                                                                                    |
+| --------------------------------------------- | -----: | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `v22-dark-home-1440.png`                      | 365386 | `e438ef28ce4eb3b34a46f1e19b4efb16d7c3452a9cde893d87984a5c69c5efae` | Home book covers (`alpha-app` pinned, `broken-metadata`, `beta-notes`), quick-launch, sidebar                                           |
+| `v22-dark-thread-1440.png`                    | 113387 | `ad177310185cfefab217986538f0ddc925a392317037168254f82b4f3726b3d3` | Writable thread workbench (`beta-notes`), Hazel motif, floating Composer, single-line runtime-mode dropdown                             |
+| `v22-dark-inspector-terminal-1440.png`        | 147990 | `156e90ece641d6b4f414dee631e7f3d6c75816c08239b66ee1a18b80209a906a` | Right Inspector `预览` (`README.md`) segmented pill tabs + bottom real ConPTY terminal (`Ctrl+J`, `echo PIONEER_DARK_OK`)               |
+| `v22-dark-settings-permissions-1440.png`      | 207960 | `69fab1d14dbebcccf443cf02449326dff2c5eb00b6da0740a8c10d0f907472a8` | Settings -> `外观与动效` (`深色` selected), 3-column shortcut grid (`Y / N / Esc` single line), top of 4-state `PermissionCard` preview |
+| `v22-dark-settings-permission-cards-1440.png` | 282763 | `211f10792c31598a13669ce6f616b93b9a024843773aa0f573ad306aa2714615` | Settings scrolled to show single-line shortcut grid and all 4 `PermissionCard` states unclipped                                         |
+| `v22-dark-settings-connection-1440.png`       | 175862 | `40dc924658135cd136fbdc56afb5b7b9f68ab6277845ed3cb75999de657828a7` | Settings -> `连接与驱动` with live `已连接`, loopback pairing notice, minted pairing token, and 3 probed drivers                        |
+| `v22-dark-palette-1440.png`                   | 152337 | `8fd4c0b2295b708cef63c2f536ad8a5e0abfd73e82f7280d3d478759bbcdce6b` | Command Palette (`Ctrl+K`) open over dark thread                                                                                        |
 
 ## Visual Audit Findings and Refinements
 
@@ -46,8 +46,14 @@ Candidate/baseline screenshots captured from real Windows Electron running Pione
 - `apps/desktop/src/renderer/components/Conversation.tsx`: Restored `.v22-composer-dock`, `.v22-composer-wrap`, `.composer.v22-composer`, `.v22-composer__footer`, `.v22-chip-btn`, `.v22-composer-option`, `.v22-context-ring`, and `.button.v22-save-btn` dropped during Unit R2 (`e1037c1`), updating the pinned blob SHA in `design/sync/component-mappings.json`.
 - `apps/desktop/src/renderer/components/SettingsView.tsx`: Restored `.settings-shortcuts__grid` / `.settings-shortcuts__item` and `.settings-permission-preview__grid` dropped during Unit R2 (`e1037c1`).
 
-### Remaining Base-Branch Notes (Out of Scope for Dark-Theme Layer)
+### V22 Polish Refinements
 
-- `WorkspaceFilesPanel` `文件列表` / `文件预览` tabs retain raw button borders because `result-review.css` was removed in Unit R2 (`e1037c1`).
-- The runtime-mode menu's first description wraps its last three characters (`行工具`) inside `.v22-composer-menu` (`max-width: 340px`), and the multi-key shortcut cap (`Y / N / Esc`) wraps inside `.settings-shortcuts__item`.
-- `alpha-app`, `broken-metadata`, and `beta-notes` render with `代码`, `图像`, and `文档` cover tints respectively.
+- `apps/desktop/src/renderer/components/RunDetailPanels.tsx` and `apps/desktop/src/renderer/styles/session-workbench.css`: Restored the `run-outputs` class and segmented pill styling for `.run-outputs .local-tabs` / `[role='tab']` (`--hazel-tool-surface` track, `--hazel-surface` active tab pill) for both light and dark modes, also reactivating existing `dark-theme.css` and `forced-colors.css` selectors.
+- `apps/desktop/src/renderer/styles/session-workbench.css`: Sized `.v22-composer-menu` with `width: max-content; max-width: min(440px, calc(100vw - 48px))` and aligned `.v22-composer-menu__item` check icons cleanly with `justify-content: space-between` and `flex-shrink: 0`.
+- `apps/desktop/src/renderer/styles/settings.css`: Kept `.settings-shortcuts kbd` on a single line (`white-space: nowrap; flex-shrink: 0;`) and widened `.settings-shortcuts__grid` to `repeat(auto-fit, minmax(min(100%, 18rem), 1fr))` so all 11 shortcut rows sit cleanly without orphan wraps or narrow-viewport overflow.
+- `apps/desktop/src/renderer/components/SettingsView.tsx`: Labeled loopback pairing URLs (`127.0.0.1`, `localhost`, `[::1]`) as `本机浏览器地址：` with a short remote-access hint while preserving the `.settings-callout` `配对令牌：` contract.
+
+### Remaining Base-Branch Notes
+
+- `alpha-app`, `broken-metadata`, and `beta-notes` render with `代码`, `图像`, and `文档` cover tints respectively in the retained home capture.
+- In `v22-dark-thread-1440.png`, the header briefly displays `新会话` before the rename echo settles (`dark-thread-review` appears in subsequent views).

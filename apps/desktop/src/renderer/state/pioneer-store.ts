@@ -354,7 +354,6 @@ export class PioneerStore {
   private shellEventLogId: string | null = null;
   private lastShellSnapshotSeq = -1;
   private lastShellLiveSeq = -1;
-  private threadEventLogId = new Map<SessionId, string>();
   private threadSnapshotSeq = new Map<SessionId, number>();
   private threadLiveSeq = new Map<SessionId, number>();
   private threadFetchGen = new Map<SessionId, number>();
@@ -429,7 +428,6 @@ export class PioneerStore {
     this.shellEventLogId = null;
     this.lastShellSnapshotSeq = -1;
     this.lastShellLiveSeq = -1;
-    this.threadEventLogId.clear();
     this.threadSnapshotSeq.clear();
     this.threadLiveSeq.clear();
     this.threadFetchGen.clear();
@@ -788,7 +786,6 @@ export class PioneerStore {
           this.threadMap.delete(item.threadId);
           this.detailMap.delete(item.threadId);
           this.emptyDetailCache.delete(item.threadId);
-          this.threadEventLogId.delete(item.threadId);
           this.threadSnapshotSeq.delete(item.threadId);
           this.threadLiveSeq.delete(item.threadId);
           this.threadFetchGen.delete(item.threadId);
@@ -832,7 +829,6 @@ export class PioneerStore {
           snapshot.projection,
           {
             snapshotSequence: snapshot.snapshotSequence,
-            eventLogId: snapshot.eventLogId,
             source: 'http',
           },
         );
@@ -900,18 +896,9 @@ export class PioneerStore {
     projection: WireThreadProjection,
     options?: {
       snapshotSequence?: number;
-      eventLogId?: string;
       source?: 'http' | 'ws';
     },
   ): boolean {
-    if (options?.eventLogId !== undefined) {
-      const prevLogId = this.threadEventLogId.get(threadId);
-      if (prevLogId !== undefined && prevLogId !== options.eventLogId) {
-        this.threadSnapshotSeq.delete(threadId);
-        this.threadLiveSeq.delete(threadId);
-      }
-      this.threadEventLogId.set(threadId, options.eventLogId);
-    }
     let preserveLiveMessages = false;
     if (typeof options?.snapshotSequence === 'number') {
       const prevSnapshotSeq = this.threadSnapshotSeq.get(threadId) ?? -1;
@@ -997,7 +984,6 @@ export class PioneerStore {
     if (item.kind === 'snapshot' && item.projection !== undefined) {
       this.applyThreadProjection(threadId, item.projection, {
         snapshotSequence: item.snapshotSequence ?? item.sequence,
-        eventLogId: item.eventLogId,
         source: 'ws',
       });
       return;
