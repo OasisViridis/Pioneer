@@ -481,7 +481,7 @@
     "apps/desktop/src/renderer/components/Conversation.tsx": "1de21b04420e88d0cea50d81f42bf4d165260286",
     "apps/desktop/src/renderer/styles/app.css": "663141e831cc54af5d2d895914cfa1519880fef1",
     "apps/desktop/src/renderer/styles/session-workbench.css": "bfa8e590d052a8cb749cbd4252fca47fc632533c",
-    "tests/e2e/design-mappings.e2e.spec.ts": "94d27fd012bd7206503f4383b27814716f5bf52e",
+    "tests/e2e/design-mappings.e2e.spec.ts": "8493acdd0f08a8de046b1b57f1ca15ce9bd5fdd9",
     "tests/e2e/design-decoration.e2e.spec.ts": "82738fdb09043491f65b6f6624294581a6363bfe",
     "tests/e2e/pioneer-v22-server.e2e.spec.ts": "29f5651c087687ebdb4501e24dd38a4c0be67709"
   }

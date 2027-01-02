@@ -185,46 +185,26 @@ test('capture V22 + @pioneer/server dark-mode visual candidates (1440x900)', asy
     await terminalInput.press('Escape');
     await expect(terminal).toHaveCount(0);
 
-    // 4. Settings -> 外观与动效 showing 深色 selected + 4-state PermissionCard design preview
+    // 4. Settings -> 外观与动效 showing 深色 selected (clean Settings without permission-card preview)
     await page.getByRole('tab', { name: '设置', exact: true }).click();
     await expect(
       page
         .getByRole('radiogroup', { name: '外观主题', exact: true })
         .getByRole('radio', { name: '深色', exact: true }),
     ).toBeChecked();
-    await expect(page.locator('.permission-card')).toHaveCount(4);
+    await expect(page.locator('.permission-card')).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', {
+        name: '权限卡 · 设计预览',
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(page.locator('.settings-shortcuts')).toBeVisible();
     await blurActiveElement(page);
     await page.locator('.workspace-panel').evaluate((el) => {
       el.scrollTop = 0;
     });
-    await capturePng(page, outDir, 'v22-dark-settings-permissions-1440.png');
-
-    // Also capture a scrolled view of the 4-state PermissionCard grid when it overflows 900px,
-    // or verify in our inspection script whether all 4 cards are visible above the fold.
-    const settingsMetrics = await page.evaluate(() => {
-      const panel = document.querySelector<HTMLElement>('.workspace-panel');
-      const grid = document.querySelector<HTMLElement>(
-        '.settings-permission-preview',
-      );
-      const rect = grid?.getBoundingClientRect();
-      return {
-        panelClientHeight: panel?.clientHeight ?? 0,
-        panelScrollHeight: panel?.scrollHeight ?? 0,
-        previewTop: rect?.top ?? 0,
-        previewBottom: rect?.bottom ?? 0,
-        viewportHeight: window.innerHeight,
-      };
-    });
-    if (settingsMetrics.previewBottom > settingsMetrics.viewportHeight) {
-      await page
-        .locator('.settings-permission-preview')
-        .scrollIntoViewIfNeeded();
-      await capturePng(
-        page,
-        outDir,
-        'v22-dark-settings-permission-cards-1440.png',
-      );
-    }
+    await capturePng(page, outDir, 'v22-dark-settings-appearance-1440.png');
 
     // 5. Settings -> 连接与驱动 showing live 已连接, probed drivers, and minted pairing token
     await page.locator('.workspace-panel').evaluate((el) => {
