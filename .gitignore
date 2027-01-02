@@ -68,3 +68,6 @@ __pycache__
 .private/
 .quarantine/
 local-secrets/
+
+# 毕业论文编译产物（不入库）
+thesis/dist/
