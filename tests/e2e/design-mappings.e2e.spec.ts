@@ -151,6 +151,15 @@ test('S2 permission card renders four reviewed states without enabling actions',
         name: '权限卡 · 设计预览',
         exact: true,
       }),
+    ).toHaveCount(0);
+    await page.evaluate(() => {
+      window.location.hash = '#design-preview=permission-card';
+    });
+    await expect(
+      page.getByRole('heading', {
+        name: '权限卡 · 设计预览',
+        exact: true,
+      }),
     ).toBeVisible();
     const states = [
       ['Awaiting', '允许读取该内容？', '允许本次'],

@@ -16,12 +16,21 @@ import { pioneerStore } from '../state/pioneer-store';
 import { PermissionCard, type PermissionCardState } from './PermissionCard';
 import '../styles/settings.css';
 
+const PERMISSION_PREVIEW_HASH = '#design-preview=permission-card';
+
 const permissionPreviewStates: PermissionCardState[] = [
   'Awaiting',
   'Denied',
   'Expired',
   'Approved',
 ];
+
+function isPermissionPreviewHash(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.location.hash === PERMISSION_PREVIEW_HASH
+  );
+}
 
 const SHORTCUT_REFERENCE: readonly { label: string; keys: string }[] = [
   { label: '命令面板', keys: 'Ctrl + K' },
@@ -173,6 +182,9 @@ export function SettingsView({
   const [pairing, setPairing] = useState<WirePairingResult | null>(null);
   const [pairingError, setPairingError] = useState<string | null>(null);
   const [pairingBusy, setPairingBusy] = useState(false);
+  const [showPermissionPreview, setShowPermissionPreview] = useState(
+    isPermissionPreviewHash,
+  );
   const navRefs = useRef(new Map<SettingsCategoryId, HTMLButtonElement>());
 
   const snapshot = useSyncExternalStore(
@@ -188,6 +200,17 @@ export function SettingsView({
         setAppInfo(info);
       })
       .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = (): void => {
+      setShowPermissionPreview(isPermissionPreviewHash());
+    };
+    onHashChange();
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+    };
   }, []);
 
   const onNavKeyDown = (
@@ -607,28 +630,30 @@ export function SettingsView({
         </ul>
       </section>
 
-      <section
-        aria-labelledby="settings-permission-preview-title"
-        className="settings-permission-preview"
-      >
-        <h2 id="settings-permission-preview-title">权限卡 · 设计预览</h2>
-        <div className="settings-permission-preview__grid">
-          {permissionPreviewStates.map((state) => (
-            <PermissionCard
-              key={state}
-              operation="对象：毕业项目的设计文档"
-              scope={
-                '路径：D:/Project/Pioneer/docs\n权限：只读；不写入、不执行命令'
-              }
-              recipient="接收方：本地示例运行器；不外发"
-              expiry="时效：仅此一次；目标变更或超时即失效"
-              state={state}
-              note="设计预览 · 仅作展示"
-              disabled
-            />
-          ))}
-        </div>
-      </section>
+      {showPermissionPreview ? (
+        <section
+          aria-labelledby="settings-permission-preview-title"
+          className="settings-permission-preview"
+        >
+          <h2 id="settings-permission-preview-title">权限卡 · 设计预览</h2>
+          <div className="settings-permission-preview__grid">
+            {permissionPreviewStates.map((state) => (
+              <PermissionCard
+                key={state}
+                operation="对象：毕业项目的设计文档"
+                scope={
+                  '路径：D:/Project/Pioneer/docs\n权限：只读；不写入、不执行命令'
+                }
+                recipient="接收方：本地示例运行器；不外发"
+                expiry="时效：仅此一次；目标变更或超时即失效"
+                state={state}
+                note="设计预览 · 仅作展示"
+                disabled
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
     </section>
   );
 }
